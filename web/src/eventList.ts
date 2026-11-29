@@ -1,7 +1,9 @@
 // What came in, as a list on the Events page and beside an open event: every event newest first (catalog.events, the server's
-// newest 200), narrowed by what the owner types (?q=), a page at a time.
+// newest 200), narrowed by what the owner types (?q=) and, while a project is in focus (focus.ts), to the events that acted
+// on a chain of that project (a firing's chain, as the server names its project now: ChainStanding.project), a page at a time.
 import { computed, ref, type ComputedRef, type WritableComputedRef } from 'vue';
-import { catalog } from './catalog';
+import { catalog, standingOf } from './catalog';
+import { inFocus } from './focus';
 import { useQueryRef } from './nav';
 import type { EventRecord } from './core/generated/types.generated';
 
@@ -18,10 +20,13 @@ export function narrowedEvents(rows: readonly EventRecord[], query: string): Eve
   });
 }
 
+// Whether event e acted on a chain of the project in focus; every event while none is.
+const ofFocus = (e: EventRecord): boolean => inFocus(undefined) || e.firings.some((f) => !!f.chainId && inFocus(standingOf(f.chainId).project));
+
 export function useEventList(): { rows: ComputedRef<EventRecord[]>; count: ComputedRef<number>; hidden: ComputedRef<number>; query: WritableComputedRef<string>; more: () => void } {
   const query = useQueryRef('q', '');
   const shown = ref(PAGE);
-  const all = computed(() => narrowedEvents(catalog.events, query.value));
+  const all = computed(() => narrowedEvents(catalog.events, query.value).filter(ofFocus));
   return {
     rows: computed(() => all.value.slice(0, shown.value)),
     count: computed(() => all.value.length),

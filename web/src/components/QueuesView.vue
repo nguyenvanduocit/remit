@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { useQueryRef } from '../nav';
 import { listedChain } from '../catalog';
+import { focusedProject, inFocus } from '../focus';
 import { queueKey, queueName } from '../landings';
 import { openRepos, repos } from '../releases';
 import type { Landing } from '../core/generated/types.generated';
@@ -20,8 +21,17 @@ import { Badge } from '@/components/ui/badge';
 // that queue's column into view.
 openRepos(true);
 onBeforeUnmount(() => openRepos(false));
-// A column per queue, in the server's order of repositories and of each one's bases.
-const queues = computed(() => (repos.read ? repos.views.flatMap((v) => v.queues.map((q) => ({ ...q, repo: v.repo }))) : null));
+// A column per queue, in the server's order of repositories and of each one's bases; while a project is in focus (focus.ts),
+// only its landings (the project of each landing's chain, as the server names it: RepoView.projects) and the queues that hold any.
+const queues = computed(() =>
+  repos.read
+    ? repos.views.flatMap((v) =>
+        v.queues
+          .map((q) => ({ ...q, repo: v.repo, landings: q.landings.filter((l) => inFocus(v.projects[l.chainId])) }))
+          .filter((q) => q.landings.length || inFocus(undefined)),
+      )
+    : null,
+);
 
 const wanted = useQueryRef<string>('queue', '');
 const strip = ref<HTMLElement>();
@@ -35,7 +45,7 @@ const toLanding = (l: Landing) => ({ name: 'chain', params: { id: l.chainId, tab
   <section class="flex min-h-0 flex-1 flex-col overflow-hidden" aria-label="Merge queues">
     <PageTabs group="work">
     </PageTabs>
-    <EmptyPage v-if="queues && !queues.length" title="No merge queue moving" icon="merge">
+    <EmptyPage v-if="queues && !queues.length" :title="focusedProject ? 'No merge queue moving on this project' : 'No merge queue moving'" icon="merge">
       <template #what>Each repository’s queue shows here while a change waits in it or landed in the last day: what is being checked, what is ready in the order Remit lands it, and what landed, went back to its Chair or was taken back.</template>
       <template #how>
         <li>A Chair lands its chain’s change once its work is done; its gates judge that version.</li>

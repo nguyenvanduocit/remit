@@ -64,6 +64,8 @@ const landingsOf = (c: Chain): Landing[] => (LANDS[c.id] ?? []).map(([name, titl
 const ORDER: Partial<Record<LandingState['kind'], number>> = { combining: 0, checking: 0, ready: 1 };
 const repoViews = (): RepoView[] => [...new Set(chains.flatMap(landingsOf).map((l) => l.repo))].map((repo) => ({
   repo, releases: [],
+  // The project of each chain its landings name, as the server names it (projectsSeed: chainProjects).
+  projects: Object.fromEntries(chains.flatMap(landingsOf).filter((l) => l.repo === repo && chainProjects[l.chainId]).map((l) => [l.chainId, chainProjects[l.chainId]!])),
   queues: [{ base: 'main', landings: chains.flatMap(landingsOf).filter((l) => l.repo === repo && l.state.kind !== 'judging').sort((a, b) => (ORDER[a.state.kind] ?? 3) - (ORDER[b.state.kind] ?? 3)) }],
 }));
 
@@ -438,7 +440,7 @@ const fake = fakeServer({
     return contextOf(k, { given: givenOf(k.agent) });
   },
   repoViews: async () => repoViews(),
-  repoGet: async (repo) => repoViews().find((v) => v.repo === repo) ?? { repo, queues: [], releases: [] },
+  repoGet: async (repo) => repoViews().find((v) => v.repo === repo) ?? { repo, queues: [], releases: [], projects: {} },
   landingDiff: async (landingId) => ({ landingId, from: 'abc', files: [{ path: 'internal/store/store.go', added: 3, removed: 1, diff: '@@ -10,3 +10,6 @@\n func (s *Store) Chain(id string) (Chain, error) {\n-\treturn s.get(id)\n+\tc, err := s.get(id)\n+\tif err != nil {\n+\t\treturn c, fmt.Errorf("chain %s: %w", id, err)\n+\t}\n }\n' }] }),
   cardPrompt: async (draftId) => {
     if (params.get('fail')) throw new Error('the agent has no session to resume');

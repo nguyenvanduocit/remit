@@ -52,8 +52,8 @@ export function releasesSeed(now: number, landings: readonly Landing[]): Record<
   return {
     'acme/api': { repo: 'acme/api', releases: [baking, live, takenBack, unchanged, first].map(read),
       pause: { repo: 'acme/api', by: actorOf('assistant'), why: 'The owner: hold the API while finance closes the month.', at: iso(30 * HOUR),
-        lifted: { by: actorOf('owner'), why: 'Month closed.', at: iso(22 * HOUR) } } },
+        lifted: { by: actorOf('owner'), why: 'Month closed.', at: iso(22 * HOUR) } }, projects: {} },
     'acme/web': { repo: 'acme/web', releases: [waiting].map(read),
-      pause: { repo: 'acme/web', by: actorOf('assistant'), why: 'The owner: hold releases of the site until Monday; the checkout copy is still being reviewed.', at: iso(90 * MIN) } },
+      pause: { repo: 'acme/web', by: actorOf('assistant'), why: 'The owner: hold releases of the site until Monday; the checkout copy is still being reviewed.', at: iso(90 * MIN) }, projects: {} },
   };
 }

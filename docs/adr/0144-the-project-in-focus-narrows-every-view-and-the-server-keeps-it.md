@@ -25,7 +25,12 @@ product picked it again on almost every page.
 ## Decision
 
 Option 3. One `ProjectFilter` in the top bar sets the focus on every page. The board, the column beside an open chain, the
-Objectives tab and At work narrow to the project in focus (`web/src/focus.ts`). At work keeps the Assistant's seat, which
+Objectives tab, At work, the merge queues, Releases, Events and Outcomes narrow to the project in focus
+(`web/src/focus.ts`). The inbox needs nothing of its own: what waits for the owner is on the board. A landing is of its
+chain's project, which the server names in `RepoView.projects` because a release outlives the chains it carried. An event
+shows when a firing acted on a chain of the project, read from the chain's live standing, since its Chair may choose the
+project after the event started it. Outcomes is computed by the server over the focused project's chains
+(`crew::outcomes::of_chains`); the analyst's status stays whole, as it works on no project. At work keeps the Assistant's seat, which
 serves every project. An employee's memory page reads its memory as it recalls at work in the project in
 focus (`Crew::employee_book`): that project's shared memories with its own, lineage and everyone's. A project's page offers "Narrow every view to it". `Where.projectId` is the focus outside the
 Projects tab, so "this project" in the owner's words, and a chain asked from the new-chain box, follow it. `?project=` is
@@ -43,4 +48,5 @@ gone.
 
 - The Assistant should focus the owner on a project ("let's work on the storefront"). Add an Assistant tool that calls
   `set_focus`, and add `by` to `Focus` so the owner sees who moved it.
-- More views list per-project records (inbox items, landings, releases). Narrow them the same way.
+- A view of records whose project the browser cannot read live needs one the server names. Add it as `RepoView.projects`
+  does.

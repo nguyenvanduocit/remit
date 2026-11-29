@@ -39,7 +39,7 @@ export const eventSeeded = (n: number, signal: string, ageMin: number, firings: 
     firings: firings.map((f) => ({ ...f, at: iso(at + 2_000) })),
   };
 };
-const fire = (action: ActionKind, outcome: string, key = 'event:gitlab', title = TITLES[action]): Omit<FiringLine, 'at'> => ({ subscriptionId: `sub_${action}_${key.slice(6)}`, title, key, chainId: '', cardId: '', action, outcome, expired: false });
+const fire = (action: ActionKind, outcome: string, key = 'event:gitlab', title = TITLES[action]): Omit<FiringLine, 'at'> => ({ subscriptionId: `sub_${action}_${key.slice(6)}`, title, key, chainId: /\bch_\w+/.exec(outcome)?.[0] ?? '', cardId: '', action, outcome, expired: false });
 // An event as a list carries it: no `event`, which is only on its page.
 export const listed = ({ event: _arrived, ...record }: EventRecord): EventRecord => record;
 
@@ -63,10 +63,11 @@ export const hookChains: Chain[] = [
 ].map(([id, title]) => chainRecord({ id, title, goal: `${title}. Done means the cause is found and fixed in an MR the owner can review, with the evidence quoted in its description.`, status: 'running', chairId: `${id}-chair`, workdir: '/', origin: 'event', createdAt: iso(Date.now() - 90 * MIN), updatedAt: iso(Date.now() - 5 * MIN) }));
 
 // Where those chains stand, as the server says it: a running one, one whose change waits in its merge queue, a finished one, one that checks back.
+// The deploy and billing chains are on Storefront, the Sentry one on the game factory (projectsSeed), so ?focus= narrows the events.
 export const hookStandings: ChainStanding[] = [
-  stands('ch_deploy', 'Running', 'running', { working: true, why: 'Waiting for the staging deploy to report' }),
-  stands('ch_billing', 'Waiting in the merge queue of acme/billing', 'waiting'),
-  stands('ch_sentry', 'Done', 'done', {}),
+  stands('ch_deploy', 'Running', 'running', { working: true, why: 'Waiting for the staging deploy to report', project: 'p_storefront' }),
+  stands('ch_billing', 'Waiting in the merge queue of acme/billing', 'waiting', { project: 'p_storefront' }),
+  stands('ch_sentry', 'Done', 'done', { project: 'p_games' }),
   stands('ch_docs', 'Checks back at 15:30', 'waiting', { why: 'Waiting for the reviewer to answer' }),
   stands('ch_lint', 'Running', 'running', { working: true }),
   stands('ch_cache', 'Done', 'done', { why: 'The cache was cleared and the dashboards load again' }),

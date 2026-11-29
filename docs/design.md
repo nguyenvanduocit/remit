@@ -899,7 +899,8 @@ that must not see each other are two cells, never two projects (`docs/remit-desi
   what it learns in one is recalled in all. No code branches on which project it is.
 - **The owner sees it.** Every chain card names its project (`ChainStanding.project`, computed by the server). The project in
   focus (`Settings.focus`, ADR-0144), picked in the top bar and kept by the server across pages, reloads, tabs and
-  channels, narrows the board, the column beside an open chain, the Objectives tab and At work; counts in the tabs stay
+  channels, narrows the board, the column beside an open chain, the Objectives tab, At work, the merge queues and Releases,
+  Events, Outcomes and an employee's memory page; counts in the tabs stay
   his whole. The Projects tab of Work
   (`/projects/<id>`) lists the projects read-only: customer, notes, repositories, connections, open chains and history
   (`changes_get`). Nothing there edits one; he tells the Assistant.

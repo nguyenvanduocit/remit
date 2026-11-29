@@ -13,12 +13,14 @@ import { catalog } from '../catalog';
 import { useQueryRef } from '../nav';
 import type { OutcomeGroupKey, OutcomeRange, OutcomeWindow } from '../core/generated/types.generated';
 import { useRemote } from '../useRemote';
+import { focusedProject } from '../focus';
 import ListState from './ListState.vue';
 
-// The overall quality of the agents, across every chain: the analyst's insights and their evidence first when available, then the KPIs, a section per group with its cards in one row of equal widths, what the
+// The overall quality of the agents, across every chain, or the chains of the project in focus (focus.ts; the server narrows it): the analyst's insights and their evidence first when available, then the KPIs, a section per group with its cards in one row of equal widths, what the
 // analyst made of them, and the counts by role, model and kind of chain. The server computes all of it (outcomesGet), so this
 // page and the analyst read the same figures. It is read when the page opens, again when the analyst says something new
-// or its chain moves, and again when the owner picks another time range or window (kept in the address: ?last=, ?window=).
+// or its chain moves, again when the owner picks another time range or window (kept in the address: ?last=, ?window=), and
+// again when the focus moves.
 const api = useApi();
 const analystId = ref('');
 const analystMoved = computed(() => {
@@ -28,7 +30,7 @@ const analystMoved = computed(() => {
 const last = useQueryRef<OutcomeRange>('last', '90d');
 const win = useQueryRef<OutcomeWindow>('window', '7d');
 const report = useRemote(
-  () => ({ insights: catalog.insights.length, analyst: analystMoved.value, last: last.value, window: win.value }),
+  () => ({ insights: catalog.insights.length, analyst: analystMoved.value, last: last.value, window: win.value, focus: focusedProject.value }),
   (a) => api.outcomesGet(a.last, a.window),
 );
 watch(() => report.data.value?.analyst?.chainId, (id) => (analystId.value = id ?? ''));

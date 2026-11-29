@@ -23,6 +23,7 @@ import { api } from '../src/replica';
 import { signedIn } from '../src/session';
 import { appRouter } from '../src/router';
 import { fakeServer, snapshotOf } from './fake';
+import { fakeFocus, projectsSeed } from './projectsSeed';
 import { fakeDrafts } from './fakeDrafts';
 import { ASSISTANT, ASSISTANT_CARD, assistantCard, assistantEvents, assistantStanding, assistantView } from './assistantSeed';
 import { eventsSeed, firingOf, listed, hookChains, hookStandings, eventSignalKeyOf, eventSignalsSeed, sensorsSeed, SILENT_SENSORS } from './eventsSeed';
@@ -109,7 +110,9 @@ const SENSED_SOURCES: ToolSource[] = [
   { id: 'datadog', label: 'Datadog', capability: 'observe', tools: [], connections: [] },
 ];
 const copy = <T>(x: T): T => structuredClone(x);
+const focus = fakeFocus((f) => fake.push('focusUpdated', f));
 const fake = fakeServer({
+  focusSet: focus.focusSet,
   // What opens is an event signal: its readings are its events the store holds.
   signalGet: async (address) => {
     // A subscription's page shows the readings of the signal it hears.
@@ -119,7 +122,7 @@ const fake = fakeServer({
   },
   draftSave: drafts.draftSave,
   draftDelete: drafts.draftDelete as never,
-  appSnapshot: async () => copy(snapshotOf({ objectives: [], projects: [], employees: [], mentors: [], mentorStandings: [], chains: hookChains.map((c) => chainRead(c)), inbox, playbooks: [], capabilities: [], standings: hookStandings,
+  appSnapshot: async () => copy(snapshotOf({ objectives: [], projects: projectsSeed(Date.now()), focus: focus.focus, employees: [], mentors: [], mentorStandings: [], chains: hookChains.map((c) => chainRead(c)), inbox, playbooks: [], capabilities: [], standings: hookStandings,
     workload: { running: 1, capacity: 4, pressure: '', queued: 1, waiting: 1, nextCheckBack: iso(Date.now() + 30 * MIN), rev: 1 }, signals: signalBoard(), insights: [], agents: [], skills: [], sources: SENSED_SOURCES, sensors: sensorsListed(), events: newestFirst().map(listed), eventSignals: signalsListed(), clientKeys: [], feedback: [],
     assistant: { ...assistantView(Date.now(), assistantCard(Date.now(), { status: 'idle', queued: 0, activity: '' }), (params.get('change') ? agentStands(ASSISTANT, ASSISTANT_CARD, 'Needs you', 'needs', 'Waits for your Apply', 'needs', [sensorChange.id], { asks: ['message', 'restart'] }) : assistantStanding('ready'))), drafts: drafts.live(ASSISTANT) } })),
   eventGet: async (id) => {

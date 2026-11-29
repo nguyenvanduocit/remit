@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router';
 import { useQueryRef } from '../nav';
 import { useHeadingTag } from '../pageHeading';
 import { openRepo, openedRepo } from '../releases';
+import { inFocus } from '../focus';
 import EmptyPage from './EmptyPage.vue';
 import EmptyState from './EmptyState.vue';
 import ListState from './ListState.vue';
@@ -24,7 +25,8 @@ onBeforeUnmount(() => openRepo(''));
 
 // The view of the repository the address names: until it is read, the one before may still be held.
 const view = computed(() => (openedRepo.value?.repo === repo.value ? openedRepo.value : null));
-const all = computed(() => view.value?.releases ?? []);
+// While a project is in focus (focus.ts), the releases that carried a landing of it (RepoView.projects names each chain's).
+const all = computed(() => (view.value?.releases ?? []).filter((r) => r.landings.some((l) => inFocus(view.value?.projects[l.chainId])) || inFocus(undefined)));
 const picked = useQueryRef<string>('release', '');
 const current = computed(() => all.value.find((r) => r.release.id === picked.value) ?? all.value[0]);
 // The cards a page at a time (a repository releases without bound), the open one always among them.

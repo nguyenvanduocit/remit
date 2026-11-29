@@ -513,6 +513,11 @@ export type RepoView = {
   releases: ReleaseRead[];
   /** Its last release pause, held or lifted (ADR-0116); none when releases were never paused. */
   pause?: ReleasePause;
+  /**
+   * The project of each chain its queues and releases name, by chain id (ADR-0108), so a view narrowed to the project
+   * in focus keeps that project's landings (ADR-0144); a chain on none is left out.
+   */
+  projects: Record<string, string>;
 };
 
 /**

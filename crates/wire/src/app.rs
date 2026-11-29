@@ -653,6 +653,10 @@ pub struct RepoView {
     /// Its last release pause, held or lifted (ADR-0116); none when releases were never paused.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pause: Option<ReleasePause>,
+    /// The project of each chain its queues and releases name, by chain id (ADR-0108), so a view narrowed to the project
+    /// in focus keeps that project's landings (ADR-0144); a chain on none is left out.
+    #[serde(default)]
+    pub projects: std::collections::BTreeMap<String, String>,
 }
 
 /// The queue of one repository and base: the batch being combined and checked, then what is ready in the order the

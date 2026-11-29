@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { catalog, standingOf } from '../catalog';
-import { focusedProject } from '../focus';
+import { focusedProject, inFocus } from '../focus';
 import EmptyPage from './EmptyPage.vue';
 import PageBody from './PageBody.vue';
 import PageTabs from './PageTabs.vue';
@@ -12,7 +12,7 @@ import SeatCard from './SeatCard.vue';
 // orders, counts or decides what is at work: the server lays it out (crates/orch/src/atwork.rs). While a project is in focus
 // (focus.ts) only the seats of its chains show, as the server names each chain's project (ChainStanding.project), and the
 // Assistant's, which serves every project.
-const seats = computed(() => (catalog.atWork?.seats ?? []).filter((s) => !focusedProject.value || s.kind === 'assistant' || standingOf(s.home).project === focusedProject.value));
+const seats = computed(() => (catalog.atWork?.seats ?? []).filter((s) => s.kind === 'assistant' || inFocus(standingOf(s.home).project)));
 </script>
 
 <template>
