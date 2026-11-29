@@ -171,7 +171,7 @@ impl Core {
         self.account_failed(
             &id,
             &wire::runtime::Failure {
-                category: wire::runtime::FailureCategory::Access,
+                category: wire::runtime::FailureCategory::SignedOut,
                 title: "not signed in yet".to_owned(),
                 resets_at: None,
             },
@@ -231,6 +231,7 @@ impl Core {
         }
         self.shared().accounts.retain(|a| a.id != id);
         self.outages.forget(id);
+        self.close_sign_in_again(id, "the account is removed").await;
         self.notify.health_updated(&self.health());
         let Some(dirs) = self.cfg.accounts.clone() else {
             return Ok(());

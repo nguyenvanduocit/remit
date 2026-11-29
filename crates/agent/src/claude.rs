@@ -233,30 +233,58 @@ impl ClaudeSession {
     }
 }
 
+/// What the owner reads when the login of account could not be renewed with e, its token holding left more.
+fn renewal_failed(account: &str, e: &claudecode::Error, left: Duration) -> String {
+    let holds = if left.is_zero() {
+        "the token the session holds has expired, so its requests fail until the account is signed in again".to_owned()
+    } else {
+        format!(
+            "the token the session holds lasts {} min more",
+            left.as_secs().div_ceil(60)
+        )
+    };
+    format!(
+        "Remit could not renew the login of account {account} ({e}); it tries again every {} s, and {holds}.",
+        RENEW_RETRY.as_secs()
+    )
+}
+
 /// How long to wait before renewing a token with left of life: until it has `RENEW_LEFT` left, at once when it has less.
 fn renew_in(left: Duration) -> Duration {
     left.saturating_sub(RENEW_LEFT)
 }
 
-/// Sets a fresh token of the account on the session's process each time the one it has nears its end, until the
-/// process ends or the session moves again. A renewal that fails is tried again while the token it would replace holds;
-/// once that expires, the session's next request fails at the provider with the account's sign-in error, which is the
-/// failure the core already answers by moving the card.
+/// Sets a fresh token of account on the session's process each time the one it has nears its end, until the process
+/// ends or the session moves again. A renewal that fails is said once, as a note on the session (shared), until one
+/// succeeds, and tried again while the token it would replace holds; once that expires, the session's next request
+/// fails at the provider with the account's sign-in error, which is the failure the core already answers by moving the
+/// card.
 async fn keep_fresh(
     conn: Weak<claudecode::Conn>,
+    shared: Weak<Shared>,
+    account: String,
     auth: claudecode::Auth,
     store: claudecode::Store,
     mut token: claudecode::AccessToken,
 ) {
+    let mut told = false;
     loop {
         tokio::time::sleep(renew_in(token.left())).await;
         let fresh = match auth.fresh_token(&store, RENEW_LEFT).await {
             Ok(t) => t,
-            Err(_) => {
+            Err(e) => {
+                let Some(shared) = shared.upgrade() else { return };
+                if !told {
+                    let text = renewal_failed(&account, &e, token.left());
+                    shared.h.on_update(Update::Note(Note::says(NoteKind::Retrying, text)));
+                    told = true;
+                }
+                drop(shared);
                 tokio::time::sleep(RENEW_RETRY).await;
                 continue;
             }
         };
+        told = false;
         let Some(conn) = conn.upgrade() else { return };
         if conn.set_oauth_token(fresh.secret()).await.is_err() {
             return; // the process has ended
@@ -421,7 +449,14 @@ impl Session for ClaudeSession {
             let (auth, store) = mover.on(&account);
             let token = auth.fresh_token(&store, RENEW_LEFT).await?;
             self.conn.set_oauth_token(token.secret()).await?;
-            let keeper = tokio::spawn(keep_fresh(Arc::downgrade(&self.conn), auth, store, token));
+            let keeper = tokio::spawn(keep_fresh(
+                Arc::downgrade(&self.conn),
+                Arc::downgrade(&self.shared),
+                account,
+                auth,
+                store,
+                token,
+            ));
             self.stop_keeping(Some(keeper.abort_handle()));
             Ok(())
         })

@@ -114,6 +114,13 @@ pub fn failure_words(who: &str, f: &Failed, now: Time) -> FailureWords {
             ..
         } => (
             format!("{who} stopped: its Claude account cannot be used"),
+            "The account needs another organization or a check by its owner, or the agent another account.".to_owned(),
+        ),
+        Cause::Provider {
+            category: FailureCategory::SignedOut,
+            ..
+        } => (
+            format!("{who} stopped: its Claude account's login ended"),
             "The account needs signing in again, or the agent another account.".to_owned(),
         ),
         Cause::Provider {

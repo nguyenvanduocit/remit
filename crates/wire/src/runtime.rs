@@ -33,8 +33,10 @@ pub const SESSION_OPEN_WAIT: Duration = Duration::from_secs(180);
 text_enum! {
     /// What part of the provider failed a turn.
     pub enum FailureCategory {
-        /// The account cannot be used (it may not use the model, it is signed out).
+        /// The account cannot be used: it may not use the model, its organization is not allowed, it needs verifying.
         Access = "access",
+        /// The account's login ended (Claude Code could not renew it): a sign-in mends it.
+        SignedOut = "signed_out",
         /// A rate or usage limit.
         Limit = "limit",
         /// The provider's service is down or overloaded.

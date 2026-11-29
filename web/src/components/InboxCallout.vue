@@ -39,7 +39,13 @@ const refuses = (o: InboxOption) => !!o.kind?.startsWith('reject');
 const reason = ref('');
 const because = () => reason.value.trim();
 const nameOf = (o: InboxOption) => (refuses(o) && because() ? 'Refuse with this reason' : o.name);
-const pick = (o: InboxOption) => answer(o, refuses(o) ? because() : '');
+// Sign in on a sign-in item takes its button away and brings the sign-in's link and field: focus goes on to the link, never
+// back to the page.
+const startedSignIn = ref(false);
+const pick = (o: InboxOption) => {
+  if (props.item.kind === 'login') startedSignIn.value = true;
+  return answer(o, refuses(o) ? because() : '');
+};
 function refuseWithReason() {
   const o = props.item.options.find(refuses);
   if (o && because()) void answer(o, because());
@@ -156,7 +162,7 @@ const variant = (o: InboxOption) => (o.id === 'retry' || o.id === 'apply' || o.k
         <Button v-if="ownWords(item)" variant="outline" @click="typing = true">Other</Button>
       </div>
       <CredentialField v-if="item.kind === 'credential'" :item="item" class="mt-2" />
-      <LoginField v-else-if="item.kind === 'login'" :item="item" />
+      <LoginField v-else-if="item.kind === 'login' && item.link" :item="item" :focus="startedSignIn" />
     </template>
   </Callout>
 </template>

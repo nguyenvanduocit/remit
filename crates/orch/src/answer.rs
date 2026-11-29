@@ -49,7 +49,11 @@ impl Orchestrator {
             InboxKind::Permission => return self.answer_permission(&it, option_id, text, &by).await,
             // The text is the value: it goes to the sealed store and nowhere else, so nothing here or below records it.
             InboxKind::Credential => return self.reach.answer_credential(item_id, option_id, text, &by).await,
-            // The text is the code of a sign-in: it goes to the sign-in process and nowhere else.
+            // Sign in starts the sign-in an item asks for; else the text is its code, which goes to the sign-in process and
+            // nowhere else.
+            InboxKind::Login if option_id == chains::account_signin::SIGN_IN_OPTION => {
+                return self.core.start_sign_in_again(item_id, &by).await;
+            }
             InboxKind::Login => return self.submit_login_code(item_id, text, &by).await,
             InboxKind::Change => return self.answer_change(item_id, option_id, &by).await,
             InboxKind::Held => return self.pipeline.answer_held(it, option_id, text, by).await,
