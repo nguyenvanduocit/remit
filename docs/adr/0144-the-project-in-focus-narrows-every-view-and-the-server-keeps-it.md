@@ -26,7 +26,8 @@ product picked it again on almost every page.
 
 Option 3. One `ProjectFilter` in the top bar sets the focus on every page. The board, the column beside an open chain, the
 Objectives tab and At work narrow to the project in focus (`web/src/focus.ts`). At work keeps the Assistant's seat, which
-serves every project. A project's page offers "Narrow every view to it". `Where.projectId` is the focus outside the
+serves every project. An employee's memory page reads its memory as it recalls at work in the project in
+focus (`Crew::employee_book`): that project's shared memories with its own, lineage and everyone's. A project's page offers "Narrow every view to it". `Where.projectId` is the focus outside the
 Projects tab, so "this project" in the owner's words, and a chain asked from the new-chain box, follow it. `?project=` is
 gone.
 

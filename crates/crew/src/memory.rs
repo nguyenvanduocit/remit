@@ -208,14 +208,18 @@ impl Crew {
             .await?)
     }
 
-    /// The book of an employee's memory, as its page shows it: outside any project.
+    /// The book of an employee's memory, as its page shows it: what it recalls at work in the project in focus
+    /// (`Settings::focus`, ADR-0144), its project's memories with its own; outside any project while none is.
     pub async fn employee_book(&self, employee: &str) -> Result<wire::app::MemoryBook> {
         let id = employee.to_owned();
-        let emp = self.store.read(move |r| r.employee(&id)).await?;
+        let (emp, focus) = self
+            .store
+            .read(move |r| Ok::<_, store::Error>((r.employee(&id)?, r.settings()?.focus)))
+            .await?;
         self.book(MemoryReader {
             holder: emp.id,
             template: emp.template,
-            project: String::new(),
+            project: focus.project.unwrap_or_default(),
         })
         .await
     }

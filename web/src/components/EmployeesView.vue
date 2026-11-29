@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { focusedProject } from '../focus';
 import { computed, reactive, useTemplateRef } from 'vue';
 import { useElementSize } from '@vueuse/core';
 import { useRoute, useRouter } from 'vue-router';
@@ -64,10 +65,11 @@ const onEsc = (e: KeyboardEvent) => {
   if (openId.value) close();
 };
 
-// What the open employee remembers: read when it opens, and again when its record moves (retired, moved onto a newer
-// template). No push carries a memory, so one written while the page is open shows when it is opened again.
+// What the open employee remembers, in the project in focus as the server reads it (its project's memories with its own):
+// read when it opens, and again when its record moves (retired, moved onto a newer template) or the focus does. No push
+// carries a memory, so one written while the page is open shows when it is opened again.
 const memory = useRemote(
-  () => (open.value ? { id: open.value.id, rev: open.value.rev } : undefined),
+  () => (open.value ? { id: open.value.id, rev: open.value.rev, focus: focusedProject.value } : undefined),
   (asked) => api.employeeMemory(asked.id),
 );
 // Its memory book as the server orders it; a reply for the employee open before is not shown under this one.
