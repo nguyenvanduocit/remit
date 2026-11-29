@@ -265,7 +265,7 @@ export function snapshotOf(seed: Partial<Snapshot>): Snapshot {
     workload: { running: 0, capacity: 3, pressure: '', queued: 0, waiting: 0, rev: 1 },
     signals: { sources: [], subscriptions: [], signals: [], signalsMore: 0, held: 0, rev: 1 },
     boards: boardsOf(seed),
-    assistant: { assistant: { id: card.home, cardId: card.id, createdAt: at }, card: { ...card }, agent: { ...standing, waiting: [], children: [], with: [], peers: [], asks: [], branch: { ...standing.branch } }, drafts: [] },
+    assistant: { assistant: { id: card.home, cardId: card.id, createdAt: at }, conversations: [{ card: { ...card }, agent: { ...standing, waiting: [], children: [], with: [], peers: [], asks: [], branch: { ...standing.branch } } }], drafts: [] },
     assistantFeed: { lines: [], unseen: 0 },
     ...seed,
   };

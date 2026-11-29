@@ -492,10 +492,11 @@ async fn the_assistant_starts_on_the_owners_saved_model_and_effort() {
     let core = &r.o.core;
     let model = "sonnet".to_owned();
     core.ensure_assistant().await.unwrap();
-    core.set_assistant_runtime(owner("model"), Some(model.clone()), None)
+    let main = core.assistant_card().await.unwrap().id;
+    core.set_assistant_runtime(owner("model"), main.clone(), Some(model.clone()), None)
         .await
         .unwrap();
-    core.set_assistant_runtime(owner("effort"), None, Some("high".to_owned()))
+    core.set_assistant_runtime(owner("effort"), main.clone(), None, Some("high".to_owned()))
         .await
         .unwrap();
     core.ensure_assistant().await.unwrap();
@@ -514,11 +515,67 @@ async fn the_assistant_starts_on_the_owners_saved_model_and_effort() {
         Some(&(model, "high".to_owned()))
     );
     assert!(
-        core.set_assistant_runtime(owner("busy"), None, Some("low".to_owned()))
+        core.set_assistant_runtime(owner("busy"), main, None, Some("low".to_owned()))
             .await
             .is_err()
     );
     assert_eq!(core.assistant_card().await.unwrap().effort, "high");
+}
+
+// A conversation the owner opens beside the Assistant's main one is its own: a replayed open makes no second, his first
+// message names it, an agent's reply to what it sent comes back to it, and once he closes it that reply goes to the main
+// one, which he cannot close.
+#[tokio::test]
+async fn a_conversation_the_owner_opens_takes_its_own_replies_until_he_closes_it() {
+    let agents = Arc::new(Agents::default());
+    let r = rig_of_agents(&agents);
+    let core = &r.o.core;
+    core.ensure_assistant().await.unwrap();
+    let main = core.assistant_card().await.unwrap();
+    let opened = core.start_assistant_conversation(owner("open")).await.unwrap();
+    let again = core.start_assistant_conversation(owner("open")).await.unwrap();
+    assert_eq!(again.id, opened.id, "a replayed request opens no second conversation");
+    let open_ids = || async {
+        let open = core.assistant_conversations().await.unwrap();
+        open.into_iter().map(|c| c.id).collect::<Vec<_>>()
+    };
+    assert_eq!(open_ids().await, vec![main.id.clone(), opened.id.clone()]);
+
+    let draft = model::Draft {
+        id: "d_conv".to_owned(),
+        home: main.home.clone(),
+        card_id: opened.id.clone(),
+        text: "\n  Plan the Q3 retention review\nwith the numbers from June".to_owned(),
+        ..model::Draft::default()
+    };
+    core.save_draft(owner("draft"), draft, 0).await.unwrap();
+    core.prompt_assistant(owner("say"), "d_conv".to_owned(), model::Where::default(), wire::app::Delivery::Queue)
+        .await
+        .unwrap();
+    agents.until(&format!("prompt {}", opened.id)).await;
+    let id = opened.id.clone();
+    let named = r.o.store.read(move |s| s.card(&id)).await.unwrap();
+    assert_eq!(named.name, "Plan the Q3 retention review");
+
+    let mut chair = model::Card::default();
+    "c_chair".clone_into(&mut chair.id);
+    "Chair".clone_into(&mut chair.name);
+    let reply_to = |sender: &str| {
+        let by = model::by_assistant(sender);
+        let chair = chair.clone();
+        async move { core.replies_to_assistant(&chair, &by, "3 zones left").await }
+    };
+    assert_eq!(reply_to(&opened.id).await[0].to, opened.id);
+    assert!(
+        core.close_assistant_conversation(owner("close main"), main.id.clone())
+            .await
+            .is_err()
+    );
+    core.close_assistant_conversation(owner("close"), opened.id.clone())
+        .await
+        .unwrap();
+    assert_eq!(open_ids().await, vec![main.id.clone()]);
+    assert_eq!(reply_to(&opened.id).await[0].to, main.id, "a closed conversation takes no reply");
 }
 
 // The owner's chain is queued with its own task objective, starts on the Tick its creation runs, and its Chair is

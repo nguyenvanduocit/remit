@@ -79,13 +79,16 @@ export type Model =
    * once asked for.
    */
   | { model: 'cardEvents'; card: Key }
-  /** The Assistant (one record), its card (one record) and where it stands (one record). */
+  /**
+   * The Assistant (one record), and the cards of its open conversations and where each stands, by card id, its main
+   * one first.
+   */
   | { model: 'assistant' }
-  | { model: 'assistantCard' }
-  | { model: 'assistantAgent' }
+  | { model: 'assistantCards' }
+  | { model: 'assistantAgents' }
   | { model: 'assistantDrafts' }
-  /** The Assistant's stream: its conversation, oldest first. */
-  | { model: 'assistantEvents' }
+  /** The stream of one conversation with the Assistant (its card), oldest first. */
+  | { model: 'assistantEvents'; card: Key }
   /** The Assistant's feed, sent whole (one record). */
   | { model: 'assistantFeed' }
   /** The event open on screen (one record). */
@@ -248,8 +251,8 @@ export type State = {
   truncated: boolean;
   /** The cards whose stream goes back further than the events held: `LoadEarlier` reads the page before. */
   earlier: Key[];
-  /** The Assistant's stream has been answered. */
-  assistantLoaded: boolean;
+  /** The conversations with the Assistant whose stream has been answered. */
+  assistantLoaded: Key[];
   /** The event being opened, until it shows. */
   eventOpening: Key;
   /** Counts the snapshots that forgot the archived pages read: what shows them reads them again. */
@@ -376,7 +379,11 @@ export type Ask =
       ask: 'loadEarlier';
       card: Key;
     }
-  | { ask: 'loadAssistant' }
+  /** The stream of the Assistant's conversation `card`. */
+  | {
+      ask: 'loadAssistant';
+      card: Key;
+    }
   | {
       ask: 'openEvent';
       id: Key;
@@ -461,6 +468,7 @@ export type Told =
       model: Model;
       status: Freshness;
     }
+  /** The page's state, boxed: it is the largest thing a page is told, and told seldom. */
   | {
       told: 'state';
       state: State;

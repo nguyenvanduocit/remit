@@ -32,7 +32,7 @@ async function change(field: 'model' | 'effort', value: unknown) {
   if (typeof value !== 'string' || value === props.card[field] || blocked.value || saving.value) return;
   saving.value = true;
   try {
-    await act('assistantSetRuntime', [field === 'model' ? value : null, field === 'effort' ? value : null]);
+    await act('assistantSetRuntime', [props.card.id, field === 'model' ? value : null, field === 'effort' ? value : null]);
   } finally {
     saving.value = false;
   }

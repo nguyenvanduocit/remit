@@ -67,10 +67,10 @@ fn sharing(model: &Model) -> Sharing {
         | Model::Mentors
         | Model::MentorStandings
         | Model::Assistant
-        | Model::AssistantCard
-        | Model::AssistantAgent
+        | Model::AssistantCards
+        | Model::AssistantAgents
         | Model::AssistantDrafts
-        | Model::AssistantEvents
+        | Model::AssistantEvents(_)
         | Model::AssistantFeed
         | Model::Typed
         | Model::Outbox => Sharing::Every,

@@ -52,6 +52,7 @@ pub(crate) enum Purpose {
         attempt: u64,
     },
     AssistantStream {
+        card: Key,
         seq: u64,
     },
     EventGet {

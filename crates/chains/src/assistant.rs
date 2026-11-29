@@ -1,9 +1,11 @@
 //! The Assistant (`model::Assistant`) is the owner's agent of the whole app: he talks to it from any screen, and it reads
 //! what Remit holds and acts on his words through the orchestrator's own actions (assistant_tools.rs), each recorded as the
 //! Assistant's for him. It is in no chain, so nothing of a chain's lifecycle holds it: no pause, no slot. It runs a turn
-//! only on a message: the owner's, or an agent's reply to a message it sent. One card runs it, and that card's stream is
-//! the conversation. A session of it that is new (the first, after the owner starts over, after its context filled up,
-//! after its provider failed) reads its brief and a recap of the conversation so far ahead of the first message it takes.
+//! only on a message: the owner's, or an agent's reply to a message it sent. Each conversation the owner holds with it is
+//! a card of its home, whose stream is that conversation: its main one, which takes what Remit puts to the Assistant, and
+//! those the owner opens beside it and closes (ADR-0145). A session of one that is new (the first, after the owner starts
+//! over, after its context filled up, after its provider failed) reads its brief and a recap of that conversation so far
+//! ahead of the first message it takes.
 
 use std::sync::Arc;
 
@@ -25,8 +27,14 @@ use crate::session::Run;
 use crate::step::CardEdit;
 use crate::{Error, Result};
 
-/// The agent the Assistant's card is made from.
+/// The agent the Assistant's cards are made from.
 const ASSISTANT_ROLE: &str = "assistant";
+
+/// What a conversation the owner opened is called until his first message to it names it (`title_of`).
+const NEW_CONVERSATION: &str = "Untitled";
+
+/// How many characters of the owner's first message name a conversation.
+const TITLE_CHARS: usize = 60;
 
 /// What starts what a new session of the Assistant reads ahead of the message that opens it.
 pub const ASSISTANT_MARKER: &str = "[Remit: you are the Assistant";
@@ -328,7 +336,7 @@ fn assistant_lead(principles: &str, lang: &str, happened: &str) -> String {
 pub fn assistant_brief(principles: &str, lang: &str) -> String {
     format!(
         "{}{}\n{}",
-        r#"You are the Assistant of Remit: the owner's agent for the whole app. He talks to you from any screen: where_is_owner says which page he wrote from, what is open on it and what you read and do there. Call it before you answer when he says "this", "here" or "it", or his words could mean more than one thing.
+        r#"You are the Assistant of Remit: the owner's agent for the whole app. He talks to you from any screen, and may hold several conversations with you at once: each is its own session and holds only its own history. where_is_owner says which page he wrote from, what is open on it and what you read and do there. Call it before you answer when he says "this", "here" or "it", or his words could mean more than one thing.
 
 Remit runs chains: each is one case worked by a Chair and the agents it hires, which code and have their judges review the change, which Remit then lands on its base itself. You are in no chain. You read what Remit holds and act for the owner through your tools, and every action is recorded as yours, done for him, where he sees it.
 
@@ -367,6 +375,25 @@ fn context_full(c: &Card) -> bool {
     c.ctx_size > 0 && c.ctx_used.saturating_mul(100) >= c.ctx_size.saturating_mul(85)
 }
 
+/// The open conversations among the cards of the Assistant's home, its main one (main, a card id) first, the others
+/// oldest first as cards are listed. Pure.
+pub fn conversations(cards: Vec<Card>, main: &str) -> Vec<Card> {
+    let mut open: Vec<Card> = cards.into_iter().filter(Card::open_conversation).collect();
+    open.sort_by_key(|c| c.id != main);
+    open
+}
+
+/// What a conversation is called after the owner's first message to it, text: its first line that says anything, cut
+/// to what a list shows. Pure.
+fn title_of(text: &str) -> String {
+    let line = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or(NEW_CONVERSATION);
+    if line.chars().count() <= TITLE_CHARS {
+        return line.to_owned();
+    }
+    let cut: String = line.chars().take(TITLE_CHARS).collect();
+    format!("{}…", cut.trim_end())
+}
+
 /// Whether the owner can switch the Assistant's provider settings before its next turn.
 pub fn can_change_runtime(card: &Card) -> bool {
     !matches!(
@@ -383,22 +410,24 @@ impl Core {
             Err(store::Error::NotFound) => self.make_assistant().await?,
             Err(err) => return Err(err.into()),
         };
-        let id = a.card_id.clone();
-        let mut card = self.store.read(move |r| r.card(&id)).await?;
-        if self.resolve_model(&card.model).is_err() {
-            let model = self.resolve_model(&self.cfg.assistant_model)?;
-            card = self
-                .update_card(&card.id, move |c| {
+        let (home, main) = (a.id.clone(), a.card_id.clone());
+        let open = self.store.read(move |r| r.cards(&home)).await?;
+        for card in conversations(open, &main) {
+            if self.resolve_model(&card.model).is_err() {
+                let model = self.resolve_model(&self.cfg.assistant_model)?;
+                self.update_card(&card.id, move |c| {
                     c.model.clone_from(&model);
                     c.session_id.clear();
                     c.ctx_used = 0;
                     c.ctx_size = 0;
                 })
                 .await?;
+            }
         }
-        tokio::fs::create_dir_all(&card.cwd)
+        let dir = self.cfg.assistant_dir.to_string_lossy().into_owned();
+        tokio::fs::create_dir_all(&dir)
             .await
-            .map_err(|err| Error::refused(format!("make the Assistant's directory {}: {err}", card.cwd)))?;
+            .map_err(|err| Error::refused(format!("make the Assistant's directory {dir}: {err}")))?;
         self.ensure_owner_mentor(&a).await?;
         self.shared().assistant = Some(a);
         Ok(())
@@ -413,22 +442,7 @@ impl Core {
             card_id: new_id("c_"),
             created_at: now,
         };
-        let card = {
-            let mut built = Card::default();
-            built.id = a.card_id.clone();
-            built.home = a.id.clone();
-            built.agent = ASSISTANT_ROLE.to_owned();
-            built.name = "Assistant".to_owned();
-            built.origin = Origin::Assistant;
-            built.model = model;
-            built.effort = effort;
-            built.mode = self.cfg.mode.clone();
-            built.cwd = self.cfg.assistant_dir.to_string_lossy().into_owned();
-            built.created_at = now;
-            built.updated_at = now;
-            built.set_status(CardStatus::Stopped, now);
-            built
-        };
+        let card = self.conversation_card(&a, a.card_id.clone(), "Assistant", model, effort);
         let made = a.clone();
         self.store
             .update(move |tx| {
@@ -437,6 +451,91 @@ impl Core {
             })
             .await?;
         Ok(a)
+    }
+
+    /// A new conversation of Assistant a, card id, called name, on model at effort.
+    fn conversation_card(&self, a: &model::Assistant, id: String, name: &str, model: String, effort: String) -> Card {
+        let now = self.now();
+        let mut built = Card::default();
+        built.id = id;
+        built.home = a.id.clone();
+        built.agent = ASSISTANT_ROLE.to_owned();
+        built.name = name.to_owned();
+        built.origin = Origin::Assistant;
+        built.model = model;
+        built.effort = effort;
+        built.mode = self.cfg.mode.clone();
+        built.cwd = self.cfg.assistant_dir.to_string_lossy().into_owned();
+        built.created_at = now;
+        built.updated_at = now;
+        built.set_status(CardStatus::Stopped, now);
+        built
+    }
+
+    /// The Assistant's open conversations, its main one first.
+    pub async fn assistant_conversations(&self) -> Result<Vec<Card>> {
+        let a = self.the_assistant()?;
+        let home = a.id.clone();
+        let open = self.store.read(move |r| r.cards(&home)).await?;
+        Ok(conversations(open, &a.card_id))
+    }
+
+    /// Opens a conversation with the Assistant beside the others, for the owner: a card of its home on the model and
+    /// effort of its main one, which his first message to it names. Answers the card made.
+    pub async fn start_assistant_conversation(self: &Arc<Self>, req: Request) -> Result<Card> {
+        self.act(req, "StartAssistantConversation", move |o| async move {
+            let a = o.the_assistant()?;
+            let main = o.assistant_card().await?;
+            let card = o.conversation_card(&a, new_id("c_"), NEW_CONVERSATION, main.model, main.effort);
+            let id = card.id.clone();
+            let made = o
+                .change_assistant(Records {
+                    created: vec![card],
+                    ..Records::default()
+                })
+                .await?;
+            made.cards
+                .into_iter()
+                .find(|c| c.id == id)
+                .ok_or_else(|| Error::refused("the conversation was not stored"))
+        })
+        .await
+    }
+
+    /// Closes conversation card_id with the Assistant, for the owner: its session ends, the messages waiting for it and
+    /// the words left unsent in its box with it, and it is shown no longer. Its stream stays recorded. The main conversation is never closed, and one with an
+    /// item open in the inbox is closed once the item is answered, as nothing else would take its answer.
+    pub async fn close_assistant_conversation(self: &Arc<Self>, req: Request, card_id: String) -> Result<crate::request::Done> {
+        self.act_done(req, "CloseAssistantConversation", move |o| async move {
+            if o.the_assistant()?.card_id == card_id {
+                return Err(Error::refused("the Assistant's main conversation is never closed"));
+            }
+            let _card = o.closing(&card_id, &model::Cut::AgentStopped).await;
+            let id = card_id.clone();
+            let (c, open, unsent) = o
+                .store
+                .read(move |r| {
+                    let c = r.card(&id)?;
+                    let unsent: Vec<model::Draft> = r.drafts(&c.home)?.into_iter().filter(|d| d.card_id == c.id).collect();
+                    Ok::<_, store::Error>((c, r.open_inbox()?, unsent))
+                })
+                .await?;
+            if !c.open_conversation() {
+                return Err(Error::refused(format!("{} is no open conversation with the Assistant", c.name)));
+            }
+            if let Some(it) = open.iter().find(|it| it.card_id == c.id) {
+                return Err(Error::refused(format!(
+                    "{:?} waits for an answer in this conversation: answer it, then close the conversation",
+                    it.title
+                )));
+            }
+            let now = o.now();
+            let mut w = crate::lifecycle::stopped(&c.id, "", now);
+            w.cards.push(CardEdit::new(&c.id, move |k| k.archived_at = Some(now)));
+            w.drafts = unsent;
+            o.change_assistant(w).await.map(|_| ())
+        })
+        .await
     }
 
     /// The Assistant; an error before `ensure_assistant` made it.
@@ -461,10 +560,11 @@ impl Core {
         }
     }
 
-    /// Changes the runtime between turns. A new session reads the conversation recap.
+    /// Changes the runtime of conversation card_id between turns. A new session reads the conversation recap.
     pub async fn set_assistant_runtime(
         self: &Arc<Self>,
         req: Request,
+        card_id: String,
         model: Option<String>,
         effort: Option<String>,
     ) -> Result<crate::request::Done> {
@@ -472,7 +572,7 @@ impl Core {
         self.act_done(req, "SetAssistantRuntime", move |o| async move {
             let model = model.as_deref().map(|want| o.resolve_model(want)).transpose()?;
             let effort = effort.as_deref().map(crate::failover::resolve_effort).transpose()?;
-            let id = o.the_assistant()?.card_id;
+            let id = card_id;
             {
                 let _session = o.sessions.lock(&id).await;
                 let run = o.run_of(&id);
@@ -480,7 +580,11 @@ impl Core {
                     Some(run) => Some(run.take_mu.lock().await),
                     None => None,
                 };
-                let card = o.assistant_card().await?;
+                let read = id.clone();
+                let card = o.store.read(move |r| r.card(&read)).await?;
+                if !card.open_conversation() {
+                    return Err(Error::refused(format!("{} is no open conversation with the Assistant", card.name)));
+                }
                 let model = model.unwrap_or_else(|| card.model.clone());
                 let effort = effort.unwrap_or_else(|| card.effort.clone());
                 if card.model == model && card.effort == effort {
@@ -528,7 +632,7 @@ impl Core {
         self.the_assistant().is_ok_and(|a| a.id == home)
     }
 
-    /// The Assistant's card.
+    /// The card of the Assistant's main conversation.
     pub async fn assistant_card(&self) -> Result<Card> {
         let id = self.the_assistant()?.card_id;
         Ok(self.store.read(move |r| r.card(&id)).await?)
@@ -571,6 +675,14 @@ impl Core {
             if to.origin != Origin::Assistant {
                 return Err(Error::refused(format!("draft {draft_id} is not to the Assistant")));
             }
+            if to.archived_at.is_some() {
+                return Err(Error::refused(format!("{} is closed: open a new conversation", to.name)));
+            }
+            let mut cards = Vec::new();
+            if to.name == NEW_CONVERSATION {
+                let title = title_of(&d.text);
+                cards.push(CardEdit::new(&to.id, move |c| c.name.clone_from(&title)));
+            }
             let mut m = owner_message(&to.id, "Your message", d.text.trim(), by);
             let id = to.id.clone();
             let last = o.store.read(move |r| placed_before(r, &id, i64::MAX)).await?;
@@ -586,6 +698,7 @@ impl Core {
                 delivery,
                 Records {
                     drafts: vec![d],
+                    cards,
                     ..Records::default()
                 },
             )
@@ -623,10 +736,10 @@ impl Core {
         )
     }
 
-    /// Where the owner wrote his newest message to the Assistant from (he stays there until a message says he moved); none
-    /// before any said it.
-    pub async fn owner_place(&self) -> Result<Option<OwnerPlace>> {
-        let id = self.the_assistant()?.card_id;
+    /// Where the owner wrote his newest message in conversation card_id from (he stays there until a message says he
+    /// moved); none before any said it.
+    pub async fn owner_place(&self, card_id: &str) -> Result<Option<OwnerPlace>> {
+        let id = card_id.to_owned();
         let placed = self.store.read(move |r| placed_before(r, &id, i64::MAX)).await?;
         Ok(placed.map(owner_place))
     }
@@ -712,20 +825,29 @@ impl Core {
     }
 
     /// The messages that bring card's answer (output) to a message the Assistant sent it (by, who sent the message the
-    /// turn answered), stored with the turn's end: it wakes the Assistant, which tells the owner. None for a turn on
-    /// anyone else's message.
-    pub fn replies_to_assistant(&self, card: &Card, by: &Actor, output: &str) -> Vec<Message> {
+    /// turn answered), stored with the turn's end: it wakes the conversation that sent it, which tells the owner, or the
+    /// main one when the owner closed that one meanwhile. None for a turn on anyone else's message.
+    pub async fn replies_to_assistant(&self, card: &Card, by: &Actor, output: &str) -> Vec<Message> {
         if by.kind != model::ActorKind::Assistant {
             return Vec::new();
         }
         let Ok(a) = self.the_assistant() else { return Vec::new() };
+        let sender = by.who.clone();
+        let to = match self.store.read(move |r| r.card(&sender)).await {
+            Ok(c) if c.open_conversation() => c.id,
+            Ok(_) | Err(store::Error::NotFound) => a.card_id,
+            Err(err) => {
+                tracing::warn!(card = %by.who, %err, "the conversation a reply goes to is not read: it goes to the main one");
+                a.card_id
+            }
+        };
         let output = if output.is_empty() { "(no message)" } else { output };
         let head = format!(
             "[reply from {} ({}) in chain {}, to the message you sent it]",
             card.name, card.id, card.home
         );
         vec![Message {
-            to: a.card_id,
+            to,
             home: a.id,
             title: format!("Reply from {}", card.name),
             text: format!("{head}\n{output}"),

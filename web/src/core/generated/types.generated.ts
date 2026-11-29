@@ -1561,14 +1561,20 @@ export type AssistantFeed = {
 };
 
 /**
- * Everything that draws the Assistant: its record, its card as it is now, where it stands, and the owner's unsent words
- * to it.
+ * Everything that draws the Assistant: its record, the conversations the owner holds with it, and his unsent words in
+ * each.
  */
 export type AssistantView = {
   assistant: Assistant;
+  /** The conversations open, its main one (`assistant.card_id`) first, the others oldest first. */
+  conversations: Conversation[];
+  drafts: Draft[];
+};
+
+/** One conversation with the Assistant: its card as it is now, and where it stands. */
+export type Conversation = {
   card: Card;
   agent: AgentStanding;
-  drafts: Draft[];
 };
 
 /** Model and thinking effort options for the Assistant's composer. */
@@ -3343,10 +3349,11 @@ export type PlanEntry = {
 };
 
 /**
- * The owner's agent of the whole app: one conversation he holds with it from every screen, in no chain. It reads what
- * Remit holds and acts on his words through the orchestrator's own actions. Its one card is the agent it runs, and that
- * card's stream is the conversation; a new session of it starts with a recap of the conversation so far. Its id is the
- * home of its card and of what is recorded about it.
+ * The owner's agent of the whole app, in no chain, which he talks to from every screen. It reads what Remit holds and
+ * acts on his words through the orchestrator's own actions. Each conversation he holds with it is a card of its home
+ * (origin assistant), whose stream is that conversation; a new session of one starts with a recap of it. `card_id` is
+ * its main conversation, which is never closed and takes what Remit puts to the Assistant; the owner opens and closes
+ * the others. Its id is the home of its cards and of what is recorded about them.
  */
 export type Assistant = {
   id: string;
@@ -3421,6 +3428,11 @@ export type Card = {
   handover?: Handover;
   /** The process it runs inside, when Claude Code spawned it there; none otherwise. */
   spawn?: Spawn;
+  /**
+   * When the owner closed it, on a conversation with the Assistant other than its main one: it takes no message and is
+   * shown no longer. None on every other card.
+   */
+  archivedAt?: Time;
   /** Its model was chosen by code, not by its Chair or its agent (ADR-0118); none otherwise. */
   chosen?: Chosen;
   createdAt: Time;

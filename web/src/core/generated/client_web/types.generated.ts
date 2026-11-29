@@ -96,13 +96,16 @@ export type Model =
    * once asked for.
    */
   | { model: 'cardEvents'; card: Key }
-  /** The Assistant (one record), its card (one record) and where it stands (one record). */
+  /**
+   * The Assistant (one record), and the cards of its open conversations and where each stands, by card id, its main
+   * one first.
+   */
   | { model: 'assistant' }
-  | { model: 'assistantCard' }
-  | { model: 'assistantAgent' }
+  | { model: 'assistantCards' }
+  | { model: 'assistantAgents' }
   | { model: 'assistantDrafts' }
-  /** The Assistant's stream: its conversation, oldest first. */
-  | { model: 'assistantEvents' }
+  /** The stream of one conversation with the Assistant (its card), oldest first. */
+  | { model: 'assistantEvents'; card: Key }
   /** The Assistant's feed, sent whole (one record). */
   | { model: 'assistantFeed' }
   /** The event open on screen (one record). */
@@ -223,7 +226,11 @@ export type Ask =
       ask: 'loadEarlier';
       card: Key;
     }
-  | { ask: 'loadAssistant' }
+  /** The stream of the Assistant's conversation `card`. */
+  | {
+      ask: 'loadAssistant';
+      card: Key;
+    }
   | {
       ask: 'openEvent';
       id: Key;

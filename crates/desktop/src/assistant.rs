@@ -58,17 +58,16 @@ impl AssistantPanel {
 
     /// Opens the panel: its conversation is asked for the first time, and its box opens on what the owner left in it.
     pub fn show(&self, store: &Store) {
-        if !store.state().is_some_and(|s| s.assistant_loaded) {
-            store.ask(Ask::LoadAssistant);
+        if let Some(me) = store.one::<Assistant>(&Model::Assistant)
+            && !store.state().is_some_and(|s| s.assistant_loaded.contains(&me.card_id))
+        {
+            store.ask(Ask::LoadAssistant { card: me.card_id });
         }
         let following = {
             let (pane, store) = (Rc::clone(&self.pane), store.clone());
             Effect::new(move || {
-                if let (Some(me), Some(card)) = (
-                    store.one::<Assistant>(&Model::Assistant),
-                    store.one::<Card>(&Model::AssistantCard),
-                ) {
-                    pane.show(&store, me.id, card.id, Model::AssistantDrafts);
+                if let Some(me) = store.one::<Assistant>(&Model::Assistant) {
+                    pane.show(&store, me.id, me.card_id, Model::AssistantDrafts);
                 }
             })
         };
@@ -133,10 +132,7 @@ pub fn view(panel: &Rc<AssistantPanel>, store: &Store, place: Value, offset: Utc
                 esc
             }
         });
-    let (Some(card), Some(standing)) = (
-        store.one::<Card>(&Model::AssistantCard),
-        store.one::<AgentStanding>(&Model::AssistantAgent),
-    ) else {
+    let Some((card, standing)) = main_conversation(store) else {
         return Some(
             column.child(
                 div()
@@ -159,7 +155,7 @@ pub fn view(panel: &Rc<AssistantPanel>, store: &Store, place: Value, offset: Utc
         card: &card,
         name: "Assistant".to_owned(),
         standing: Some(&standing),
-        events: Model::AssistantEvents,
+        events: Model::AssistantEvents(card.id.clone()),
         deliver,
     };
     let decisions: Box<dyn FnOnce() -> Div + '_> = Box::new(|| decided(panel, store, feed.as_ref(), offset));
@@ -170,6 +166,20 @@ pub fn view(panel: &Rc<AssistantPanel>, store: &Store, place: Value, offset: Utc
         actions(panel, store, &card, &standing),
         Some((new, decisions)),
     )))
+}
+
+/// The Assistant's main conversation, the one this app shows: its card and where it stands.
+fn main_conversation(store: &Store) -> Option<(Card, AgentStanding)> {
+    let main = store.one::<Assistant>(&Model::Assistant)?.card_id;
+    let card = store
+        .records::<Card>(&Model::AssistantCards)
+        .into_iter()
+        .find(|c| c.id == main)?;
+    let standing = store
+        .records::<AgentStanding>(&Model::AssistantAgents)
+        .into_iter()
+        .find(|a| a.card_id == main)?;
+    Some((card, standing))
 }
 
 /// Start over, when the server says it can be asked, and Close.

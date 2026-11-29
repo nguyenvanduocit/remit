@@ -104,7 +104,7 @@ pub(crate) fn digest_text(i: &DigestInput<'_>) -> String {
 /// The decisions that end a chain's run (seen.rs `ENDINGS`).
 const ENDINGS: [DecisionKind; 3] = [DecisionKind::Finish, DecisionKind::Stall, DecisionKind::GoalFailed];
 
-/// Who posts a digest: Remit, on the Assistant's card.
+/// Who posts a digest: Remit, on the Assistant's main conversation.
 fn digest_by() -> Actor {
     model::by_remit("digest")
 }
@@ -226,7 +226,7 @@ impl Orchestrator {
     }
 
     /// The effect of a digest's firing: the digest of period, read from the store as it stands at the firing, posted on
-    /// the Assistant's card in the write that stores the firing done, so it is posted once.
+    /// the Assistant's main conversation in the write that stores the firing done, so it is posted once.
     pub(crate) async fn fire_digest(&self, d: &Delivery, period: DigestPeriod) -> Result<()> {
         let to = d.now;
         let from = to.0.checked_sub(period.span()).map_or_else(Time::default, Time);

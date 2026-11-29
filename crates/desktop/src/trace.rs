@@ -358,7 +358,7 @@ fn sent() -> Value {
     })
 }
 
-/// The Assistant: its card, where it stands, what it may be asked.
+/// The Assistant: its main conversation's card, where it stands, what it may be asked.
 fn assistant() -> Value {
     let mut card = record(model::Card::default());
     if let Some(c) = card.as_object_mut() {
@@ -373,8 +373,10 @@ fn assistant() -> Value {
     }
     json!({
         "assistant": { "id": "asst", "cardId": "a-card", "createdAt": iso(5000) },
-        "card": card,
-        "agent": standing_of("a-card", "asst", "Idle", "idle", "", "", &[], &["message", "restart"]),
+        "conversations": [{
+            "card": card,
+            "agent": standing_of("a-card", "asst", "Idle", "idle", "", "", &[], &["message", "restart"]),
+        }],
         "drafts": [],
     })
 }

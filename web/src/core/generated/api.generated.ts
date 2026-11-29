@@ -57,7 +57,9 @@ export interface CallArgs {
   card_task_stop: { eventId: number };
   block_pick: { eventId: number; part: string; picked: string[] };
   assistant_prompt: { draftId: string; where: Where; delivery: Delivery };
-  assistant_set_runtime: { model: string | null; effort: string | null };
+  assistant_set_runtime: { cardId: string; model: string | null; effort: string | null };
+  assistant_conversation_start: Record<string, never>;
+  assistant_conversation_close: { cardId: string };
   focus_set: { project: string | null };
   draft_save: { draft: DraftInput; baseRev: number };
   draft_delete: { id: string };
@@ -138,6 +140,8 @@ export interface CallAnswers {
   block_pick: EventRead;
   assistant_prompt: EventRead;
   assistant_set_runtime: Ack;
+  assistant_conversation_start: Card;
+  assistant_conversation_close: Ack;
   focus_set: Ack;
   draft_save: Draft;
   draft_delete: Ack;
@@ -275,8 +279,21 @@ export function createApi(send: Send) {
      * send.
      */
     assistantPrompt: (draftId: string, where: Where, delivery: Delivery): Promise<EventRead> => send('assistant_prompt', { draftId, where, delivery }),
-    /** Sets either runtime choice for the Assistant's next turn, leaving omitted choices as they are. */
-    assistantSetRuntime: (model: string | null, effort: string | null): Promise<Ack> => send('assistant_set_runtime', { model, effort }),
+    /**
+     * Sets either runtime choice for the next turn of the Assistant's conversation `card_id`, leaving omitted choices
+     * as they are.
+     */
+    assistantSetRuntime: (cardId: string, model: string | null, effort: string | null): Promise<Ack> => send('assistant_set_runtime', { cardId, model, effort }),
+    /**
+     * Opens a new conversation with the Assistant beside the others (ADR-0145): answers its card, which the owner's
+     * first message to it names.
+     */
+    assistantConversationStart: (): Promise<Card> => send('assistant_conversation_start', {}),
+    /**
+     * Closes the Assistant's conversation `card_id`: its session ends and it is shown no longer. Refused for its main
+     * conversation, and for one an inbox item still waits in.
+     */
+    assistantConversationClose: (cardId: string): Promise<Ack> => send('assistant_conversation_close', { cardId }),
     /**
      * The owner's pick of the project a tab is narrowed to (none: every project; ADR-0144): what a view he opens fresh
      * starts on. Refused for a project the server does not hold.

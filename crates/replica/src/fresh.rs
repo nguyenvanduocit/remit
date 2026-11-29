@@ -16,7 +16,7 @@ enum Home {
     App,
     /// The open chain, read when it is opened and again on a reconnect or its home's reset.
     Chain,
-    /// The Assistant's stream, read when asked for and again on a reconnect or its home's reset.
+    /// The streams of the Assistant's conversations, read when asked for and again on a reconnect or its home's reset.
     Assistant,
     /// The open event.
     Event,
@@ -41,7 +41,7 @@ fn home_of(model: &Model) -> Home {
         | Model::DatadogLinks
         | Model::ChainEvents
         | Model::CardEvents(_) => Home::Chain,
-        Model::AssistantEvents => Home::Assistant,
+        Model::AssistantEvents(_) => Home::Assistant,
         Model::OpenEvent => Home::Event,
         Model::Typed | Model::Outbox => Home::Own,
         // The Assistant's view and feed come with the snapshot; only its stream is read on its own.
@@ -74,8 +74,8 @@ fn home_of(model: &Model) -> Home {
         | Model::Mentors
         | Model::MentorStandings
         | Model::Assistant
-        | Model::AssistantCard
-        | Model::AssistantAgent
+        | Model::AssistantCards
+        | Model::AssistantAgents
         | Model::AssistantDrafts
         | Model::AssistantFeed
         | Model::Archived

@@ -1,5 +1,5 @@
 //! The owner is a mentor too (ADR-0062): m_owner, in the pool as any mentor, whom a Chair may bring onto a card. He
-//! mentors the Assistant always: help_owner is his standing, accepted help on the Assistant's card, so a code the owner had
+//! mentors the Assistant always: help_owner is his standing, accepted help on the Assistant's main conversation, so a code the owner had
 //! made for m_owner signs in as that mentor; he talks to the Assistant from its panel.
 
 use model::{Help, HelpState, Mentor, MentorStatus};
@@ -12,7 +12,7 @@ use crate::commit::OWNER_HELP_ID;
 pub const OWNER_MENTOR_ID: &str = "m_owner";
 
 impl Core {
-    /// Makes m_owner and his help on the Assistant's card a, when they are not there: every start runs it, and a start
+    /// Makes m_owner and his help on the main conversation of the Assistant a, when they are not there: every start runs it, and a start
     /// that finds them writes nothing.
     pub async fn ensure_owner_mentor(&self, a: &model::Assistant) -> Result<()> {
         let (now, a) = (self.now(), a.clone());

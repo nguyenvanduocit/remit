@@ -344,10 +344,19 @@ impl Handler for MentorApi {
     async fn assistant_set_runtime(
         &self,
         _request: Request,
+        _card_id: String,
         _model: Option<String>,
         _effort: Option<String>,
     ) -> Result<Ack, Failure> {
         Err(denied("assistant_set_runtime"))
+    }
+
+    async fn assistant_conversation_start(&self, _request: Request) -> Result<model::Card, Failure> {
+        Err(denied("assistant_conversation_start"))
+    }
+
+    async fn assistant_conversation_close(&self, _request: Request, _card_id: String) -> Result<Ack, Failure> {
+        Err(denied("assistant_conversation_close"))
     }
 
     async fn focus_set(&self, _request: Request, _project: Option<String>) -> Result<Ack, Failure> {

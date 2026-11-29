@@ -531,8 +531,8 @@ text_enum! {
         Hired = "hired",
         /// A judge, which Remit starts, not the Chair, outside the Chair's team; `Card::judge` names which.
         Judge = "judge",
-        /// The Assistant's card, the owner's agent of the whole app, in no chain: he talks to it from any screen and it
-        /// acts on his words.
+        /// A conversation with the Assistant, the owner's agent of the whole app, in no chain: he talks to it from any
+        /// screen and it acts on his words.
         Assistant = "assistant",
         /// A subagent Claude Code spawned inside another card's process (ADR-0073): a card of the employee its type
         /// names, bound to that process by `Card::spawn`.
@@ -590,10 +590,11 @@ pub struct PlanEntry {
     pub status: String,
 }
 
-/// The owner's agent of the whole app: one conversation he holds with it from every screen, in no chain. It reads what
-/// Remit holds and acts on his words through the orchestrator's own actions. Its one card is the agent it runs, and that
-/// card's stream is the conversation; a new session of it starts with a recap of the conversation so far. Its id is the
-/// home of its card and of what is recorded about it.
+/// The owner's agent of the whole app, in no chain, which he talks to from every screen. It reads what Remit holds and
+/// acts on his words through the orchestrator's own actions. Each conversation he holds with it is a card of its home
+/// (origin assistant), whose stream is that conversation; a new session of one starts with a recap of it. `card_id` is
+/// its main conversation, which is never closed and takes what Remit puts to the Assistant; the owner opens and closes
+/// the others. Its id is the home of its cards and of what is recorded about them.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Assistant {
@@ -670,6 +671,10 @@ pub struct Card {
     /// The process it runs inside, when Claude Code spawned it there; none otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub spawn: Option<Spawn>,
+    /// When the owner closed it, on a conversation with the Assistant other than its main one: it takes no message and is
+    /// shown no longer. None on every other card.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub archived_at: Option<Time>,
     /// Its model was chosen by code, not by its Chair or its agent (ADR-0118); none otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chosen: Option<Chosen>,
@@ -699,6 +704,11 @@ impl CardStatus {
 }
 
 impl Card {
+    /// Whether it is a conversation with the Assistant the owner has not closed.
+    pub fn open_conversation(&self) -> bool {
+        self.origin == Origin::Assistant && self.archived_at.is_none()
+    }
+
     /// A card of a judge of kind: Remit starts it outside the Chair's team, and its kind decides what it does.
     pub fn judge_of(kind: JudgeKind) -> Self {
         Self {

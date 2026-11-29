@@ -57,19 +57,22 @@ export function useNewChain() {
   };
 }
 
-// The Assistant is a layer over whatever view is open, and stays open as the owner moves between views: ?assistant=1, and
-// ?assistantPanel= the panel it shows (its activity unless named; carryLayers keeps both on every other page).
+// The Assistant is a layer over whatever view is open, and stays open as the owner moves between views: ?assistant=1,
+// ?assistantCard= the conversation it shows (its main one unless named) and ?assistantPanel= the panel it shows (its
+// activity unless named; carryLayers keeps them on every other page). Each tab shows its own conversation.
 export function useAssistant() {
   const route = useRoute();
   const router = useRouter();
   const open = computed(() => route.query.assistant !== undefined);
+  const conversation = computed(() => given(route.query.assistantCard));
   const show = () => void router.push({ query: { ...route.query, assistant: '1' } });
-  const close = () => void router.replace({ query: { ...route.query, assistant: undefined, assistantPanel: undefined } });
-  return { open, show, close, toggle: () => (open.value ? close() : show()) };
+  const close = () => void router.replace({ query: { ...route.query, assistant: undefined, assistantCard: undefined, assistantPanel: undefined } });
+  const pick = (cardId: string | undefined) => void router.replace({ query: { ...route.query, assistant: '1', assistantCard: cardId } });
+  return { open, conversation, show, close, pick, toggle: () => (open.value ? close() : show()) };
 }
 
 // The layers that stay open over every view (the query keys that open them, and that say what they show).
-const LAYERS = ['assistant', 'assistantPanel'] as const;
+const LAYERS = ['assistant', 'assistantCard', 'assistantPanel'] as const;
 // The project the tab is narrowed to (focus.ts): kept on every move, the same page too, as nothing but a pick changes it.
 const PROJECT = 'project';
 // A move to another page keeps the layers open on the one it leaves: a link names only where it goes (a nav link, a chain

@@ -381,6 +381,7 @@ impl Handler for Api {
     async fn assistant_set_runtime(
         &self,
         request: Request,
+        card_id: String,
         model: Option<String>,
         effort: Option<String>,
     ) -> Result<Ack, Failure> {
@@ -388,7 +389,25 @@ impl Handler for Api {
             "assistant_set_runtime",
             self.o
                 .core
-                .set_assistant_runtime(self.request(request), model, effort)
+                .set_assistant_runtime(self.request(request), card_id, model, effort)
+                .await,
+        )
+    }
+
+    async fn assistant_conversation_start(&self, request: Request) -> Result<model::Card, Failure> {
+        self.o
+            .core
+            .start_assistant_conversation(self.request(request))
+            .await
+            .map_err(|e| failed("assistant_conversation_start", &e))
+    }
+
+    async fn assistant_conversation_close(&self, request: Request, card_id: String) -> Result<Ack, Failure> {
+        done(
+            "assistant_conversation_close",
+            self.o
+                .core
+                .close_assistant_conversation(self.request(request), card_id)
                 .await,
         )
     }

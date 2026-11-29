@@ -250,7 +250,9 @@ impl Core {
             // a turn the hand-over cut, or one that ended while the note waits: the work is moving, its end goes nowhere
             self.end_turn_quietly(&card, CardEdit::new(&card.id, idle)).await;
         } else if let Some(f) = &end.failed {
-            let replies = self.replies_to_assistant(&card, &by, &format!("Its turn failed: {}", f.text));
+            let replies = self
+                .replies_to_assistant(&card, &by, &format!("Its turn failed: {}", f.text))
+                .await;
             let w = Records {
                 cards: vec![CardEdit::new(&card.id, idle)],
                 messages: replies,
@@ -266,7 +268,7 @@ impl Core {
             }
             self.respond_to_failed_turn(&card, f, end.retry).await;
         } else if role == CardRole::Chair {
-            let replies = self.replies_to_assistant(&card, &by, &end.output);
+            let replies = self.replies_to_assistant(&card, &by, &end.output).await;
             let w = Records {
                 cards: vec![CardEdit::new(&card.id, idle)],
                 messages: replies,
@@ -279,7 +281,7 @@ impl Core {
         } else if answers_a_person(&by) {
             // its reply is the person's: it stays in the session they read (the Assistant is sent it), and the card's
             // last report stays as it was; the Chair heard what moved through the report tool
-            let messages = self.replies_to_assistant(&card, &by, &end.output);
+            let messages = self.replies_to_assistant(&card, &by, &end.output).await;
             let reply = end.output;
             let w = Records {
                 cards: vec![CardEdit::new(&card.id, move |c| {

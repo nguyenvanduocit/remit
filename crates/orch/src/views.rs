@@ -14,7 +14,7 @@ use model::{Landing, Time};
 use store::{Catalog, Moved};
 use tokio::sync::Notify;
 use wire::app::{
-    AgentStanding, AssistantView, Board, CARD_EVENTS_PAGE, CHAIN_EVENTS_SHOWN, ChainRead, ChainStanding, ChainView,
+    AgentStanding, AssistantView, Conversation, Board, CARD_EVENTS_PAGE, CHAIN_EVENTS_SHOWN, ChainRead, ChainStanding, ChainView,
     CheckBack, Column, EventPage, MentorStanding, OnMessage, Snapshot, Verification, Who,
 };
 
@@ -642,52 +642,67 @@ impl Orchestrator {
         ids.iter().filter_map(|id| comp.standings.get(id).cloned()).collect()
     }
 
-    /// The view of the Assistant, its standing pushed when it changed.
+    /// The view of the Assistant, the standing of each of its conversations pushed when it changed.
     pub(crate) async fn assistant_of(&self) -> Result<AssistantView> {
         let mut comp = self.views.compute.lock().await;
         let a = self.the_assistant()?;
-        let (card_id, home) = (a.card_id.clone(), a.id.clone());
-        let (k, waiting, on_message, last, drafts) = self
+        let (home, main) = (a.id.clone(), a.card_id.clone());
+        let (read, waiting, drafts) = self
             .store
             .read(move |r| {
-                let k = r.card(&card_id)?;
-                let waiting: Vec<InboxItem> = r.open_inbox()?.into_iter().filter(|it| it.home == home).collect();
-                let (mut on_message, mut last) = (None, None);
-                if in_turn(&k) {
-                    match r.last_taken(&k.id) {
-                        Ok((event_id, answering, at)) => {
-                            on_message = Some(OnMessage {
-                                event_id,
-                                answering,
-                                at,
-                            })
+                let open = chains::assistant::conversations(r.cards(&home)?, &main);
+                let mut read = Vec::with_capacity(open.len());
+                for k in open {
+                    let (mut on_message, mut last) = (None, None);
+                    if in_turn(&k) {
+                        match r.last_taken(&k.id) {
+                            Ok((event_id, answering, at)) => {
+                                on_message = Some(OnMessage {
+                                    event_id,
+                                    answering,
+                                    at,
+                                })
+                            }
+                            Err(store::Error::NotFound) => {}
+                            Err(err) => return Err(err),
                         }
-                        Err(store::Error::NotFound) => {}
-                        Err(err) => return Err(err),
+                        match r.last_done(&k.id) {
+                            Ok(e) => last = Some(e),
+                            Err(store::Error::NotFound) => {}
+                            Err(err) => return Err(err),
+                        }
                     }
-                    match r.last_done(&k.id) {
-                        Ok(e) => last = Some(e),
-                        Err(store::Error::NotFound) => {}
-                        Err(err) => return Err(err),
-                    }
+                    read.push((k, on_message, last));
                 }
+                let waiting: Vec<InboxItem> = r.open_inbox()?.into_iter().filter(|it| it.home == home).collect();
                 // the owner's: a mentor's are theirs alone
                 let drafts: Vec<_> = r.drafts(&home)?.into_iter().filter(|d| d.mentor.is_empty()).collect();
-                Ok::<_, store::Error>((k, waiting, on_message, last, drafts))
+                Ok::<_, store::Error>((read, waiting, drafts))
             })
             .await?;
-        let card = self.live_cards(vec![k]).pop().unwrap_or_default();
         let doing = |tool: &str| self.reach.tool_doing_of(tool);
-        let st = standalone_standing(&card, &waiting, last.as_ref(), on_message, &doing);
-        let agent = put_agent(self, &mut comp, st);
-        let seats = crate::atwork::seats_of(None, std::slice::from_ref(&card), std::slice::from_ref(&agent));
+        let open: HashSet<String> = read.iter().map(|(k, ..)| k.id.clone()).collect();
+        // what waits on no open conversation (a child's, Remit's own) waits with the main one
+        let waits_in = |it: &InboxItem, card: &str| {
+            it.card_id == card || (card == a.card_id && !open.contains(&it.card_id))
+        };
+        let mut conversations = Vec::with_capacity(read.len());
+        for (k, on_message, last) in read {
+            let card = self.live_cards(vec![k]).pop().unwrap_or_default();
+            let its: Vec<InboxItem> = waiting.iter().filter(|it| waits_in(it, &card.id)).cloned().collect();
+            let st = standalone_standing(&card, &its, last.as_ref(), on_message, &doing);
+            let agent = put_agent(self, &mut comp, st);
+            conversations.push(Conversation { card, agent });
+        }
+        let (cards, agents): (Vec<Card>, Vec<AgentStanding>) =
+            conversations.iter().map(|c| (c.card.clone(), c.agent.clone())).unzip();
+        let seats = crate::atwork::seats_of(None, &cards, &agents);
         let kept = &mut *comp;
-        let seen = kept.at_work.put(&agent.home, seats, &mut kept.rev);
+        let seen = kept.at_work.put(&a.id, seats, &mut kept.rev);
         self.push_at_work(seen);
         Ok(AssistantView {
             assistant: a,
-            card,
-            agent,
+            conversations,
             drafts,
         })
     }

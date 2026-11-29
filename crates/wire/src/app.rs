@@ -1896,14 +1896,21 @@ pub struct AssistantFeed {
     pub unseen: i64,
 }
 
-/// Everything that draws the Assistant: its record, its card as it is now, where it stands, and the owner's unsent words
-/// to it.
+/// Everything that draws the Assistant: its record, the conversations the owner holds with it, and his unsent words in
+/// each.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct AssistantView {
     pub assistant: Assistant,
+    /// The conversations open, its main one (`assistant.card_id`) first, the others oldest first.
+    pub conversations: Vec<Conversation>,
+    pub drafts: Vec<Draft>,
+}
+
+/// One conversation with the Assistant: its card as it is now, and where it stands.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Conversation {
     pub card: Card,
     pub agent: AgentStanding,
-    pub drafts: Vec<Draft>,
 }
 
 /// Model and thinking effort options for the Assistant's composer.
@@ -2387,8 +2394,15 @@ link::contract! {
         /// Sends the owner's message draft to the Assistant as `delivery` says, with where he is; ends the draft with the
         /// send.
         assistant_prompt(draft_id: String, r#where: Where, delivery: Delivery) -> EventRead;
-        /// Sets either runtime choice for the Assistant's next turn, leaving omitted choices as they are.
-        assistant_set_runtime(model: Option<String>, effort: Option<String>) -> Ack;
+        /// Sets either runtime choice for the next turn of the Assistant's conversation `card_id`, leaving omitted choices
+        /// as they are.
+        assistant_set_runtime(card_id: String, model: Option<String>, effort: Option<String>) -> Ack;
+        /// Opens a new conversation with the Assistant beside the others (ADR-0145): answers its card, which the owner's
+        /// first message to it names.
+        assistant_conversation_start() -> Card;
+        /// Closes the Assistant's conversation `card_id`: its session ends and it is shown no longer. Refused for its main
+        /// conversation, and for one an inbox item still waits in.
+        assistant_conversation_close(card_id: String) -> Ack;
         /// The owner's pick of the project a tab is narrowed to (none: every project; ADR-0144): what a view he opens fresh
         /// starts on. Refused for a project the server does not hold.
         focus_set(project: Option<String>) -> Ack;

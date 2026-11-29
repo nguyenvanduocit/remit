@@ -7,7 +7,7 @@ import Spinner from './Spinner.vue';
 import WorkloadPill from './WorkloadPill.vue';
 import ProjectFilter from './ProjectFilter.vue';
 import { useAssistant } from '../nav';
-import { assistant } from '../assistant';
+import { assistant, assistantStanding } from '../assistant';
 import { catalog, feedbackUnread } from '../catalog';
 import type { Area } from '../router';
 import { Button } from '@/components/ui/button';
@@ -31,7 +31,7 @@ const props = defineProps<{ toReview: number }>();
 defineEmits<{ find: [] }>();
 const route = useRoute();
 const { open: assisting, toggle: toggleAssistant } = useAssistant();
-const assistantTone = computed(() => assistant.view?.agent.tone ?? 'idle');
+const assistantTone = computed(() => assistantStanding.value?.tone ?? 'idle');
 const assistantCalls = computed(() => assistantTone.value === 'needs' || assistantTone.value === 'failed');
 const assistantWorking = computed(() => assistantTone.value === 'running');
 const assistantUnseen = computed(() => assistant.feed?.unseen ?? 0);
@@ -77,7 +77,7 @@ const say = (e: Entry) => (e.count ? `${e.label}, ${e.count.says}` : e.label);
       <Button variant="outline" size="sm" aria-label="Find (⌘K)" aria-keyshortcuts="Meta+K Control+K" data-find @click="$emit('find')"><Icon name="search" :size="13" /><span class="label">Find</span><Kbd class="label">⌘K</Kbd></Button>
     </Tip>
     <Tip text="Talk to the Assistant about anything in Remit, from any page">
-      <Button variant="outline" size="sm" class="relative" :aria-pressed="assisting" :aria-label="[assistantCalls || assistantWorking ? `Assistant: ${assistant.view?.agent.label}` : 'Assistant', assistantUnseen ? `${assistantUnseen} decided for you since you looked` : ''].filter(Boolean).join(', ')" data-assistant-toggle @click="toggleAssistant()">
+      <Button variant="outline" size="sm" class="relative" :aria-pressed="assisting" :aria-label="[assistantCalls || assistantWorking ? `Assistant: ${assistantStanding?.label}` : 'Assistant', assistantUnseen ? `${assistantUnseen} decided for you since you looked` : ''].filter(Boolean).join(', ')" data-assistant-toggle @click="toggleAssistant()">
         <Spinner v-if="assistantWorking" :size="14" data-working /><Icon v-else name="spark" :size="13" /><span class="label">Assistant</span><Badge v-if="assistantUnseen" size="count" variant="info" data-assistant-unseen>{{ assistantUnseen }}</Badge><i v-if="assistantCalls" class="call" :class="assistantTone" data-calls></i>
       </Button>
     </Tip>

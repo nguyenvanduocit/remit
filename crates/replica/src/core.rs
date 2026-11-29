@@ -79,8 +79,8 @@ struct Sync {
     stage: Stage,
     /// Pushes that came while the snapshot was on its way.
     early: Option<Vec<(Push, Value)>>,
-    /// The sync attempt whose reconnect asked for the Assistant's stream again.
-    assistant: Option<u64>,
+    /// The sync attempt whose reconnect asked again for the stream of each of the Assistant's conversations, by card.
+    assistant: HashMap<Key, u64>,
 }
 
 #[derive(Debug)]
@@ -248,7 +248,7 @@ impl Replica {
                 tries: 0,
                 stage: Stage::Idle,
                 early: None,
-                assistant: None,
+                assistant: HashMap::new(),
             },
             shown: Shown::default(),
             catalog: Catalog::default(),
@@ -352,8 +352,8 @@ impl Replica {
                 page.opened.load_stream(&mut self.calls, card, truncated);
             }
             Ask::LoadEarlier { card } => page.opened.load_earlier(&mut self.calls, card),
-            Ask::LoadAssistant => {
-                self.assistant.load();
+            Ask::LoadAssistant { card } => {
+                self.assistant.load(&card);
             }
             Ask::OpenEvent { id } => page.event.open(&mut self.calls, id, None),
             Ask::CloseEvent => page.event.close(&mut self.out),
@@ -758,8 +758,8 @@ impl Replica {
         for (tab, id) in reopen {
             self.open_chain(tab, id, Some(attempt));
         }
-        if self.assistant.reload() {
-            self.sync.assistant = Some(attempt);
+        for card in self.assistant.reload() {
+            self.sync.assistant.insert(card, attempt);
             left = left.saturating_add(1);
         }
         // The seats at work are read, not in the snapshot; only the owner's page reads them.
@@ -1073,9 +1073,9 @@ impl Replica {
                 self.could_not(None, What::LoadAtWork, done);
                 self.reloaded(attempt, Ok(()));
             }
-            Purpose::AssistantStream { seq } => {
-                if let Some(done) = self.assistant.answered(seq, result, &mut self.out) {
-                    match self.sync.assistant.take() {
+            Purpose::AssistantStream { card, seq } => {
+                if let Some(done) = self.assistant.answered(&card, seq, result, &mut self.out) {
+                    match self.sync.assistant.remove(&card) {
                         Some(attempt) => self.reloaded(attempt, done),
                         None => self.could_not(None, What::LoadAssistant, done),
                     }
@@ -1155,7 +1155,7 @@ impl Replica {
             opening: page.opened.opening.clone(),
             truncated: self.held.truncated(page.opened.shown()),
             earlier: page.opened.earlier.iter().cloned().collect(),
-            assistant_loaded: self.assistant.loaded,
+            assistant_loaded: self.assistant.loaded(),
             event_opening: page.event.opening.clone(),
             archived_generation: page.archived.generation,
             archived_read: page.archived.read,
@@ -1207,7 +1207,7 @@ impl Replica {
         if pushed_at.is_empty() {
             return;
         }
-        let streams = |m: &Model| matches!(m, Model::ChainEvents | Model::CardEvents(_) | Model::AssistantEvents);
+        let streams = |m: &Model| matches!(m, Model::ChainEvents | Model::CardEvents(_) | Model::AssistantEvents(_));
         let mut handed: Vec<&Key> = Vec::new();
         for (_, t) in told {
             match t {
@@ -1240,7 +1240,7 @@ impl Replica {
             phase: self.phase,
             settled: self.catalog.loaded || self.refused.is_some(),
             lost_at: self.lost_at,
-            assistant_read: self.assistant.loading,
+            assistant_read: self.assistant.loading(),
             tabs: self
                 .tabs
                 .iter()
@@ -1274,7 +1274,7 @@ impl Replica {
                 page.last_state = Some(state.clone());
                 outputs.push(Output::Tell {
                     tab,
-                    told: Told::State { state },
+                    told: Told::State { state: Box::new(state) },
                 });
             }
         }

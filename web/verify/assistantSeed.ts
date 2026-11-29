@@ -2,7 +2,7 @@
 // 120, each a message from the owner with where he was, a few tool calls and an answer), a session started over in the
 // middle of it, a reply from a chain's agent, the owner's newest message still waiting behind a turn that is streaming its
 // answer, and an error of a turn that waits on the owner. `standing` is where it stands for each case.
-import type { Actor, AgentStanding, AssistantFeed, AssistantView, Card, Decision, EventKind, EventRead, InboxItem } from '../src/core/generated/types.generated';
+import type { Actor, AgentStanding, AssistantFeed, AssistantView, Card, Conversation, Decision, EventKind, EventRead, InboxItem } from '../src/core/generated/types.generated';
 import { agentStands } from './standingSeed';
 import { startedOver, tool, turnEnd } from './activitySeed';
 import { actorOf, cardRecord, decisionRecord, inboxRecord, optionOf, seedEvent, type EventSeed } from './records';
@@ -78,8 +78,33 @@ export const assistantError = (now: number): InboxItem => inboxRecord({
   status: 'open', createdAt: iso(now - MIN), rev: 1,
 });
 
-export function assistantView(now: number, card: Card, agent: AgentStanding): AssistantView {
-  return { assistant: { id: ASSISTANT, cardId: ASSISTANT_CARD, createdAt: card.createdAt }, card, agent, drafts: [] };
+// The view with the main conversation (card, agent) first, then the others the owner opened.
+export function assistantView(now: number, card: Card, agent: AgentStanding, others: readonly Conversation[] = []): AssistantView {
+  return { assistant: { id: ASSISTANT, cardId: ASSISTANT_CARD, createdAt: card.createdAt }, conversations: [{ card, agent }, ...others], drafts: [] };
+}
+
+// The conversations the owner opened beside the main one, each with its stream: one at work on its answer, one idle with
+// a title too long for the menu, and one he opened and has not written to yet.
+export function otherConversations(now: number): { conversation: Conversation; events: EventRead[] }[] {
+  const of = (id: string, name: string, state: 'working' | 'ready', at: number, asks: string[]): { conversation: Conversation; events: EventRead[] } => {
+    let n = id.length * 100_000;
+    const ev = <K extends EventKind>(kind: K, ms: number, extra: EventSeed<K> = {}): EventRead =>
+      seedEvent({ id: ++n, home: ASSISTANT, cardId: id, createdAt: iso(ms), updatedAt: iso(ms) }, kind, extra);
+    const card = assistantCard(now, { id, name, status: state === 'working' ? 'running' : 'idle', queued: 0, activity: state === 'working' ? 'Writing…' : '', turns: asks.length, ctxUsed: 12_000, createdAt: iso(at) });
+    const base = assistantStanding(state);
+    const agent: AgentStanding = { ...base, cardId: id, asks: asks.length ? base.asks : ['message', 'change_runtime'] };
+    const events = asks.flatMap((ask, i) => [
+      ev('prompt', at + i * 4 * MIN, { by: OWNER, status: 'delivered', title: 'Your message', text: ask, data: { placed: PLACES[0] } }),
+      ev('tool', at + i * 4 * MIN + 5_000, { title: 'mcp__remit__outcome_metrics', ...tool('remit', 'outcome_metrics', 'Remit'), status: 'completed', data: { input: {}, output: '{"metrics":[…]}' } }),
+      ev('message', at + i * 4 * MIN + 20_000, { text: state === 'working' && i === asks.length - 1 ? 'Retention fell from 41% to 37% in June' : `Here is what the outcomes say about it (${i + 1}).` }),
+    ]);
+    return { conversation: { card, agent }, events };
+  };
+  return [
+    of('c_as_q3', 'Plan the Q3 retention review', 'working', now - 30 * MIN, ['Plan the Q3 retention review with the numbers from June', 'Which cohort fell the most?']),
+    of('c_as_long', 'Compare what the onboarding, billing and support playbooks cost per landed change over the last ninety days', 'ready', now - 26 * 60 * MIN, ['Compare what the onboarding, billing and support playbooks cost per landed change over the last ninety days']),
+    of('c_as_new', 'Untitled', 'ready', now - 2 * MIN, []),
+  ];
 }
 
 // What the Assistant decided for the owner, newest first, as the server lays it out (orch/assist_feed.rs): an irreversible grant

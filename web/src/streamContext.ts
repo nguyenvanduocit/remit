@@ -22,11 +22,12 @@ export const chainStream: StreamContext = {
   agentOf,
 };
 
-// The Assistant's stream: its own card, the agents of chains that reply to what it sent them, named by their id, and the
-// chains it names, each a link that opens it.
+// The stream of a conversation with the Assistant: its own card, the agents of chains that reply to what it sent them,
+// named by their id, and the chains it names, each a link that opens it.
+const conversationIn = (id: string) => assistant.view?.conversations.find((c) => c.card.id === id);
 export const assistantStream: StreamContext = {
-  nameOf: (id) => (id === assistant.view?.card.id ? 'Assistant' : id),
-  agentOf: (id) => (assistant.view && id === assistant.view.card.id ? assistant.view.agent : NOWHERE),
+  nameOf: (id) => (conversationIn(id) ? 'Assistant' : id),
+  agentOf: (id) => conversationIn(id)?.agent ?? NOWHERE,
   chainTab: '',
 };
 

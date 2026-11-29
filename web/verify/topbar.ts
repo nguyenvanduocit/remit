@@ -44,7 +44,8 @@ const tones = { working: ['running', 'Working'], needs: ['needs', 'Needs you'], 
 const standing = tones[params.get('assistant') as keyof typeof tones];
 const idleAssistant = snapshotOf({}).assistant;
 if (!idleAssistant) throw new Error('the seed snapshot has no Assistant');
-const assistant = standing ? { ...idleAssistant, agent: { ...idleAssistant.agent, tone: standing[0], label: standing[1] } } : idleAssistant;
+const [main] = idleAssistant.conversations;
+const assistant = standing ? { ...idleAssistant, conversations: [{ ...main, agent: { ...main.agent, tone: standing[0], label: standing[1] } }] } : idleAssistant;
 fakeServer({ appSnapshot: () => snapshotOf({ chains: chains.map((c) => chainRead(c)), workload, assistant, feedback: idle ? [] : feedbackSeed(Date.now()) }) });
 
 const router = createRouter({ history: createMemoryHistory(), routes: blankRoutes });

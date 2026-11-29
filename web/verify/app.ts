@@ -33,7 +33,7 @@ import { feedbackSeed } from './feedbackSeed';
 import { eventsSeed, listed } from './eventsSeed';
 import { verificationSeed } from './verificationSeed';
 import { agentsSeed, changeItems, changesSeed, credentialItems, givenOf, skillFileSeed, skillsSeed, toolsSeed } from './librarySeed';
-import { ASSISTANT, ASSISTANT_CARD, assistantCard, assistantError, assistantEvents, assistantFeedSeed, assistantStanding, assistantView } from './assistantSeed';
+import { ASSISTANT, ASSISTANT_CARD, assistantCard, assistantError, assistantEvents, assistantFeedSeed, assistantStanding, assistantView, otherConversations } from './assistantSeed';
 import type { Actor, AgentStanding, AgentTone, Ask, Card, Chain, Change, ChainStanding, ChainView, CheckBack, DecisionRead, DoingTone, Edge, EventKind, EventRead, InboxItem, Landing, LandingState, Playbook, RepoView, SubscriptionLine, ToolSource, Verification } from '../src/core/generated/types.generated';
 import { accountHealth, subscriptionLine, actorOf, cardRecord, chainRead, chainRecord, changeRecord, decisionRead, decisionRecord, inboxRecord, landingRead, landingRecord, optionOf, permissionAsk, playbookRecord, repoRecord, seedEvent, seedRecord, type EventSeed } from './records';
 import { signalSourcesSeed } from './signalSourcesSeed';
@@ -312,6 +312,9 @@ let asCard = assistantCard(now, asState === 'working' ? {} : { status: asState =
 let asAgent = assistantStanding(asState, asState === 'failed' ? ['i_as'] : []);
 const asEvents = assistantEvents(now, Number(params.get('talk') ?? 120));
 if (asState !== 'working') asEvents.splice(asEvents.findIndex((e) => e.event.status === 'queued'), 1);
+// The conversations the owner opened beside the main one (?convs=0: none), each with its stream.
+const others = params.get('convs') === '0' ? [] : otherConversations(now);
+const otherOf = (cardId: string) => others.find((o) => o.conversation.card.id === cardId);
 const calls: unknown[] = [];
 Object.assign(window, { calls });
 const view = (id: string): ChainView => {
@@ -370,7 +373,7 @@ const fake = fakeServer({
     workload: { running: 2, capacity: 3, pressure: '', queued: 3, waiting: 2, nextCheckBack: iso(now + 50 * MIN), rev: 1 },
     signals: { rev: 1, held: 1, signals: [], signalsMore: 0, subscriptions: appSubscriptions, sources: signalSourcesSeed([], appSubscriptions) },
     insights: params.get('quiet') ? [] : insightsSeed(),
-    assistant: { ...assistantView(now, asCard, asAgent), drafts: drafts.live(ASSISTANT) },
+    assistant: { ...assistantView(now, asCard, asAgent, others.map((o) => o.conversation)), drafts: drafts.live(ASSISTANT) },
     assistantFeed: structuredClone(feed),
   })),
   chainsArchived: async () => ({ chains: chains.filter((c) => c.archivedAt).map(readOf), standings: standings.filter((st) => chains.find((c) => c.id === st.chainId)?.archivedAt), next: '' }),
@@ -392,7 +395,7 @@ const fake = fakeServer({
   // A card's page holds its newest events, as many as the server's page (`CARD_EVENTS_PAGE`), or with ?earlier=<n> its
   // newest n; the page before the oldest held is read on demand.
   cardEvents: async (cardId, before) => {
-    const all = cardId === ASSISTANT_CARD ? asEvents : [...histories.values()].flat().filter((e) => e.event.cardId === cardId);
+    const all = cardId === ASSISTANT_CARD ? asEvents : (otherOf(cardId)?.events ?? [...histories.values()].flat().filter((e) => e.event.cardId === cardId));
     const older = before ? all.filter((e) => e.event.id < before) : all;
     // A page begins at the newest Start over in it, as the server's does.
     let since = older.length - 1;
@@ -402,10 +405,33 @@ const fake = fakeServer({
     return { events: page.slice(-n), truncated: since >= 0 || page.length > n };
   },
   // The owner's message to the Assistant, with where he is: kept as the server keeps it, the place named in its words.
-  assistantSetRuntime: async (model, effort) => {
-    calls.push({ assistantSetRuntime: { model, effort } });
-    asCard = { ...asCard, model: model ?? asCard.model, effort: effort ?? asCard.effort, rev: asCard.rev + 1 };
-    fake.push('cardUpdated', asCard);
+  assistantSetRuntime: async (cardId, model, effort) => {
+    calls.push({ assistantSetRuntime: { cardId, model, effort } });
+    const o = otherOf(cardId);
+    const was = o ? o.conversation.card : asCard;
+    const card = { ...was, model: model ?? was.model, effort: effort ?? was.effort, rev: was.rev + 1 };
+    if (o) o.conversation.card = card;
+    else asCard = card;
+    fake.push('cardUpdated', card);
+    return {};
+  },
+  // A new conversation beside the others, named by the owner's first message to it.
+  assistantConversationStart: async () => {
+    calls.push({ assistantConversationStart: true });
+    const id = `c_as_${Date.now()}`;
+    const card = assistantCard(Date.now(), { id, name: 'Untitled', status: 'idle', queued: 0, activity: '', turns: 0, ctxUsed: 0, sessionId: '', createdAt: new Date().toISOString() });
+    const agent: AgentStanding = { ...assistantStanding('ready'), cardId: id, asks: ['message', 'change_runtime'] };
+    others.push({ conversation: { card, agent }, events: [] });
+    fake.push('cardUpdated', card);
+    fake.push('agentStandingUpdated', agent);
+    return card;
+  },
+  assistantConversationClose: async (cardId) => {
+    calls.push({ assistantConversationClose: cardId });
+    const o = otherOf(cardId);
+    if (!o) throw new Error('the Assistant\'s main conversation is never closed');
+    others.splice(others.indexOf(o), 1);
+    fake.push('cardUpdated', { ...o.conversation.card, status: 'stopped', archivedAt: new Date().toISOString(), rev: o.conversation.card.rev + 1 });
     return {};
   },
   assistantPrompt: async (draftId, where, delivery) => {
@@ -413,8 +439,14 @@ const fake = fakeServer({
     const d = drafts.get(draftId);
     if (!d) throw new Error('this message was sent or deleted already');
     const label = where.page === 'chain' ? `chain ${where.chainId}, its ${where.tab} tab${where.cardId ? `, with agent ${where.cardId} open` : ''}` : `the ${where.page} page`;
-    const e = ev(ASSISTANT, ASSISTANT_CARD, 'prompt', Date.now(), { by: OWNER, status: asCard.status === 'running' ? 'queued' : 'delivered', title: 'Your message', text: `${d.text}`, data: { placed: { where, label } } });
-    asEvents.push(e);
+    const o = otherOf(d.cardId);
+    const to = o ? o.conversation.card : asCard;
+    const e = ev(ASSISTANT, to.id, 'prompt', Date.now(), { by: OWNER, status: to.status === 'running' ? 'queued' : 'delivered', title: 'Your message', text: `${d.text}`, data: { placed: { where, label } } });
+    (o ? o.events : asEvents).push(e);
+    if (o && to.name === 'Untitled') {
+      o.conversation.card = { ...to, name: d.text.trim().split('\n')[0].slice(0, 60), rev: to.rev + 1 };
+      fake.push('cardUpdated', o.conversation.card);
+    }
     drafts.end([draftId]);
     fake.push('eventAdded', e);
     return e;

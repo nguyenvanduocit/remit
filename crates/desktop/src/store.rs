@@ -159,7 +159,7 @@ impl Store {
                 }
             }
             Told::Rows { changes } => changes.into_iter().for_each(|c| self.change(c)),
-            Told::State { state } => self.0.state.set(Some(state)),
+            Told::State { state } => self.0.state.set(Some(*state)),
             // How fresh each model is shows in the link's banner.
             Told::Status { .. } => {}
             Told::Answer { ticket, value } => self.answer(ticket, Ok(value)),

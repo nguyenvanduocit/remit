@@ -84,13 +84,14 @@ pub enum Model {
     /// One card's events of the open chain, oldest first: those of the chain's answer and pushes, or its whole stream
     /// once asked for.
     CardEvents(Key),
-    /// The Assistant (one record), its card (one record) and where it stands (one record).
+    /// The Assistant (one record), and the cards of its open conversations and where each stands, by card id, its main
+    /// one first.
     Assistant,
-    AssistantCard,
-    AssistantAgent,
+    AssistantCards,
+    AssistantAgents,
     AssistantDrafts,
-    /// The Assistant's stream: its conversation, oldest first.
-    AssistantEvents,
+    /// The stream of one conversation with the Assistant (its card), oldest first.
+    AssistantEvents(Key),
     /// The Assistant's feed, sent whole (one record).
     AssistantFeed,
     /// The event open on screen (one record).
@@ -262,8 +263,8 @@ pub struct State {
     pub truncated: bool,
     /// The cards whose stream goes back further than the events held: `LoadEarlier` reads the page before.
     pub earlier: Vec<Key>,
-    /// The Assistant's stream has been answered.
-    pub assistant_loaded: bool,
+    /// The conversations with the Assistant whose stream has been answered.
+    pub assistant_loaded: Vec<Key>,
     /// The event being opened, until it shows.
     pub event_opening: Key,
     /// Counts the snapshots that forgot the archived pages read: what shows them reads them again.
@@ -395,7 +396,10 @@ pub enum Ask {
     LoadEarlier {
         card: Key,
     },
-    LoadAssistant,
+    /// The stream of the Assistant's conversation `card`.
+    LoadAssistant {
+        card: Key,
+    },
     OpenEvent {
         id: Key,
     },
@@ -466,8 +470,9 @@ pub enum Told {
         model: Model,
         status: Freshness,
     },
+    /// The page's state, boxed: it is the largest thing a page is told, and told seldom.
     State {
-        state: State,
+        state: Box<State>,
     },
     /// The call of this ticket answered `value`.
     Answer {

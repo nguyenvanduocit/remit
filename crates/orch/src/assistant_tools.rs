@@ -352,13 +352,17 @@ impl Orchestrator {
         self.crew.add_employee_assistant_tools(t, &by);
         self.crew.add_memory_assistant_tools(t, &by);
         self.crew.add_feedback_read_tool(t);
+        let me = self_id.to_owned();
         t.serving(self).add(
             "where_is_owner", Effect::Reads,
             "Where the owner wrote his newest message to you from: the page and what is open on it (a chain with its tab and the agent open, a playbook, a piece of feedback, an objective, by id), in words; the manual reference that says what can be done there (load the skill it names and read it before you act); and your tools that read what that page shows. Call it before you answer when he says \"this\", \"here\" or \"it\", or his words could mean more than one thing.",
-            |o, _: NoInput| async move {
-                match o.owner_place().await? {
+            move |o, _: NoInput| {
+                let me = me.clone();
+                async move {
+                match o.owner_place(&me).await? {
                     Some(p) => as_json(&p),
                     None => Ok("He has not written to you from a page of the app yet.".to_owned()),
+                }
                 }
             },
         );
