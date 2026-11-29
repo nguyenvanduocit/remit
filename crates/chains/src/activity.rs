@@ -390,6 +390,7 @@ pub fn tool_doing(tool: &str) -> Option<&'static str> {
         "archive_project" => "Archiving a project…",
         "restore_project" => "Bringing a project back…",
         "focus_project" => "Turning your pages to a project…",
+        "name_conversation" => "Naming this conversation…",
         "open_verification" => "Opening a verification chain…",
         "list_agents" => "Checking on the agents…",
         "read_output" => "Reading a report…",

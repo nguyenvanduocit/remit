@@ -1629,7 +1629,8 @@ shows one (`?assistantCard=`, the main one unless named), and the panel's title 
 - **Its conversations** (ADR-0145). The main one takes what Remit puts to the Assistant (`fire_assist`, overturns,
   digests, Remit's own items) and the inbox items of no open conversation, and is never closed. The owner opens another
   (`assistant_conversation_start`: a card on the main one's model and effort, "Untitled" until his first message names it,
-  `title_of`) and closes it (`assistant_conversation_close`: its session ends, what waits for it is dropped, and
+  `title_of`, and then named by the Assistant itself with `name_conversation`, once its subject is clear and again when it
+  moves to another) and closes it (`assistant_conversation_close`: its session ends, what waits for it is dropped, and
   `Card.archived_at` hides it; refused while an inbox item waits in it). An agent's reply goes back to the conversation that
   messaged it, or the main one once that one is closed. Memory, the Decisions feed and its seen mark are the Assistant's,
   across its conversations; At work shows a seat per conversation at work.

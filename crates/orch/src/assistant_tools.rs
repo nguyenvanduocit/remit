@@ -159,6 +159,13 @@ struct LeaveToOwnerInput {
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+struct NameConversationInput {
+    /// the conversation's subject in a few words, as the owner would look for it in a list (at most 60 characters)
+    name: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct FocusProjectInput {
     /// the id of the project the owner works on now (p_…, list_projects); empty: every project
     project: String,
@@ -367,6 +374,20 @@ impl Orchestrator {
             },
         );
 
+        if self.core.the_assistant().is_ok_and(|a| a.card_id != self_id) {
+            let me = self_id.to_owned();
+            t.serving(self).add(
+                "name_conversation", Effect::Writes,
+                "Name this conversation, which the owner opened beside your main one, as he sees it in his list of conversations with you: a few words of its subject. Name it once the subject is clear, and again when the conversation moves to another.",
+                move |o, i: NameConversationInput| {
+                    let me = me.clone();
+                    async move {
+                        let name = o.core.name_conversation(&me, &i.name).await?;
+                        Ok(format!("This conversation is now called {name:?}."))
+                    }
+                },
+            );
+        }
         let b = by.clone();
         t.serving(self).add(
             "focus_project", Effect::Writes,

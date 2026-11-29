@@ -557,6 +557,26 @@ async fn a_conversation_the_owner_opens_takes_its_own_replies_until_he_closes_it
     let named = r.o.store.read(move |s| s.card(&id)).await.unwrap();
     assert_eq!(named.name, "Plan the Q3 retention review");
 
+    // the Assistant names the conversation once its subject is clear; the main one has no such tool
+    let name = |args: serde_json::Value| Some(args.as_object().cloned().unwrap());
+    let tools = r.o.tools_for(&opened.id).await.unwrap();
+    tools
+        .call("name_conversation", name(serde_json::json!({"name": "Q3 retention: cohorts"})))
+        .await
+        .unwrap()
+        .unwrap();
+    let id = opened.id.clone();
+    let renamed = r.o.store.read(move |s| s.card(&id)).await.unwrap();
+    assert_eq!(renamed.name, "Q3 retention: cohorts");
+    let main_tools = r.o.tools_for(&main.id).await.unwrap();
+    assert!(
+        main_tools
+            .call("name_conversation", name(serde_json::json!({"name": "x"})))
+            .await
+            .is_err(),
+        "the main conversation keeps its name"
+    );
+
     let mut chair = model::Card::default();
     "c_chair".clone_into(&mut chair.id);
     "Chair".clone_into(&mut chair.name);

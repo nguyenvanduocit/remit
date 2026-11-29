@@ -38,7 +38,9 @@ Option 3.
   since nothing else would take the item's answer. `Card::open_conversation` is the one rule for which cards are
   conversations; `chains::assistant::conversations` lists them, the main one first.
 - **Names.** A new conversation is "Untitled" until the owner's first message to it, whose first line (60 characters)
-  becomes `card.name` (`title_of`).
+  becomes `card.name` (`title_of`). The Assistant then names it itself with `name_conversation`, a tool only a
+  conversation other than the main one holds: once its subject is clear, and again when it moves to another (amended the
+  same day on the owner's question "name của conversation có thể tự rename không?").
 - **Replies.** An agent's reply to what a conversation sent goes back to that conversation (the sender card in the
   message's `by`), or to the main one once it is closed.
 - **Per conversation.** `where_is_owner` reads where the owner wrote from in the calling conversation; the runtime is set
@@ -60,8 +62,6 @@ Option 3.
 
 ## Revisit when
 
-- The Assistant should name or rename a conversation itself: a `rename_conversation` tool sets `card.name` (the seam is
-  `title_of` and the `NEW_CONVERSATION` name).
 - The owner wants a closed conversation back: an unarchive action clears `archived_at`, and a page lists closed ones.
 - Items put to the Assistant should go to the conversation about them rather than the main one.
 - The writer lock is contended by several conversations at work: give each card its own writer.

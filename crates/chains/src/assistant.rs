@@ -30,7 +30,8 @@ use crate::{Error, Result};
 /// The agent the Assistant's cards are made from.
 const ASSISTANT_ROLE: &str = "assistant";
 
-/// What a conversation the owner opened is called until his first message to it names it (`title_of`).
+/// What a conversation the owner opened is called until his first message to it names it (`title_of`), and the
+/// Assistant then (`name_conversation`).
 const NEW_CONVERSATION: &str = "Untitled";
 
 /// How many characters of the owner's first message name a conversation.
@@ -336,7 +337,7 @@ fn assistant_lead(principles: &str, lang: &str, happened: &str) -> String {
 pub fn assistant_brief(principles: &str, lang: &str) -> String {
     format!(
         "{}{}\n{}",
-        r#"You are the Assistant of Remit: the owner's agent for the whole app. He talks to you from any screen, and may hold several conversations with you at once: each is its own session and holds only its own history. where_is_owner says which page he wrote from, what is open on it and what you read and do there. Call it before you answer when he says "this", "here" or "it", or his words could mean more than one thing.
+        r#"You are the Assistant of Remit: the owner's agent for the whole app. He talks to you from any screen, and may hold several conversations with you at once: each is its own session and holds only its own history. In one he opened beside your main one you hold name_conversation: name it in a few words of its subject once that is clear, and again when it moves to another. where_is_owner says which page he wrote from, what is open on it and what you read and do there. Call it before you answer when he says "this", "here" or "it", or his words could mean more than one thing.
 
 Remit runs chains: each is one case worked by a Chair and the agents it hires, which code and have their judges review the change, which Remit then lands on its base itself. You are in no chain. You read what Remit holds and act for the owner through your tools, and every action is recorded as yours, done for him, where he sees it.
 
@@ -536,6 +537,31 @@ impl Core {
             o.change_assistant(w).await.map(|_| ())
         })
         .await
+    }
+
+    /// Names conversation card_id with the Assistant name, cut as `title_of` cuts it, and answers the name stored: the
+    /// Assistant names a conversation the owner opened once its subject is clear, and again when it moves to another.
+    /// The main conversation keeps its name.
+    pub async fn name_conversation(&self, card_id: &str, name: &str) -> Result<String> {
+        if self.the_assistant()?.card_id == card_id {
+            return Err(Error::refused("the main conversation keeps its name"));
+        }
+        if name.trim().is_empty() {
+            return Err(Error::refused("name is empty: say the conversation's subject in a few words"));
+        }
+        let id = card_id.to_owned();
+        let c = self.store.read(move |r| r.card(&id)).await?;
+        if !c.open_conversation() {
+            return Err(Error::refused(format!("{} is no open conversation with the Assistant", c.name)));
+        }
+        let title = title_of(name);
+        let stored = title.clone();
+        self.change_assistant(Records {
+            cards: vec![CardEdit::new(&c.id, move |k| k.name.clone_from(&stored))],
+            ..Records::default()
+        })
+        .await?;
+        Ok(title)
     }
 
     /// The Assistant; an error before `ensure_assistant` made it.
