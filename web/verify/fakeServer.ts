@@ -259,7 +259,7 @@ export function snapshotOf(seed: Partial<Snapshot>): Snapshot {
   return {
     who: { kind: 'owner' },
     chains: [], inbox: [], standings: [], playbooks: [], agents: [], skills: [], sources: [], capabilities: [], insights: [], events: [], eventSignals: [],
-    sensors: [], clientKeys: [], extensions: [], feedback: [], objectives: [], projects: [], focus: { rev: 0 }, employees: [], mentors: [], mentorStandings: [],
+    sensors: [], clientKeys: [], extensions: [], feedback: [], objectives: [], projects: [], focus: { why: '', rev: 0 }, employees: [], mentors: [], mentorStandings: [],
     board: { columns: [], archived: 0, needsYou: 0, waiting: [], rev: 1 },
     health: { ok: true, error: '', accounts: [], unreadable: 0, rev: 1 },
     workload: { running: 0, capacity: 3, pressure: '', queued: 0, waiting: 0, rev: 1 },

@@ -27,6 +27,9 @@ const HEADERS: Record<string, string> = {
   'X-Forwarded-For': '34.74.226.14',
 };
 
+// The project of the chains the events reached that are on one (projectsSeed).
+const HOOK_PROJECTS: Record<string, string> = { ch_deploy: 'p_storefront', ch_billing: 'p_storefront', ch_sentry: 'p_games' };
+
 // One event as the server holds it: its reading (the address is `event:<signal>#<n>`) with what arrived. The list carries it
 // without `event` (listed); its page reads it whole (eventGet).
 const TITLES: Record<ActionKind, string> = { tell: 'Tell the Chair', start: 'Start a chain', run: 'Run a job', wake: 'Wake', hire: 'Hire', end: 'End', deadline: 'A mentor\'s deadline', assist: 'Put to the Assistant', workflow: 'Resume a workflow step' };
@@ -37,6 +40,8 @@ export const eventSeeded = (n: number, signal: string, ageMin: number, firings: 
     id: `event:${signal}#${n}`, signal, rev: n, at: iso(at), via: came.via ?? 'door',
     event: inboundEvent({ via: 'door', header: HEADERS, body: signal === 'sentry' ? sentryBody : gitlabBody(n), ...came }),
     firings: firings.map((f) => ({ ...f, at: iso(at + 2_000) })),
+    // The project of each chain its firings acted on, as the server names it.
+    projects: Object.fromEntries(firings.flatMap((f) => (HOOK_PROJECTS[f.chainId] ? [[f.chainId, HOOK_PROJECTS[f.chainId]!]] : []))),
   };
 };
 const fire = (action: ActionKind, outcome: string, key = 'event:gitlab', title = TITLES[action]): Omit<FiringLine, 'at'> => ({ subscriptionId: `sub_${action}_${key.slice(6)}`, title, key, chainId: /\bch_\w+/.exec(outcome)?.[0] ?? '', cardId: '', action, outcome, expired: false });
@@ -65,9 +70,9 @@ export const hookChains: Chain[] = [
 // Where those chains stand, as the server says it: a running one, one whose change waits in its merge queue, a finished one, one that checks back.
 // The deploy and billing chains are on Storefront, the Sentry one on the game factory (projectsSeed), so ?focus= narrows the events.
 export const hookStandings: ChainStanding[] = [
-  stands('ch_deploy', 'Running', 'running', { working: true, why: 'Waiting for the staging deploy to report', project: 'p_storefront' }),
-  stands('ch_billing', 'Waiting in the merge queue of acme/billing', 'waiting', { project: 'p_storefront' }),
-  stands('ch_sentry', 'Done', 'done', { project: 'p_games' }),
+  stands('ch_deploy', 'Running', 'running', { working: true, why: 'Waiting for the staging deploy to report', project: HOOK_PROJECTS.ch_deploy }),
+  stands('ch_billing', 'Waiting in the merge queue of acme/billing', 'waiting', { project: HOOK_PROJECTS.ch_billing }),
+  stands('ch_sentry', 'Done', 'done', { project: HOOK_PROJECTS.ch_sentry }),
   stands('ch_docs', 'Checks back at 15:30', 'waiting', { why: 'Waiting for the reviewer to answer' }),
   stands('ch_lint', 'Running', 'running', { working: true }),
   stands('ch_cache', 'Done', 'done', { why: 'The cache was cleared and the dashboards load again' }),

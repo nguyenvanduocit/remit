@@ -215,7 +215,12 @@ impl Handler for MentorApi {
         Err(denied("worker_key"))
     }
 
-    async fn outcomes_get(&self, _last: OutcomeRange, _window: OutcomeWindow) -> Result<Outcomes, Failure> {
+    async fn outcomes_get(
+        &self,
+        _last: OutcomeRange,
+        _window: OutcomeWindow,
+        _project: Option<String>,
+    ) -> Result<Outcomes, Failure> {
         Err(denied("outcomes_get"))
     }
 
@@ -223,7 +228,7 @@ impl Handler for MentorApi {
         Err(denied("judgments_get"))
     }
 
-    async fn employee_memory(&self, _id: String) -> Result<MemoryBook, Failure> {
+    async fn employee_memory(&self, _id: String, _project: Option<String>) -> Result<MemoryBook, Failure> {
         Err(denied("employee_memory"))
     }
 

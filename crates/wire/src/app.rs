@@ -1794,7 +1794,7 @@ pub struct Snapshot {
     pub objectives: Vec<ObjectiveView>,
     /// Every project, archived ones too, by name (ADR-0108).
     pub projects: Vec<Project>,
-    /// The project the owner's views are narrowed to (ADR-0144); none in a mentor's snapshot.
+    /// The project the owner works on, what a view he opens fresh is narrowed to (ADR-0144); none in a mentor's snapshot.
     pub focus: Focus,
     /// Oldest first.
     pub employees: Vec<EmployeeRead>,
@@ -1856,6 +1856,10 @@ pub struct EventRecord {
     /// The subscriptions' acts on it, oldest first, each with what became of it in words. None says that no
     /// subscription held for it.
     pub firings: Vec<FiringLine>,
+    /// The project of each chain its firings acted on, by chain id (ADR-0144), as `RepoView.projects`; a chain on none is
+    /// left out.
+    #[serde(default)]
+    pub projects: std::collections::BTreeMap<String, String>,
 }
 
 /// What the owner viewed (ADR-0079): a home (a chain, the Assistant's) up to its event `event_id`, or the Assistant's
@@ -2319,9 +2323,9 @@ link::contract! {
         client_key(id: String) -> ClientKeyValue, why = "reads a client key's value for the owner to copy (logged, never stored)";
         worker_key(id: String) -> WorkerKeyValue, why = "reads a person's code for the owner to pass on (logged, never stored)";
         /// Fails when the window does not fit twice in the range.
-        outcomes_get(last: OutcomeRange, window: OutcomeWindow) -> Outcomes, why = "reads the outcomes report";
+        outcomes_get(last: OutcomeRange, window: OutcomeWindow, project: Option<String>) -> Outcomes, why = "reads the outcomes report";
         judgments_get() -> Judgments, why = "reads how each decider stands on each question";
-        employee_memory(id: String) -> MemoryBook, why = "reads what one employee remembers";
+        employee_memory(id: String, project: Option<String>) -> MemoryBook, why = "reads what one employee remembers";
         /// What the agent of a card remembers where it works: its employee's memory, or the Assistant's. Fails for a card
         /// with none (`AgentStanding::remembers`).
         card_memory(card_id: String) -> MemoryBook, why = "reads what one agent remembers";
@@ -2385,8 +2389,8 @@ link::contract! {
         assistant_prompt(draft_id: String, r#where: Where, delivery: Delivery) -> EventRead;
         /// Sets either runtime choice for the Assistant's next turn, leaving omitted choices as they are.
         assistant_set_runtime(model: Option<String>, effort: Option<String>) -> Ack;
-        /// Narrows every view of the work, on every channel, to `project` (none: every project; ADR-0144). Refused for a
-        /// project the server does not hold.
+        /// The owner's pick of the project a tab is narrowed to (none: every project; ADR-0144): what a view he opens fresh
+        /// starts on. Refused for a project the server does not hold.
         focus_set(project: Option<String>) -> Ack;
         /// Keeps the owner's words as he types, made on the draft at `base_rev` (0: one the page starts); answers the
         /// draft as stored. A save made on a copy another page has saved over since, or a page's first save in a box that
@@ -2470,7 +2474,7 @@ link::contract! {
         objective_updated(view: ObjectiveView);
         /// A project as last stored (ADR-0108). The owner's alone.
         project_updated(project: Project);
-        /// The project the owner's views are narrowed to, as last stored (ADR-0144). The owner's alone.
+        /// The project the owner works on, as last stored (ADR-0144). The owner's alone.
         focus_updated(focus: Focus);
         employee_updated(employee: EmployeeRead);
         mentor_updated(mentor: Mentor);

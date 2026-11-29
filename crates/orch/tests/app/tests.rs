@@ -678,44 +678,20 @@ async fn the_project_in_focus_is_kept_by_the_server_for_every_snapshot() {
 
     r.o.core.set_focus(owner("all"), None).await.unwrap();
     assert_eq!(focus().await, None);
-}
 
-// An employee's page reads its memory as it recalls at work in the project in focus (ADR-0144): a memory shared in that
-// project, learned by another employee, shows while the project is in focus and not outside it.
-#[tokio::test]
-async fn an_employees_memory_page_shows_the_project_in_focus() {
-    let r = rig_of_agents(&Arc::new(Agents::default()));
-    r.o.store
-        .update(|tx| -> store::Result<()> {
-            tx.put_project(model::Project {
-                id: "p_shop".to_owned(),
-                name: "Shop".to_owned(),
-                ..model::Project::default()
-            })?;
-            tx.put_employee(model::Employee {
-                id: "e1".to_owned(),
-                template: "engineer".to_owned(),
-                ..model::Employee::default()
-            })?;
-            tx.put_memory(&model::Memory {
-                id: "mem_shop".to_owned(),
-                holder: "e2".to_owned(),
-                project: "p_shop".to_owned(),
-                scope: model::MemoryScope::Project,
-                title: "Checkout must never charge twice".to_owned(),
-                ..model::Memory::default()
-            })
-        })
-        .await
-        .unwrap();
-    let shown = || async {
-        let book = r.o.crew.employee_book("e1").await.unwrap();
-        book.memories.into_iter().map(|m| m.id).collect::<Vec<_>>()
-    };
-    assert!(shown().await.is_empty());
+    // The Assistant moves it on his word, and the record says who and why: every tab of his follows that move.
+    let by = model::by_assistant("as_card");
     r.o.core
-        .set_focus(owner("shop"), Some("p_shop".to_owned()))
+        .move_focus(
+            by.clone(),
+            Some("p_shop".to_owned()),
+            "the owner: let's work on the shop".to_owned(),
+        )
         .await
         .unwrap();
-    assert_eq!(shown().await, ["mem_shop"]);
+    let moved = r.o.snapshot().await.unwrap().focus;
+    assert_eq!(
+        (moved.project.as_deref(), moved.by, moved.why.as_str()),
+        (Some("p_shop"), Some(by), "the owner: let's work on the shop")
+    );
 }

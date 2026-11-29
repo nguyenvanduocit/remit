@@ -178,7 +178,7 @@ Object.assign(window, { router, push: send, lose: fake.lose });
 const arrive = Number(params.get('arrive') ?? 0);
 if (arrive) {
   setTimeout(() => {
-    const fresh: EventRecord = { id: `event:gitlab#${nextId++}`, signal: 'gitlab', rev: nextId, at: iso(Date.now()), via: 'door', event: inboundEvent({ via: 'door', body: '{"object_kind":"pipeline"}' }), firings: [] };
+    const fresh: EventRecord = { id: `event:gitlab#${nextId++}`, signal: 'gitlab', rev: nextId, at: iso(Date.now()), via: 'door', event: inboundEvent({ via: 'door', body: '{"object_kind":"pipeline"}' }), firings: [], projects: {} };
     store.set(fresh.id, fresh);
     void send('eventRead', listed(fresh));
     setTimeout(() => {

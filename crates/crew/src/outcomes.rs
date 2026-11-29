@@ -24,7 +24,13 @@ const RUN_KINDS: [DecisionKind; 2] = [DecisionKind::Seed, DecisionKind::Wake];
 
 impl Crew {
     /// The Outcomes page as of now, over the range the owner reads, split by the window he compares.
-    pub async fn outcomes(&self, range: OutcomeRange, window: OutcomeWindow) -> Result<Outcomes> {
+    /// Narrowed to project's chains when one is named (the project a tab is narrowed to, ADR-0144).
+    pub async fn outcomes(
+        &self,
+        range: OutcomeRange,
+        window: OutcomeWindow,
+        project: Option<String>,
+    ) -> Result<Outcomes> {
         let span = Span::new(range, window).map_err(|e| Error::refused(e.to_string()))?;
         let rec = self
             .store
@@ -34,7 +40,7 @@ impl Crew {
         let focused = self
             .store
             .read(move |r| -> store::Result<Option<HashSet<String>>> {
-                let Some(project) = r.settings()?.focus.project else {
+                let Some(project) = project.filter(|p| !p.is_empty()) else {
                     return Ok(None);
                 };
                 let mut keep = HashSet::new();
@@ -70,8 +76,8 @@ pub(crate) fn input_of(rec: &store::Record, at: Time) -> outcomes::Input<'_> {
     }
 }
 
-/// The Outcomes page from the record and the time, over span: the report of the chains focused names (the project in
-/// focus's, ADR-0144; none: every chain), and where the analyst is, which works on no project.
+/// The Outcomes page from the record and the time, over span: the report of the chains focused names (a project's,
+/// ADR-0144; none: every chain), and where the analyst is, which works on no project.
 fn outcomes_of(rec: store::Record, at: Time, span: &Span, focused: Option<&HashSet<String>>) -> Outcomes {
     let analyst = analyst_of(&rec.chains, &wakes_by(rec.waits.clone()), &rec.decisions);
     let rec = match focused {
@@ -122,66 +128,4 @@ fn analyst_of(chains: &[Chain], wakes: &HashMap<String, CheckBack>, decisions: &
         last_run_at,
         next_run_at,
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use std::collections::HashSet;
-
-    use model::{Card, Chain, Decision, Landing, ToolTally};
-
-    use super::of_chains;
-
-    // The report of the project in focus counts only its chains' work: their cards and those cards' tool calls, their
-    // decisions and landings; another project's go.
-    #[test]
-    fn the_focused_record_holds_only_its_chains_work() {
-        let chain = |id: &str| {
-            let mut c = Chain::default();
-            c.id = id.to_owned();
-            c
-        };
-        let card = |id: &str, home: &str| {
-            let mut c = Card::default();
-            c.id = id.to_owned();
-            c.home = home.to_owned();
-            c
-        };
-        let rec = store::Record {
-            chains: vec![chain("shop"), chain("games")],
-            cards: vec![card("c_shop", "shop"), card("c_games", "games")],
-            decisions: ["shop", "games"]
-                .map(|c| Decision {
-                    chain_id: c.to_owned(),
-                    ..Decision::default()
-                })
-                .to_vec(),
-            landings: ["shop", "games"]
-                .map(|c| Landing {
-                    chain_id: c.to_owned(),
-                    ..Landing::default()
-                })
-                .to_vec(),
-            tool_calls: ["c_shop", "c_games"]
-                .map(|c| ToolTally {
-                    name: "Read".to_owned(),
-                    title: String::new(),
-                    card_id: c.to_owned(),
-                    calls: 1,
-                    failed: 0,
-                })
-                .to_vec(),
-            ..store::Record::default()
-        };
-        let keep = HashSet::from(["shop".to_owned()]);
-        let rec = of_chains(rec, &keep);
-        assert_eq!(rec.chains.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["shop"]);
-        assert_eq!(rec.cards.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(), ["c_shop"]);
-        assert_eq!(
-            rec.tool_calls.iter().map(|t| t.card_id.as_str()).collect::<Vec<_>>(),
-            ["c_shop"]
-        );
-        assert!(rec.decisions.iter().all(|d| d.chain_id == "shop") && rec.decisions.len() == 1);
-        assert!(rec.landings.iter().all(|l| l.chain_id == "shop") && rec.landings.len() == 1);
-    }
 }

@@ -1471,7 +1471,7 @@ export type Snapshot = {
   objectives: ObjectiveView[];
   /** Every project, archived ones too, by name (ADR-0108). */
   projects: Project[];
-  /** The project the owner's views are narrowed to (ADR-0144); none in a mentor's snapshot. */
+  /** The project the owner works on, what a view he opens fresh is narrowed to (ADR-0144); none in a mentor's snapshot. */
   focus: Focus;
   /** Oldest first. */
   employees: EmployeeRead[];
@@ -1522,6 +1522,11 @@ export type EventRecord = {
    * subscription held for it.
    */
   firings: FiringLine[];
+  /**
+   * The project of each chain its firings acted on, by chain id (ADR-0144), as `RepoView.projects`; a chain on none is
+   * left out.
+   */
+  projects: Record<string, string>;
 };
 
 /**
@@ -4478,12 +4483,16 @@ export type SensorScript = {
 };
 
 /**
- * The project every view of the work is narrowed to, the board, the Objectives tab and the seats at work, on every
- * channel and across reloads (ADR-0144); none: every project. View state the owner picks, so it carries no reason; its
- * `rev` counts its own changes, which channels hold the newest of.
+ * The project the owner works on (ADR-0144): what a view he opens fresh is narrowed to, his last pick in any tab; none:
+ * every project. Each tab narrows by its own pick after that. When the Assistant moves it on his word, every tab he has
+ * open follows. `rev` counts its own changes, which channels hold the newest of.
  */
 export type Focus = {
   project?: string;
+  /** Who moved it last: the owner from a tab, or the Assistant on his word; none before anyone did. */
+  by?: Actor;
+  /** Why the Assistant moved it, in the owner's words; empty for the owner's own pick. */
+  why: string;
   rev: number;
 };
 

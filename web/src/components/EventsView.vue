@@ -25,7 +25,7 @@ import SearchBox from './SearchBox.vue';
 // Subscriptions tab.
 const route = useRoute();
 const router = useRouter();
-const { rows, count, hidden, query, more } = useEventList();
+const { rows, count, hidden, query, more, empty } = useEventList();
 // Where any event signal's door is, for the page that has none yet.
 const ANY_PATH = pathOf('<name>');
 const id = computed(() => (typeof route.params.id === 'string' ? route.params.id : ''));
@@ -67,7 +67,7 @@ const onEsc = (e: KeyboardEvent) => {
     </div>
     <template v-else>
       <div class="grid min-h-0 flex-1 auto-cols-[minmax(240px,1fr)] grid-flow-col gap-2.5 overflow-x-auto px-4 pt-2.5 pb-3.5">
-        <EventList class="w-[400px] max-w-full rounded-lg bg-bg2 p-2" :rows="rows" :count="count" :hidden="hidden" @more="more" />
+        <EventList class="w-[400px] max-w-full rounded-lg bg-bg2 p-2" :rows="rows" :count="count" :hidden="hidden" :empty="empty" @more="more" />
       </div>
       <p v-if="catalog.events.length >= EVENTS_KEPT" class="flex-none px-4 pb-2 text-center text-xs text-faint" data-kept>The newest {{ EVENTS_KEPT }} are listed.</p>
     </template>

@@ -10,12 +10,12 @@ import Sidebar from './Sidebar.vue';
 // the top bar.
 const route = useRoute();
 const openId = computed(() => (typeof route.params.id === 'string' ? route.params.id : ''));
-const { rows, count, hidden, query, more } = useEventList();
+const { rows, count, hidden, query, more, empty } = useEventList();
 </script>
 
 <template>
   <Sidebar>
     <template #head><SearchBox v-model="query" placeholder="Search events…" label="Search events" /></template>
-    <EventList class="min-w-0 flex-1" :rows="rows" :count="count" :hidden="hidden" :open-id="openId" @more="more" />
+    <EventList class="min-w-0 flex-1" :rows="rows" :count="count" :hidden="hidden" :empty="empty" :open-id="openId" @more="more" />
   </Sidebar>
 </template>

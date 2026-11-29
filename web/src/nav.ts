@@ -2,7 +2,7 @@
 import { computed, watch, type ComputedRef, type WritableComputedRef } from 'vue';
 import { useRoute, useRouter, type LocationQuery, type RouteLocationNormalizedGeneric, type RouteLocationRaw } from 'vue-router';
 import { listedChain } from './catalog';
-import { focusedProject } from './focus';
+import { projectIn } from './focus';
 import type { Where } from './core/generated/types.generated';
 
 // A query parameter as a ref. Setting it replaces the history entry (a refinement of the screen, not a new
@@ -70,14 +70,17 @@ export function useAssistant() {
 
 // The layers that stay open over every view (the query keys that open them, and that say what they show).
 const LAYERS = ['assistant', 'assistantPanel'] as const;
+// The project the tab is narrowed to (focus.ts): kept on every move, the same page too, as nothing but a pick changes it.
+const PROJECT = 'project';
 // A move to another page keeps the layers open on the one it leaves: a link names only where it goes (a nav link, a chain
 // id in an agent's words), so without this a layer would close at every move. A change on the same page (closing the
-// layer, a refinement of the screen) is taken as it is. The location to go to instead, or undefined to go as asked.
+// layer, a refinement of the screen) is taken as it is, but for the tab's project. The location to go to instead, or
+// undefined to go as asked.
 type At = Pick<RouteLocationNormalizedGeneric, 'path' | 'query' | 'hash'>;
 export function carryLayers(to: At, from: At): RouteLocationRaw | undefined {
-  if (to.path === from.path) return undefined;
+  const keys = to.path === from.path ? [PROJECT] : [...LAYERS, PROJECT];
   const carried: LocationQuery = {};
-  for (const key of LAYERS) if (from.query[key] !== undefined && to.query[key] === undefined) carried[key] = from.query[key];
+  for (const key of keys) if (from.query[key] !== undefined && to.query[key] === undefined) carried[key] = from.query[key];
   if (!Object.keys(carried).length) return undefined;
   return { path: to.path, query: { ...to.query, ...carried }, hash: to.hash };
 }
@@ -86,11 +89,11 @@ export function carryLayers(to: At, from: At): RouteLocationRaw | undefined {
 // its tab and the agent open in its drawer (the Chair unless ?card= names another, `chairOf` says whose it is); on the
 // Playbooks, Agents, Skills, Tools, Plugins, Client keys, Feedback, Objectives, Projects, Employees and Mentors pages, the one
 // open (on Skills, and the file of it being read); on the Signals and Subscriptions pages the item open (a subscription's id)
-// and on the Events page the event, by its address. Elsewhere, the project in focus (focus.ts, `focus`), so "this project"
-// in his words is the one he is looking at. The Assistant reads it through its tool where_is_owner.
+// and on the Events page the event, by its address. Elsewhere, the project the tab is narrowed to (focus.ts projectIn), so
+// "this project" in his words is the one he is looking at. The Assistant reads it through its tool where_is_owner.
 type Route = Pick<RouteLocationNormalizedGeneric, 'name' | 'params' | 'query'>;
 const given = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
-export function whereOf(at: Route, chairOf: (chainId: string) => string | undefined, focus: string): Where {
+export function whereOf(at: Route, chairOf: (chainId: string) => string | undefined): Where {
   const page = typeof at.name === 'string' ? at.name : 'board';
   const where: Where = { page };
   if (page === 'chain') {
@@ -112,14 +115,14 @@ export function whereOf(at: Route, chairOf: (chainId: string) => string | undefi
   if (page === 'events') where.eventId = given(at.params.id);
   if (page === 'feedback') where.feedbackId = given(at.params.id);
   if (page === 'objectives') where.objectiveId = given(at.params.id);
-  where.projectId = page === 'projects' ? given(at.params.id) : given(focus);
+  where.projectId = page === 'projects' ? given(at.params.id) : given(projectIn(at.query));
   if (page === 'employees') where.employeeId = given(at.params.id);
   if (page === 'mentors') where.mentorId = given(at.params.id);
   return Object.fromEntries(Object.entries(where).filter(([, v]) => v !== undefined)) as Where;
 }
 export function useWhere(): ComputedRef<Where> {
   const route = useRoute();
-  return computed(() => whereOf(route, (id) => listedChain(id)?.chairId, focusedProject.value));
+  return computed(() => whereOf(route, (id) => listedChain(id)?.chairId));
 }
 
 // The tab a chain opens on, whatever its status: its Overview.

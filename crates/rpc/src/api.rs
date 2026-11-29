@@ -176,8 +176,13 @@ impl Handler for Api {
         })
     }
 
-    async fn outcomes_get(&self, last: OutcomeRange, window: OutcomeWindow) -> Result<Outcomes, Failure> {
-        returned("outcomes_get", self.o.crew.outcomes(last, window).await)
+    async fn outcomes_get(
+        &self,
+        last: OutcomeRange,
+        window: OutcomeWindow,
+        project: Option<String>,
+    ) -> Result<Outcomes, Failure> {
+        returned("outcomes_get", self.o.crew.outcomes(last, window, project).await)
     }
 
     async fn judgments_get(&self) -> Result<Judgments, Failure> {
@@ -185,8 +190,8 @@ impl Handler for Api {
     }
 
     /// What an employee remembers, read when its page opens.
-    async fn employee_memory(&self, id: String) -> Result<MemoryBook, Failure> {
-        returned("employee_memory", self.o.crew.employee_book(&id).await)
+    async fn employee_memory(&self, id: String, project: Option<String>) -> Result<MemoryBook, Failure> {
+        returned("employee_memory", self.o.crew.employee_book(&id, project).await)
     }
 
     /// What an agent remembers, read when its drawer's Memory panel opens.

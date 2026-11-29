@@ -9,7 +9,8 @@ import { Badge } from '@/components/ui/badge';
 
 // The Events list: every event newest first, a card each, a page at a time (more shows the next). The page shows it whole; the
 // open event's page shows it beside it (openId), marked. A card opens its event and keeps the search.
-defineProps<{ rows: readonly EventRecord[]; count: number; hidden: number; openId?: string }>();
+// `empty`: what it says with nothing to list, when the page has its own words for why.
+defineProps<{ rows: readonly EventRecord[]; count: number; hidden: number; openId?: string; empty?: string }>();
 defineEmits<{ more: [] }>();
 const route = useRoute();
 const to = (id: string) => ({ name: 'events', params: { id }, query: { q: route.query.q } });
@@ -23,7 +24,7 @@ const to = (id: string) => ({ name: 'events', params: { id }, query: { q: route.
     <div class="flex flex-1 flex-col gap-2 overflow-auto" data-rows>
       <EventCard v-for="e in rows" :key="e.id" :event="e" :on="openId === e.id" :to="to(e.id)" />
       <ShowMore v-if="hidden > 0" @click="$emit('more')">Show {{ Math.min(30, hidden) }} more of {{ hidden }}</ShowMore>
-      <EmptyState v-if="!count" class="py-4 text-center text-xs">Nothing here.</EmptyState>
+      <EmptyState v-if="!count" class="py-4 text-center text-xs">{{ empty ?? 'Nothing here.' }}</EmptyState>
     </div>
   </section>
 </template>

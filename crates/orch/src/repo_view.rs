@@ -127,29 +127,12 @@ fn read_repo_view(r: &store::Reader<'_>, repo: String, now: Time) -> store::Resu
         .collect::<store::Result<Vec<_>>>()?;
     let pause = r.release_pause(&repo)?;
     let mut view = repo_view(repo, landings, releases, pause, now);
-    view.projects = projects_of(r, &view)?;
-    Ok(view)
-}
-
-/// The project of each chain view's landings name, by chain id: one on none, or deleted since, is left out.
-fn projects_of(r: &store::Reader<'_>, view: &RepoView) -> store::Result<BTreeMap<String, String>> {
-    let named: BTreeSet<&str> = view
+    let named = view
         .queues
         .iter()
         .flat_map(|q| &q.landings)
         .chain(view.releases.iter().flat_map(|rel| &rel.landings))
-        .map(|l| l.chain_id.as_str())
-        .collect();
-    let mut projects = BTreeMap::new();
-    for id in named {
-        let chain = match r.chain(id) {
-            Ok(c) => c,
-            Err(store::Error::NotFound) => continue,
-            Err(err) => return Err(err),
-        };
-        if let Some(project) = chains::project::project_of(r, &chain)? {
-            projects.insert(id.to_owned(), project);
-        }
-    }
-    Ok(projects)
+        .map(|l| l.chain_id.as_str());
+    view.projects = chains::project::projects_of(r, named)?;
+    Ok(view)
 }

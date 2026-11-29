@@ -22,13 +22,20 @@ impl Pipeline {
     /// what it carries.
     async fn event_record(&self, r: Reading, whole: bool) -> Result<EventRecord> {
         let (key, seq) = (r.key.clone(), r.seq);
-        let (subs, fired) = self
+        let (subs, fired, projects) = self
             .store
-            .read(move |s| Ok::<_, store::Error>((s.subscriptions_on_key(&key)?, s.firings_on(&key, seq)?)))
+            .read(move |s| {
+                let fired = s.firings_on(&key, seq)?;
+                let projects = chains::project::projects_of(s, fired.iter().map(|f| f.chain.as_str()))?;
+                Ok::<_, store::Error>((s.subscriptions_on_key(&key)?, fired, projects))
+            })
             .await?;
         let firings = firing_lines(&fired, &namer_of(&[], &subs, &[]));
         let event = whole.then(|| event_value_of(&r).map(|v| v.event)).flatten();
-        Ok(event_record_of(&r, event, firings))
+        Ok(EventRecord {
+            projects,
+            ..event_record_of(&r, event, firings)
+        })
     }
 
     /// The event the address id names, whole; refused for an address that is none, a signal that has no such reading, or
@@ -84,5 +91,6 @@ pub fn event_record_of(r: &Reading, event: Option<InboundEvent>, firings: Vec<Fi
         via: event_value_of(r).map(|v| v.event.via).unwrap_or_default(),
         event,
         firings,
+        projects: std::collections::BTreeMap::new(),
     }
 }

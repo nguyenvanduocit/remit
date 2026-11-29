@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { catalog, standingOf } from '../catalog';
-import { focusedProject, inFocus } from '../focus';
+import { catalog } from '../catalog';
+import { projectOfChain, shows, useProject } from '../focus';
 import EmptyPage from './EmptyPage.vue';
 import PageBody from './PageBody.vue';
 import PageTabs from './PageTabs.vue';
@@ -9,16 +9,17 @@ import SeatCard from './SeatCard.vue';
 
 // Who is at work now, across every chain and the Assistant: one list of seats (SeatCard), in the server's order (what waits
 // on the owner first, then what runs, the longest at it first, then the rest that wait), kept live by its push. Nothing here
-// orders, counts or decides what is at work: the server lays it out (crates/orch/src/atwork.rs). While a project is in focus
-// (focus.ts) only the seats of its chains show, as the server names each chain's project (ChainStanding.project), and the
+// orders, counts or decides what is at work: the server lays it out (crates/orch/src/atwork.rs). While the tab is narrowed
+// to a project (focus.ts) only the seats of its chains show, as the server names each chain's project (ChainStanding.project), and the
 // Assistant's, which serves every project.
-const seats = computed(() => (catalog.atWork?.seats ?? []).filter((s) => s.kind === 'assistant' || inFocus(standingOf(s.home).project)));
+const project = useProject();
+const seats = computed(() => (catalog.atWork?.seats ?? []).filter((s) => s.kind === 'assistant' || shows(project.value, projectOfChain(s.home))));
 </script>
 
 <template>
   <section class="flex min-h-0 flex-1 flex-col overflow-hidden" aria-label="At work">
     <PageTabs group="work" />
-    <EmptyPage v-if="!seats.length" :title="focusedProject ? 'No agent at work on this project' : 'No agent at work'" icon="agent">
+    <EmptyPage v-if="!seats.length" :title="project ? 'No agent at work on this project' : 'No agent at work'" icon="agent">
       <template #what>Every agent that runs or waits shows here, in every chain and the Assistant: what it works on now, since when, and the tool it uses this minute. You stop one here, with a why its Chair reads.</template>
       <template #how>
         <li>Tell the Assistant what you want done; it starts a chain, and the Chair hires the agents.</li>

@@ -14,13 +14,14 @@ import { Textarea } from '@/components/ui/textarea';
 
 // A chain is asked for in words, as the owner would ask a person. It starts at once, and its Chair reads them and titles
 // it; the directory is Remit's. It is a work chain (ADR-0113): a playbook it should follow is named in the words, and the
-// other kinds start through the Assistant. Asked over a view of one project (the board or the
-// Objectives tab narrowed to it, its page on Projects: Where.projectId), the chain is on that project (NewChain.project); else
-// its Chair chooses the project too.
+// other kinds start through the Assistant. Asked from a tab narrowed to one project, or from its page on Projects
+// (Where.projectId), the chain is on that project (NewChain.project), which the box names; the owner can take it off for this
+// chain (a request about no product, or about another), and then its Chair chooses the project too.
 const emit = defineEmits<{ close: [] }>();
 const router = useRouter();
 const where = useWhere();
-const projectId = computed(() => where.value.projectId);
+const offProject = ref(false);
+const projectId = computed(() => (offProject.value ? undefined : where.value.projectId));
 const intent = ref('');
 const { sending, send } = useSend(intent, (text) => ({ method: 'chain_create', args: { input: { intent: text, project: projectId.value } } }), 'Could not start the chain');
 // The address opens it; what was typed stays when it did not go.
@@ -48,6 +49,7 @@ const stay = () => {};
           <template v-if="projectId">
             <span>On</span>
             <Badge variant="quiet" data-new-project><Icon name="project" :size="11" />{{ projectOf(projectId)?.name ?? projectId }}</Badge>
+            <Button type="button" variant="ghost" size="xs" :aria-label="`Not on ${projectOf(projectId)?.name ?? projectId}: its Chair chooses`" data-off-project @click="offProject = true"><Icon name="x" :size="11" /></Button>
           </template>
           <span>Enter sends · Shift+Enter for a new line</span>
           <Button type="submit" size="sm" class="ml-auto" :disabled="sending || !intent.trim()">{{ sending ? 'Sending…' : 'Send' }}</Button>

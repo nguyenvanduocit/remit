@@ -5,7 +5,7 @@ import { computed, reactive, watch, type ComputedRef, type WritableComputedRef }
 import { archivedChains, archivedGeneration, archivedMore, archivedRead, readArchived } from './archived';
 import { catalog, standingOf, chainRecords } from './catalog';
 import { useQueryRef } from './nav';
-import { focusedProject } from './focus';
+import { useProject } from './focus';
 import type { Board, Chain, Column, InboxItem } from './core/generated/types.generated';
 
 export type ColumnKey = Column | 'archived';
@@ -43,13 +43,14 @@ export function narrowed(col: ShownColumn, query: string, fromOf: (c: Chain) => 
 }
 
 // What narrowing the board to one project leaves of a column: the chains of that project, as the server names each chain's
-// (ChainStanding.project); what waits from no chain is of no project and goes. The count is then of what is left among what is
-// held, and a column left empty by it says so rather than what fills it. No project named: the column whole.
+// (ChainStanding.project), and what waits from no chain, which is the owner's whatever project he looks at. The count is then
+// of what is left among what is held, and a column left empty by it says so rather than what fills it. No project named:
+// the column whole.
 export function ofProject(col: ShownColumn, project: string, projectIdOf: (c: Chain) => string | undefined): ShownColumn {
   if (!project) return col;
   const chains = col.chains.filter((c) => projectIdOf(c) === project);
   const empty = col.count ? 'No chain of this project here.' : col.empty;
-  return { ...col, chains, items: [], count: chains.length, empty };
+  return { ...col, chains, count: chains.length + col.items.length, empty };
 }
 
 // The column that holds a chain: the server's, or the archived chains for one put away. None for one the board does not
@@ -65,15 +66,16 @@ const fromOf = (c: Chain) => (c.origin && c.origin !== 'owner' ? standingOf(c.id
 const projectOfChain = (c: Chain) => standingOf(c.id).project;
 
 // The board for a view that shows it: the columns narrowed by the search (?q=, carried from the board into the chain a card
-// opens and from chain to chain) and to the project in focus (focus.ts), each a page at a time; more shows a page more of one. The archived chains are read once a view shows
+// opens and from chain to chain) and to the project the tab is narrowed to (focus.ts), each a page at a time; more shows a page more of one. The archived chains are read once a view shows
 // their column (showsArchived), and again once a snapshot (a reconnect) has forgotten the pages read.
 export function useBoard(showsArchived: () => boolean): { columns: ComputedRef<ShownColumn[]>; query: WritableComputedRef<string>; more: (key: ColumnKey) => Promise<void> } {
   const query = useQueryRef('q', '');
+  const project = useProject();
   const shown = reactive<Partial<Record<ColumnKey, number>>>({});
   watch([showsArchived, archivedGeneration], ([shows]) => shows && !archivedRead.value && void readArchived(), { immediate: true });
   const columns = computed(() =>
     columnsOf(catalog.board, chainRecords.value, catalog.inbox, archivedChains.value).map((whole) => {
-      const col = narrowed(ofProject(whole, focusedProject.value, projectOfChain), query.value, fromOf);
+      const col = narrowed(ofProject(whole, project.value, projectOfChain), query.value, fromOf);
       const chains = col.chains.slice(0, shown[col.key] ?? PAGE);
       return { ...col, chains, hidden: col.count - chains.length - col.items.length };
     }),

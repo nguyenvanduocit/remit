@@ -897,11 +897,12 @@ that must not see each other are two cells, never two projects (`docs/remit-desi
 - **Context, not a boundary.** A project grants nothing (a chain's reads are the capabilities and the grants it holds),
   limits no repository a chain opens, and splits no employee, memory, slot or inbox: one crew works across products, and
   what it learns in one is recalled in all. No code branches on which project it is.
-- **The owner sees it.** Every chain card names its project (`ChainStanding.project`, computed by the server). The project in
-  focus (`Settings.focus`, ADR-0144), picked in the top bar and kept by the server across pages, reloads, tabs and
-  channels, narrows the board, the column beside an open chain, the Objectives tab, At work, the merge queues and Releases,
-  Events, Outcomes and an employee's memory page; counts in the tabs stay
-  his whole. The Projects tab of Work
+- **The owner sees it.** Every chain card names its project (`ChainStanding.project`, computed by the server). Each tab is narrowed to one
+  project or every project (`?project=`, ADR-0144), picked in the top bar and carried across its pages; a fresh visit opens
+  on the owner's focus (`Settings.focus`, his last pick, or where the Assistant moved it with `focus_project`, which every
+  open tab follows). The narrowing covers the board, the column beside an open chain, the Objectives tab, At work, the merge
+  queues and Releases, Events, Outcomes and an employee's memory page. What needs him in other projects stays counted on the
+  top-bar control, and a wait of no chain stays on every board; counts in the tabs stay his whole. The Projects tab of Work
   (`/projects/<id>`) lists the projects read-only: customer, notes, repositories, connections, open chains and history
   (`changes_get`). Nothing there edits one; he tells the Assistant.
 

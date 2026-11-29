@@ -1,9 +1,9 @@
 // What came in, as a list on the Events page and beside an open event: every event newest first (catalog.events, the server's
-// newest 200), narrowed by what the owner types (?q=) and, while a project is in focus (focus.ts), to the events that acted
-// on a chain of that project (a firing's chain, as the server names its project now: ChainStanding.project), a page at a time.
+// newest 200), narrowed by what the owner types (?q=) and, while the tab is narrowed to a project (focus.ts), to the events
+// that acted on a chain of that project (a firing's chain's project: projectOfChain, EventRecord.projects), a page at a time.
 import { computed, ref, type ComputedRef, type WritableComputedRef } from 'vue';
-import { catalog, standingOf } from './catalog';
-import { inFocus } from './focus';
+import { catalog } from './catalog';
+import { projectOfChain, shows, useProject } from './focus';
 import { useQueryRef } from './nav';
 import type { EventRecord } from './core/generated/types.generated';
 
@@ -20,18 +20,21 @@ export function narrowedEvents(rows: readonly EventRecord[], query: string): Eve
   });
 }
 
-// Whether event e acted on a chain of the project in focus; every event while none is.
-const ofFocus = (e: EventRecord): boolean => inFocus(undefined) || e.firings.some((f) => !!f.chainId && inFocus(standingOf(f.chainId).project));
+// Whether event e acted on a chain of project ('': every event).
+const ofProject = (e: EventRecord, project: string): boolean => !project || e.firings.some((f) => !!f.chainId && shows(project, projectOfChain(f.chainId, e.projects)));
 
-export function useEventList(): { rows: ComputedRef<EventRecord[]>; count: ComputedRef<number>; hidden: ComputedRef<number>; query: WritableComputedRef<string>; more: () => void } {
+// `empty` is what the list says when the project leaves it nothing.
+export function useEventList(): { rows: ComputedRef<EventRecord[]>; count: ComputedRef<number>; hidden: ComputedRef<number>; query: WritableComputedRef<string>; more: () => void; empty: ComputedRef<string | undefined> } {
   const query = useQueryRef('q', '');
   const shown = ref(PAGE);
-  const all = computed(() => narrowedEvents(catalog.events, query.value).filter(ofFocus));
+  const project = useProject();
+  const all = computed(() => narrowedEvents(catalog.events, query.value).filter((e) => ofProject(e, project.value)));
   return {
     rows: computed(() => all.value.slice(0, shown.value)),
     count: computed(() => all.value.length),
     hidden: computed(() => Math.max(0, all.value.length - shown.value)),
     query,
     more: () => (shown.value += PAGE),
+    empty: computed(() => (project.value && catalog.events.length ? 'No event acted on a chain of this project. Pick All projects in the top bar to read the rest.' : undefined)),
   };
 }

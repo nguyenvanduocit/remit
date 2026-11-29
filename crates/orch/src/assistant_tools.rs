@@ -159,6 +159,15 @@ struct LeaveToOwnerInput {
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+struct FocusProjectInput {
+    /// the id of the project the owner works on now (p_…, list_projects); empty: every project
+    project: String,
+    /// one line for the owner: why, in his words
+    why: String,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct SetPermissionWaitInput {
     /// how many minutes a permission prompt waits for the lead or the owner, 1 to 1440
     minutes: i64,
@@ -354,6 +363,22 @@ impl Orchestrator {
             },
         );
 
+        let b = by.clone();
+        t.serving(self).add(
+            "focus_project", Effect::Writes,
+            "Narrow every page the owner has open, and every page he opens, to one project, when he says which he works on now (\"let's work on the storefront\", \"show me everything again\"): the board, the objectives, who is at work, the merge queues and releases, the events and the outcomes. Empty project: every project. He reads who moved it and why.",
+            move |o, i: FocusProjectInput| {
+                let by = b.clone();
+                async move {
+                    why_given(&i.why, "why his pages moved")?;
+                    let f = o.core.move_focus(by, Some(i.project), i.why).await?;
+                    Ok(match f.project {
+                        Some(p) => format!("Every page of the owner's now shows project {p}."),
+                        None => "Every page of the owner's now shows every project.".to_owned(),
+                    })
+                }
+            },
+        );
         let b = by.clone();
         t.serving(self).add(
             "set_permission_wait", Effect::Writes,

@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { catalog, chainRecords, standingOf } from '../catalog';
 import { useSettle } from '../nav';
-import { focusedProject, useFocus } from '../focus';
+import { useProjectPick } from '../focus';
 import type { Chain, Project } from '../core/generated/types.generated';
 import { fullTime, plural } from '../ui';
 import ActorTag from './ActorTag.vue';
@@ -27,8 +27,8 @@ import { Button } from '@/components/ui/button';
 
 // The products the owner's work is on (ADR-0108), by name as the server lists them, archived ones too. The open one
 // (/projects/<id>, settled on the first active one, else the first) says who it is for, the owner's notes on it, its repositories and connections, the
-// chains open on it (each chain's project is the server's: ChainStanding.project) with a way to narrow every view to it (the
-// focus, focus.ts) and go to the board, and
+// chains open on it (each chain's project is the server's: ChainStanding.project) with a way to work on it (narrow the tab to it
+// and make it what a fresh view starts on: focus.ts) and go to the board, and
 // its history. Nothing here changes a project: the owner tells the Assistant, which keeps them.
 const route = useRoute();
 useSettle('id', () => (catalog.projects.find((p) => p.status === 'active') ?? catalog.projects[0])?.id);
@@ -39,10 +39,10 @@ const chainsOn = (id: string): Chain[] => chainRecords.value.filter((c) => stand
 const open = computed(() => (project.value ? chainsOn(project.value.id).filter((c) => c.status !== 'done') : []));
 const sourceLabel = (id: string) => catalog.sources.find((s) => s.id === id)?.label ?? id;
 const router = useRouter();
-const focus = useFocus();
-function focusOn(id: string) {
-  focus.value = id;
-  void router.push({ name: 'board' });
+const picked = useProjectPick();
+function workOn(id: string) {
+  picked.value = id;
+  void router.push({ name: 'board', query: { project: id } });
 }
 </script>
 
@@ -106,8 +106,8 @@ function focusOn(id: string) {
           </PageSection>
           <PageSection title="Open chains" :count="open.length" id="project-chains" class="@[1100px]:col-span-2" data-open-chains>
             <template #aside>
-              <RouterLink v-if="focusedProject === project.id" class="text-blue-text hover:underline" :to="{ name: 'board' }" data-board-link>The board, narrowed to it</RouterLink>
-              <Button v-else variant="link" size="xs" class="h-auto p-0 text-blue-text" data-focus-project @click="focusOn(project.id)">Narrow every view to it</Button>
+              <RouterLink v-if="picked === project.id" class="text-blue-text hover:underline" :to="{ name: 'board' }" data-board-link>The board, narrowed to it</RouterLink>
+              <Button v-else variant="link" size="xs" class="h-auto p-0 text-blue-text" data-focus-project @click="workOn(project.id)">Work on it</Button>
             </template>
             <div v-if="open.length" class="grid grid-cols-1 gap-2 @[700px]:grid-cols-2">
               <ChainCard v-for="c in open" :key="c.id" :chain="c" :finished="false" :on="false" />

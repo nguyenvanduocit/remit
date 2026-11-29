@@ -4,7 +4,8 @@ import { useRoute } from 'vue-router';
 import { useQueryRef } from '../nav';
 import { useHeadingTag } from '../pageHeading';
 import { openRepo, openedRepo } from '../releases';
-import { inFocus } from '../focus';
+import { projectOfChain, shows, useProject } from '../focus';
+import { projectOf } from '../catalog';
 import EmptyPage from './EmptyPage.vue';
 import EmptyState from './EmptyState.vue';
 import ListState from './ListState.vue';
@@ -25,8 +26,12 @@ onBeforeUnmount(() => openRepo(''));
 
 // The view of the repository the address names: until it is read, the one before may still be held.
 const view = computed(() => (openedRepo.value?.repo === repo.value ? openedRepo.value : null));
-// While a project is in focus (focus.ts), the releases that carried a landing of it (RepoView.projects names each chain's).
-const all = computed(() => (view.value?.releases ?? []).filter((r) => r.landings.some((l) => inFocus(view.value?.projects[l.chainId])) || inFocus(undefined)));
+// While the tab is narrowed to a project (focus.ts), the releases that carried a landing of it (projectOfChain,
+// RepoView.projects); `elsewhere` counts the repository's others, which the page says it leaves out.
+const project = useProject();
+const whole = computed(() => view.value?.releases ?? []);
+const all = computed(() => whole.value.filter((r) => !project.value || r.landings.some((l) => shows(project.value, projectOfChain(l.chainId, view.value?.projects)))));
+const elsewhere = computed(() => whole.value.length - all.value.length);
 const picked = useQueryRef<string>('release', '');
 const current = computed(() => all.value.find((r) => r.release.id === picked.value) ?? all.value[0]);
 // The cards a page at a time (a repository releases without bound), the open one always among them.
@@ -54,6 +59,7 @@ const Heading = useHeadingTag();
       <component :is="Heading" class="flex items-baseline gap-2 text-[15px] font-semibold text-text">Releases <span class="mono text-[13px] font-normal text-text2">{{ repo }}</span></component>
       <ReleasePauseNote v-if="view?.pause" :pause="view.pause" />
       <ListState v-if="!view" what="the releases" :held="false" />
+      <EmptyState v-else-if="!current && elsewhere" data-other-projects>None of its {{ elsewhere }} releases carried a change of {{ projectOf(project)?.name ?? project }}. Pick All projects in the top bar to read them.</EmptyState>
       <EmptyState v-else-if="!current">Nothing released yet: once a change lands on its base, the repository’s procedure releases it and it shows here.</EmptyState>
       <template v-else>
         <div v-if="all.length > 1">
@@ -62,6 +68,7 @@ const Heading = useHeadingTag();
           </ul>
           <ShowMore v-if="all.length > shown" class="mt-2.5" @click="shown += PAGE">Show {{ Math.min(PAGE, all.length - shown) }} more of {{ all.length - shown }} releases</ShowMore>
         </div>
+        <p v-if="elsewhere" class="m-0 text-xs text-mut" data-other-projects>{{ elsewhere }} more {{ elsewhere === 1 ? 'release' : 'releases' }} of this repository carried only other projects’ changes.</p>
         <ReleaseDetail :release="current.release" :carried="current.landings" />
       </template>
     </div>

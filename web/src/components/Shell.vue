@@ -8,6 +8,7 @@ import { toast } from '../act';
 import { useWaitNotifications } from '../notify';
 import { useOpenWait, waiting } from '../waits';
 import { useAssistant, useNewChain } from '../nav';
+import { useTabProject } from '../focus';
 import { catalog } from '../catalog';
 import { opened } from '../openChain';
 import { pageNamed } from '../pageHeading';
@@ -50,6 +51,8 @@ const toReview = computed(() => catalog.board?.needsYou ?? 0);
 // title and the page's one h1, which no page draws itself (a header a page draws is a heading beneath it: pageHeading.ts).
 provide(pageNamed, true);
 const route = useRoute();
+// The project this tab is narrowed to: settled on the owner's focus, and moved when the Assistant moves it (focus.ts).
+useTabProject();
 const page = computed(() => {
   if (route.name !== 'chain') return route.meta.tab ?? route.meta.title;
   return opened.view?.chain.chain.id === route.params.id ? opened.view.chain.chain.title : 'Chain';

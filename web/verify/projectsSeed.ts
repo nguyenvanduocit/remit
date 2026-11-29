@@ -48,15 +48,20 @@ export const projectChangesSeed = (now: number): Record<string, Change[]> => ({
   ],
 });
 
-// The project in focus as the server keeps it, from ?focus=<id>, and focus_set as the server answers it: stored, its rev
-// moved, and pushed. `push` is the fake server's.
+// The owner's focus as the server keeps it, from ?focus=<id> (what a fresh tab settles on), focus_set as the server answers
+// a tab's pick (stored, its rev moved, pushed), and window.assistantFocus(<id or ''>) playing the Assistant moving it on his
+// word, which every tab follows. `push` is the fake server's.
 export function fakeFocus(push: (focus: Focus) => void): { focus: Focus; focusSet: (project: string | null) => Record<string, never> } {
-  let focus: Focus = { project: new URLSearchParams(location.search).get('focus') ?? undefined, rev: 1 };
+  let focus: Focus = { project: new URLSearchParams(location.search).get('focus') ?? undefined, why: '', rev: 1 };
+  const move = (project: string | null, by: Focus['by'], why: string) => {
+    focus = { project: project || undefined, by, why, rev: focus.rev + 1 };
+    push(focus);
+  };
+  (window as unknown as { assistantFocus: (project: string) => void }).assistantFocus = (project) => move(project, actorOf('assistant', 'assistant'), 'the owner: let us work on it');
   return {
     focus,
     focusSet: (project) => {
-      focus = { project: project ?? undefined, rev: focus.rev + 1 };
-      push(focus);
+      move(project, actorOf('owner', 'owner@example.com', 'web'), '');
       return {};
     },
   };

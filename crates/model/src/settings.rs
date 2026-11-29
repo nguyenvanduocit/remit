@@ -29,14 +29,19 @@ pub struct Settings {
     pub rev: i64,
 }
 
-/// The project every view of the work is narrowed to, the board, the Objectives tab and the seats at work, on every
-/// channel and across reloads (ADR-0144); none: every project. View state the owner picks, so it carries no reason; its
-/// `rev` counts its own changes, which channels hold the newest of.
+/// The project the owner works on (ADR-0144): what a view he opens fresh is narrowed to, his last pick in any tab; none:
+/// every project. Each tab narrows by its own pick after that. When the Assistant moves it on his word, every tab he has
+/// open follows. `rev` counts its own changes, which channels hold the newest of.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Focus {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub project: Option<String>,
+    /// Who moved it last: the owner from a tab, or the Assistant on his word; none before anyone did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub by: Option<Actor>,
+    /// Why the Assistant moved it, in the owner's words; empty for the owner's own pick.
+    pub why: String,
     pub rev: i64,
 }
 

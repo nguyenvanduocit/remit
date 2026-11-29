@@ -41,6 +41,29 @@ pub fn project_of(r: &store::Reader<'_>, ch: &Chain) -> store::Result<Option<Str
     Ok(served(r, ch)?.and_then(|o| o.project))
 }
 
+/// The project of each chain ids names, by chain id, for a record that names chains and outlives them (a repository's
+/// landings, an event's firings: ADR-0144): one on none, deleted since, or named empty is left out.
+pub fn projects_of<'a>(
+    r: &store::Reader<'_>,
+    ids: impl IntoIterator<Item = &'a str>,
+) -> store::Result<std::collections::BTreeMap<String, String>> {
+    let mut projects = std::collections::BTreeMap::new();
+    for id in ids.into_iter().filter(|id| !id.is_empty()) {
+        if projects.contains_key(id) {
+            continue;
+        }
+        let chain = match r.chain(id) {
+            Ok(c) => c,
+            Err(store::Error::NotFound) => continue,
+            Err(err) => return Err(err),
+        };
+        if let Some(project) = project_of(r, &chain)? {
+            projects.insert(id.to_owned(), project);
+        }
+    }
+    Ok(projects)
+}
+
 /// What chain ch's Chair is told of projects (`ProjectBrief`).
 pub fn brief_of(r: &store::Reader<'_>, ch: &Chain) -> store::Result<ProjectBrief> {
     let Some(o) = served(r, ch)? else {

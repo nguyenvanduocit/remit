@@ -26,9 +26,9 @@ export interface CallArgs {
   event_signal_key: { id: string };
   client_key: { id: string };
   worker_key: { id: string };
-  outcomes_get: { last: OutcomeRange; window: OutcomeWindow };
+  outcomes_get: { last: OutcomeRange; window: OutcomeWindow; project: string | null };
   judgments_get: Record<string, never>;
-  employee_memory: { id: string };
+  employee_memory: { id: string; project: string | null };
   card_memory: { cardId: string };
   mentor_memory: { id: string };
   duel_standings: Record<string, never>;
@@ -203,9 +203,9 @@ export function createApi(send: Send) {
     clientKey: (id: string): Promise<ClientKeyValue> => send('client_key', { id }),
     workerKey: (id: string): Promise<WorkerKeyValue> => send('worker_key', { id }),
     /** Fails when the window does not fit twice in the range. */
-    outcomesGet: (last: OutcomeRange, window: OutcomeWindow): Promise<Outcomes> => send('outcomes_get', { last, window }),
+    outcomesGet: (last: OutcomeRange, window: OutcomeWindow, project: string | null): Promise<Outcomes> => send('outcomes_get', { last, window, project }),
     judgmentsGet: (): Promise<Judgments> => send('judgments_get', {}),
-    employeeMemory: (id: string): Promise<MemoryBook> => send('employee_memory', { id }),
+    employeeMemory: (id: string, project: string | null): Promise<MemoryBook> => send('employee_memory', { id, project }),
     /**
      * What the agent of a card remembers where it works: its employee's memory, or the Assistant's. Fails for a card
      * with none (`AgentStanding::remembers`).
@@ -278,8 +278,8 @@ export function createApi(send: Send) {
     /** Sets either runtime choice for the Assistant's next turn, leaving omitted choices as they are. */
     assistantSetRuntime: (model: string | null, effort: string | null): Promise<Ack> => send('assistant_set_runtime', { model, effort }),
     /**
-     * Narrows every view of the work, on every channel, to `project` (none: every project; ADR-0144). Refused for a
-     * project the server does not hold.
+     * The owner's pick of the project a tab is narrowed to (none: every project; ADR-0144): what a view he opens fresh
+     * starts on. Refused for a project the server does not hold.
      */
     focusSet: (project: string | null): Promise<Ack> => send('focus_set', { project }),
     /**
@@ -373,7 +373,7 @@ export interface PushArgs {
   objective_updated: { view: ObjectiveView };
   /** A project as last stored (ADR-0108). The owner's alone. */
   project_updated: { project: Project };
-  /** The project the owner's views are narrowed to, as last stored (ADR-0144). The owner's alone. */
+  /** The project the owner works on, as last stored (ADR-0144). The owner's alone. */
   focus_updated: { focus: Focus };
   employee_updated: { employee: EmployeeRead };
   mentor_updated: { mentor: Mentor };
