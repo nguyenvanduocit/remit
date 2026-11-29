@@ -126,7 +126,7 @@ both); *cell-based architecture* as the rejected alternative for this need and t
    as before (`resolve_repo`). A chain may open any repository: the list is context, not a limit.
 7. **The owner sees it.** `Snapshot.projects` and `project_updated` carry the records (the owner's alone; a mentor's
    session gets none). `ChainStanding.project` names each chain's project, computed by the server. The board narrows to
-   one project with `?project=<id>` (view state, beside `?q=`), every card shows its project's name, and a chain asked
+   one project (the project in focus, kept by the server: ADR-0144), every card shows its project's name, and a chain asked
    from a narrowed board names that project. The Objectives tab narrows the same way. A Projects tab of Work
    (`/projects/<id>`) lists the projects read-only with their customer, brief, repositories, connections, open chains and
    history (`changes_get`); nothing there edits one. `Where` gains `project_id`, so "this project" in his words is the one he

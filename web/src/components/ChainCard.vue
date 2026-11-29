@@ -22,7 +22,7 @@ import { Badge } from '@/components/ui/badge';
 // it holds. A chain that finished
 // since the owner last viewed it says "new". A chain on a project names it (ChainStanding.project, the server's; ADR-0108). Why
 // it stands there and how its result was judged are read in the chain, which a click opens at its first wait or on Overview; the search
-// and the project the board is narrowed to go along. `finished`: in a column of finished chains, the time says since
+// and the column go along. `finished`: in a column of finished chains, the time says since
 // when. `on`: the chain open beside the column, marked by its surface alone.
 const props = defineProps<{ chain: Chain; finished: boolean; on: boolean }>();
 const route = useRoute();
@@ -30,7 +30,7 @@ const st = computed(() => standingOf(props.chain.id));
 const wait = computed(() => st.value.wait);
 const to = computed(() => {
   const target = wait.value?.chainId === props.chain.id ? waitTarget(wait.value) : undefined;
-  const query = { q: route.query.q, project: route.query.project, col: route.query.col };
+  const query = { q: route.query.q, col: route.query.col };
   if (target && typeof target !== 'string') return { ...target, query: { ...query, ...('query' in target ? target.query : {}) } };
   return { name: 'chain', params: { id: props.chain.id, tab: defaultTab }, query };
 });

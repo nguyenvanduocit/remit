@@ -570,6 +570,10 @@ impl orch::chains::Notifier for Broadcast {
     fn project_updated(&self, p: &model::Project) {
         self.send(&Audience::Owner, &Push::project_updated { project: p.clone() });
     }
+
+    fn focus_updated(&self, f: &model::Focus) {
+        self.send(&Audience::Owner, &Push::focus_updated { focus: f.clone() });
+    }
 }
 
 impl orch::pipeline::notify::Notifier for Broadcast {

@@ -90,4 +90,6 @@ pub trait Notifier: Send + Sync {
     fn objective_updated(&self, _v: &model::ObjectiveView) {}
     /// A project as last stored (ADR-0108): each write of the Assistant's project tools tells it once it commits.
     fn project_updated(&self, _p: &model::Project) {}
+    /// The project the owner's views are narrowed to, as last stored (focus.rs `set_focus`).
+    fn focus_updated(&self, _f: &model::Focus) {}
 }

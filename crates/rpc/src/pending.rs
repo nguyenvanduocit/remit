@@ -170,6 +170,7 @@ fn record_of(push: &Push) -> Record {
         Push::feedback_updated { feedback } => ("feedback", feedback.id.clone()),
         Push::objective_updated { view } => ("objective", view.objective.id.clone()),
         Push::project_updated { project } => ("project", project.id.clone()),
+        Push::focus_updated { .. } => ("focus", String::new()),
         Push::employee_updated { employee } => ("employee", employee.employee.id.clone()),
         Push::mentor_updated { mentor } => ("mentor", mentor.id.clone()),
         Push::help_updated { help } => ("help", help.id.clone()),

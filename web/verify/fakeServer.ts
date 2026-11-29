@@ -52,7 +52,7 @@ const PUSH_FIELD: { [K in keyof PushArgs]: keyof PushArgs[K] } = {
   event_deleted: 'gone', event_delta: 'delta', health_updated: 'health', workload_updated: 'workload',
   signal_board_updated: 'board', boards_updated: 'boards', event_read: 'event', event_signal_updated: 'eventSignal', event_signal_deleted: 'gone',
   sensor_updated: 'sensor', sensor_deleted: 'gone', client_key_updated: 'key', client_key_deleted: 'gone',
-  extension_updated: 'extension', extension_deleted: 'gone', feedback_updated: 'feedback', objective_updated: 'view', project_updated: 'project',
+  extension_updated: 'extension', extension_deleted: 'gone', feedback_updated: 'feedback', objective_updated: 'view', project_updated: 'project', focus_updated: 'focus',
   employee_updated: 'employee', mentor_updated: 'mentor', help_updated: 'help', inbox_updated: 'item',
   playbook_updated: 'playbook', playbook_deleted: 'gone', agent_updated: 'agent', agent_deleted: 'gone',
   skill_updated: 'skill', skill_deleted: 'gone', source_updated: 'source', board_updated: 'board',
@@ -259,7 +259,7 @@ export function snapshotOf(seed: Partial<Snapshot>): Snapshot {
   return {
     who: { kind: 'owner' },
     chains: [], inbox: [], standings: [], playbooks: [], agents: [], skills: [], sources: [], capabilities: [], insights: [], events: [], eventSignals: [],
-    sensors: [], clientKeys: [], extensions: [], feedback: [], objectives: [], projects: [], employees: [], mentors: [], mentorStandings: [],
+    sensors: [], clientKeys: [], extensions: [], feedback: [], objectives: [], projects: [], focus: { rev: 0 }, employees: [], mentors: [], mentorStandings: [],
     board: { columns: [], archived: 0, needsYou: 0, waiting: [], rev: 1 },
     health: { ok: true, error: '', accounts: [], unreadable: 0, rev: 1 },
     workload: { running: 0, capacity: 3, pressure: '', queued: 0, waiting: 0, rev: 1 },

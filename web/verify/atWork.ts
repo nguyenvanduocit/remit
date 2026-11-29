@@ -3,7 +3,8 @@
 // `at_work_updated` push. Seats: one that needs the owner (the oldest wait, three days old), a busy Chair with helpers, many
 // workers running (some warm, one on a known wait that does not warm), short turns seconds old, a long idle gap, the
 // Assistant, a long chain title and name, a seat the owner may not stop. Eight employees wear the six face shapes and the
-// six accessories at hues around the wheel. ?empty=1 has no seat. ?at=/employees/<id> opens an employee: its runs are a
+// six accessories at hues around the wheel. The login and docs chains are on Storefront, the long one on the game factory
+// (projectsSeed); ?focus=p_storefront narrows the seats to that project's and the Assistant's. ?empty=1 has no seat. ?at=/employees/<id> opens an employee: its runs are a
 // long list (50 shown, `more`), every outcome, waiting ones, how long each took (the two newest run, the oldest ten have no end); ?runs=none has none. window.push plays a push;
 // window.atWork is the seed, window.asked the calls the page made, window.stopped each cardStop with its why.
 import '@fontsource-variable/inter';
@@ -18,7 +19,8 @@ import { appRouter } from '../src/router';
 import { fakeServer, snapshotOf } from './fake';
 import { agentsSeed } from './librarySeed';
 import { wordedRead } from './employeeSeed';
-import { STOP_CHAIR, STOP_NO_CHAIR, STOP_TELLS_CHAIR } from './standingSeed';
+import { STOP_CHAIR, STOP_NO_CHAIR, STOP_TELLS_CHAIR, stands } from './standingSeed';
+import { fakeFocus, GAMES, projectsSeed, STOREFRONT } from './projectsSeed';
 import type { AtWork, Chain, EmployeeRead, EmployeeRuns, Face, Run, Seat } from '../src/core/generated/types.generated';
 import '../src/theme.css';
 import { cardRecord, chainRead, chainRecord, employeeRecord } from './records';
@@ -105,8 +107,12 @@ const runsOf = (id: string): EmployeeRuns => {
 };
 
 const stopped: { cardId: string; why: string }[] = [];
+const onProject: Record<string, string> = { ch_login: STOREFRONT, ch_docs: STOREFRONT, ch_long: GAMES };
+const focus = fakeFocus((f) => fake.push('focusUpdated', f));
 const fake = fakeServer({
-  appSnapshot: async () => structuredClone(snapshotOf({ employees, chains: chains.map((c) => chainRead(c)), agents: agentsSeed() })),
+  focusSet: focus.focusSet,
+  appSnapshot: async () =>
+    structuredClone(snapshotOf({ employees, chains: chains.map((c) => chainRead(c)), agents: agentsSeed(), projects: projectsSeed(now), focus: focus.focus, standings: chains.map((c) => stands(c.id, 'Running', 'running', { project: onProject[c.id] })) })),
   atWork: async () => structuredClone(atWork),
   employeeRuns: async (id) => structuredClone(runsOf(id)),
   employeeMemory: async () => ({ memories: [], teachings: [] }),

@@ -62,6 +62,7 @@ fn sharing(model: &Model) -> Sharing {
         | Model::Feedback
         | Model::Objectives
         | Model::Projects
+        | Model::Focus
         | Model::Employees
         | Model::Mentors
         | Model::MentorStandings

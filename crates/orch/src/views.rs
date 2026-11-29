@@ -568,7 +568,7 @@ impl Orchestrator {
         let assistant = self.assistant_of().await?;
         let assistant_feed = self.assistant_feed().await?;
         let events = self.pipeline.recent_events(RECENT_EVENTS_SHOWN).await?;
-        let (event_signals, sensors, client_keys, feedback, staff, mentors, projects) = self
+        let (event_signals, sensors, client_keys, feedback, staff, mentors, projects, settings) = self
             .store
             .read(|r| {
                 Ok::<_, store::Error>((
@@ -579,6 +579,7 @@ impl Orchestrator {
                     r.employees()?,
                     r.mentors()?,
                     r.projects()?,
+                    r.settings()?,
                 ))
             })
             .await?;
@@ -627,6 +628,7 @@ impl Orchestrator {
             feedback,
             objectives,
             projects,
+            focus: settings.focus,
             employees: staff.iter().map(employee_read_of).collect(),
             mentors,
             mentor_standings,

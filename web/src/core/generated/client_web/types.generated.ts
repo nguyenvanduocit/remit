@@ -62,6 +62,8 @@ export type Model =
   | { model: 'objectives' }
   /** Every project, archived ones too, by name (ADR-0108). */
   | { model: 'projects' }
+  /** The project the owner's views are narrowed to (`Focus`, one record, ADR-0144). */
+  | { model: 'focus' }
   | { model: 'employees' }
   | { model: 'mentors' }
   /** Where each mentor stands, by mentor id. */

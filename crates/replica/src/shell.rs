@@ -52,6 +52,8 @@ pub enum Model {
     Objectives,
     /// Every project, archived ones too, by name (ADR-0108).
     Projects,
+    /// The project the owner's views are narrowed to (`Focus`, one record, ADR-0144).
+    Focus,
     Employees,
     Mentors,
     /// Where each mentor stands, by mentor id.

@@ -5,7 +5,7 @@
 use link::Failure;
 use model::{
     Agent, Chain, ChainStatus, ClientKey, Decision, DecisionKind, EventSignal, Extension, ExtensionOrigin, Feedback,
-    InboxItem, InboxStatus, Mentor, ObjectiveView, Playbook, Project, Sensor, Time,
+    Focus, InboxItem, InboxStatus, Mentor, ObjectiveView, Playbook, Project, Sensor, Time,
 };
 use serde_json::Value;
 use wire::app::{
@@ -102,6 +102,7 @@ pub(crate) struct Catalog {
     feedback: Index<Timed>,
     objectives: Index<Timed>,
     projects: Index<Named>,
+    focus: Index<i64>,
     employees: Index<i64>,
     mentors: Index<i64>,
     mentor_standings: Index<i64>,
@@ -135,6 +136,7 @@ impl Default for Catalog {
             feedback: Index::new(Model::Feedback),
             objectives: Index::new(Model::Objectives),
             projects: Index::new(Model::Projects),
+            focus: Index::new(Model::Focus),
             employees: Index::new(Model::Employees),
             mentors: Index::new(Model::Mentors),
             mentor_standings: Index::new(Model::MentorStandings),
@@ -339,6 +341,7 @@ impl Catalog {
             ),
             p,
         );
+        self.focus.reset(one(snap.focus.rev, take(&mut json, "focus")), p);
         self.employees.reset(
             rows(
                 snap.employees,
@@ -412,6 +415,7 @@ impl Catalog {
             Push::feedback_updated { feedback } => self.put_feedback(feedback, r(), out),
             Push::objective_updated { view } => self.put_objective(view, r(), out),
             Push::project_updated { project } => self.put_project(project, r(), out),
+            Push::focus_updated { focus } => self.set_focus(focus, r(), out),
             Push::employee_updated { employee } => self.put_employee(employee, r(), out),
             Push::mentor_updated { mentor } => self.put_mentor(mentor, r(), out),
             Push::mentor_standing_updated { mentor } => self.put_mentor_standing(mentor, r(), out),
@@ -500,6 +504,10 @@ impl Catalog {
 
     fn set_health(&mut self, h: &Health, record: Value, out: &mut Out) {
         put_newer(&mut self.health, ONE.to_owned(), h.rev, record, None, out);
+    }
+
+    fn set_focus(&mut self, f: &Focus, record: Value, out: &mut Out) {
+        put_newer(&mut self.focus, ONE.to_owned(), f.rev, record, None, out);
     }
 
     fn set_boards(&mut self, b: &Boards, record: Value, out: &mut Out) {

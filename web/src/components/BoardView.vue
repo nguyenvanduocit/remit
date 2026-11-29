@@ -5,7 +5,6 @@ import { useBoard } from '../board';
 import BoardColumn from './BoardColumn.vue';
 import Icon from './Icon.vue';
 import PageTabs from './PageTabs.vue';
-import ProjectFilter from './ProjectFilter.vue';
 import SearchBox from './SearchBox.vue';
 import Tip from './Tip.vue';
 import { Badge } from '@/components/ui/badge';
@@ -15,13 +14,13 @@ import { Button } from '@/components/ui/button';
 // what blocks an agent first, longest wait first; each card says how soon, why and since when),
 // what runs, what waits (to check back, or on people's replies), what is queued, what is done, and last what was put away.
 // What waits for you from no chain (files a deleted chain left, the idle watchdog) is in the first column too; what the
-// Assistant asks is with that agent, not here. The search and the project (ProjectFilter) narrow every column. A card opens its chain, with the column that holds it beside it (BoardSidebar).
+// Assistant asks is with that agent, not here. The search and the project in focus (ProjectFilter, in the top bar) narrow every column. A card opens its chain, with the column that holds it beside it (BoardSidebar).
 //
 // The board shows as many whole columns as the window holds (never one cut at its edge) and snaps to a column as it scrolls;
 // at the edge where columns lie out of view, a fade and a button name them and bring the next one in. A window too narrow for
 // two shows one column, and a row of the columns' names above it says which one it is and goes to any other. Where the strip
 // is scrolled is view state of the page, kept by the browser as any scroll is, not in the URL.
-const { columns, query, project, more } = useBoard(() => true);
+const { columns, query, more } = useBoard(() => true);
 
 const strip = ref<HTMLElement>();
 const first = ref(0);
@@ -53,7 +52,7 @@ function goTo(i: number) {
 
 <template>
   <section class="@container flex min-h-0 flex-1 flex-col overflow-hidden">
-    <PageTabs group="work"><template #end><SearchBox v-model="query" size="sm" class="w-[320px] max-w-full" placeholder="Search chains…" label="Search chains" /><ProjectFilter v-model="project" /></template></PageTabs>
+    <PageTabs group="work"><template #end><SearchBox v-model="query" size="sm" class="w-[320px] max-w-full" placeholder="Search chains…" label="Search chains" /></template></PageTabs>
     <nav ref="switcher" class="switcher gap-1 overflow-x-auto px-pane pt-2.5" aria-label="Board columns" data-switcher>
       <Button v-for="(col, i) in columns" :key="col.key" size="sm" :variant="i === first ? 'secondary' : 'ghost'" class="flex-none" :aria-current="i === first ? 'true' : undefined" @click="goTo(i)">
         {{ col.label }}<Badge variant="quiet" size="count">{{ col.count }}</Badge>

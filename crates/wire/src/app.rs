@@ -5,7 +5,7 @@
 use model::{
     AccountKind, ActionKind, Actor, Agent, Assistant, Attachment, AttachmentRef, Card, Chain, ChainStatus, Change,
     ChangeKind, ClientKey, ContextCount, ContextGiven, Control, Decision, Draft, Edge, Employee, Event, EventKind,
-    EventSignal, EventVia, Extension, Feedback, FeedbackKind, Finding, FindingStatus, ForeignJson, Help, Hold,
+    EventSignal, EventVia, Extension, Feedback, FeedbackKind, Finding, FindingStatus, Focus, ForeignJson, Help, Hold,
     InboundEvent, InboxItem, InitReport, Landing, Memory, Mentor, NearMiss, ObjectiveView, OutcomeRange, OutcomeReport,
     OutcomeWindow, Playbook, Project, Release, ReleasePause, Retrospective, Sensor, Source, Teaching, Time,
     VerdictRole, Where, Workflow,
@@ -1790,6 +1790,8 @@ pub struct Snapshot {
     pub objectives: Vec<ObjectiveView>,
     /// Every project, archived ones too, by name (ADR-0108).
     pub projects: Vec<Project>,
+    /// The project the owner's views are narrowed to (ADR-0144); none in a mentor's snapshot.
+    pub focus: Focus,
     /// Oldest first.
     pub employees: Vec<EmployeeRead>,
     /// The pool, removed ones included, oldest added first.
@@ -2379,6 +2381,9 @@ link::contract! {
         assistant_prompt(draft_id: String, r#where: Where, delivery: Delivery) -> EventRead;
         /// Sets either runtime choice for the Assistant's next turn, leaving omitted choices as they are.
         assistant_set_runtime(model: Option<String>, effort: Option<String>) -> Ack;
+        /// Narrows every view of the work, on every channel, to `project` (none: every project; ADR-0144). Refused for a
+        /// project the server does not hold.
+        focus_set(project: Option<String>) -> Ack;
         /// Keeps the owner's words as he types, made on the draft at `base_rev` (0: one the page starts); answers the
         /// draft as stored. A save made on a copy another page has saved over since, or a page's first save in a box that
         /// holds a draft already, saves nothing: `CONFLICT`, with `FailureDetail::draft_conflict` holding the draft as it is.
@@ -2461,6 +2466,8 @@ link::contract! {
         objective_updated(view: ObjectiveView);
         /// A project as last stored (ADR-0108). The owner's alone.
         project_updated(project: Project);
+        /// The project the owner's views are narrowed to, as last stored (ADR-0144). The owner's alone.
+        focus_updated(focus: Focus);
         employee_updated(employee: EmployeeRead);
         mentor_updated(mentor: Mentor);
         help_updated(help: Help);

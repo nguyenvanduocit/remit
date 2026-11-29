@@ -2,6 +2,7 @@
 import { computed, watch, type ComputedRef, type WritableComputedRef } from 'vue';
 import { useRoute, useRouter, type LocationQuery, type RouteLocationNormalizedGeneric, type RouteLocationRaw } from 'vue-router';
 import { listedChain } from './catalog';
+import { focusedProject } from './focus';
 import type { Where } from './core/generated/types.generated';
 
 // A query parameter as a ref. Setting it replaces the history entry (a refinement of the screen, not a new
@@ -20,10 +21,6 @@ export function useQueryRef<T extends string>(key: string, fallback: T, valid?: 
     },
   });
 }
-
-// The project a view of the work is narrowed to (?project=, ADR-0108): the board, the column beside an open chain (carried from
-// the board) and the Objectives tab. View state only: what is of a project is the server's to say.
-export const useProjectRef = (): WritableComputedRef<string> => useQueryRef('project', '');
 
 // A page that lists what exists and shows one (the signals, the events) has the one open in the address, under
 // `param`. An address that names none settles on the first of the list as soon as it has one, so what the owner reads stays
@@ -89,11 +86,11 @@ export function carryLayers(to: At, from: At): RouteLocationRaw | undefined {
 // its tab and the agent open in its drawer (the Chair unless ?card= names another, `chairOf` says whose it is); on the
 // Playbooks, Agents, Skills, Tools, Plugins, Client keys, Feedback, Objectives, Projects, Employees and Mentors pages, the one
 // open (on Skills, and the file of it being read); on the Signals and Subscriptions pages the item open (a subscription's id)
-// and on the Events page the event, by its address. Elsewhere, the project the view is narrowed to (?project=), so "this
-// project" in his words is the one he is looking at. The Assistant reads it through its tool where_is_owner.
+// and on the Events page the event, by its address. Elsewhere, the project in focus (focus.ts, `focus`), so "this project"
+// in his words is the one he is looking at. The Assistant reads it through its tool where_is_owner.
 type Route = Pick<RouteLocationNormalizedGeneric, 'name' | 'params' | 'query'>;
 const given = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
-export function whereOf(at: Route, chairOf: (chainId: string) => string | undefined): Where {
+export function whereOf(at: Route, chairOf: (chainId: string) => string | undefined, focus: string): Where {
   const page = typeof at.name === 'string' ? at.name : 'board';
   const where: Where = { page };
   if (page === 'chain') {
@@ -115,14 +112,14 @@ export function whereOf(at: Route, chairOf: (chainId: string) => string | undefi
   if (page === 'events') where.eventId = given(at.params.id);
   if (page === 'feedback') where.feedbackId = given(at.params.id);
   if (page === 'objectives') where.objectiveId = given(at.params.id);
-  where.projectId = page === 'projects' ? given(at.params.id) : given(at.query.project);
+  where.projectId = page === 'projects' ? given(at.params.id) : given(focus);
   if (page === 'employees') where.employeeId = given(at.params.id);
   if (page === 'mentors') where.mentorId = given(at.params.id);
   return Object.fromEntries(Object.entries(where).filter(([, v]) => v !== undefined)) as Where;
 }
 export function useWhere(): ComputedRef<Where> {
   const route = useRoute();
-  return computed(() => whereOf(route, (id) => listedChain(id)?.chairId));
+  return computed(() => whereOf(route, (id) => listedChain(id)?.chairId, focusedProject.value));
 }
 
 // The tab a chain opens on, whatever its status: its Overview.

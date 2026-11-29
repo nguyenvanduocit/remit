@@ -34,6 +34,7 @@ pub mod errkind;
 pub mod error;
 pub mod fact;
 pub mod failover;
+pub mod focus;
 pub mod forges;
 pub mod gate;
 pub mod git;

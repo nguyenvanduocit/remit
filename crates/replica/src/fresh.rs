@@ -69,6 +69,7 @@ fn home_of(model: &Model) -> Home {
         | Model::Feedback
         | Model::Objectives
         | Model::Projects
+        | Model::Focus
         | Model::Employees
         | Model::Mentors
         | Model::MentorStandings

@@ -867,8 +867,8 @@ An objective is what the owner wants reached, written as a set of key results wi
   (`/objectives/<id>`, `?kr=<key result>`): for an objective its customer, north star, horizon, key results, guardrails, surrogates,
   unknowns and history; for a key result who answers and judges, why it is stalled, what it refines and what refines it, how
   it is checked and the chains that serve it. Nothing on that
-  screen edits an objective; the owner tells the Assistant (`draft_objective` and its amendments) or reads. `?project=<id>`
-  narrows the tree to one project's objectives (see Projects).
+  screen edits an objective; the owner tells the Assistant (`draft_objective` and its amendments) or reads. The project in
+  focus narrows the tree to that project's objectives (see Projects).
 
 ## Projects
 
@@ -897,8 +897,10 @@ that must not see each other are two cells, never two projects (`docs/remit-desi
 - **Context, not a boundary.** A project grants nothing (a chain's reads are the capabilities and the grants it holds),
   limits no repository a chain opens, and splits no employee, memory, slot or inbox: one crew works across products, and
   what it learns in one is recalled in all. No code branches on which project it is.
-- **The owner sees it.** Every chain card names its project (`ChainStanding.project`, computed by the server). The board
-  narrows to one project with `?project=<id>` beside `?q=`; counts in the tabs stay his whole. The Projects tab of Work
+- **The owner sees it.** Every chain card names its project (`ChainStanding.project`, computed by the server). The project in
+  focus (`Settings.focus`, ADR-0144), picked in the top bar and kept by the server across pages, reloads, tabs and
+  channels, narrows the board, the column beside an open chain, the Objectives tab and At work; counts in the tabs stay
+  his whole. The Projects tab of Work
   (`/projects/<id>`) lists the projects read-only: customer, notes, repositories, connections, open chains and history
   (`changes_get`). Nothing there edits one; he tells the Assistant.
 

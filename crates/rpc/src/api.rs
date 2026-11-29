@@ -388,6 +388,10 @@ impl Handler for Api {
         )
     }
 
+    async fn focus_set(&self, request: Request, project: Option<String>) -> Result<Ack, Failure> {
+        done("focus_set", self.o.core.set_focus(self.request(request), project).await)
+    }
+
     async fn assistant_prompt(
         &self,
         request: Request,

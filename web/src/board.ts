@@ -4,7 +4,8 @@
 import { computed, reactive, watch, type ComputedRef, type WritableComputedRef } from 'vue';
 import { archivedChains, archivedGeneration, archivedMore, archivedRead, readArchived } from './archived';
 import { catalog, standingOf, chainRecords } from './catalog';
-import { useProjectRef, useQueryRef } from './nav';
+import { useQueryRef } from './nav';
+import { focusedProject } from './focus';
 import type { Board, Chain, Column, InboxItem } from './core/generated/types.generated';
 
 export type ColumnKey = Column | 'archived';
@@ -63,17 +64,16 @@ const fromOf = (c: Chain) => (c.origin && c.origin !== 'owner' ? standingOf(c.id
 // The id of a chain's project, as the server names it.
 const projectOfChain = (c: Chain) => standingOf(c.id).project;
 
-// The board for a view that shows it: the columns narrowed by the search (?q=) and to one project (?project=), both carried
-// from the board into the chain a card opens and from chain to chain, each a page at a time; more shows a page more of one. The archived chains are read once a view shows
+// The board for a view that shows it: the columns narrowed by the search (?q=, carried from the board into the chain a card
+// opens and from chain to chain) and to the project in focus (focus.ts), each a page at a time; more shows a page more of one. The archived chains are read once a view shows
 // their column (showsArchived), and again once a snapshot (a reconnect) has forgotten the pages read.
-export function useBoard(showsArchived: () => boolean): { columns: ComputedRef<ShownColumn[]>; query: WritableComputedRef<string>; project: WritableComputedRef<string>; more: (key: ColumnKey) => Promise<void> } {
+export function useBoard(showsArchived: () => boolean): { columns: ComputedRef<ShownColumn[]>; query: WritableComputedRef<string>; more: (key: ColumnKey) => Promise<void> } {
   const query = useQueryRef('q', '');
-  const project = useProjectRef();
   const shown = reactive<Partial<Record<ColumnKey, number>>>({});
   watch([showsArchived, archivedGeneration], ([shows]) => shows && !archivedRead.value && void readArchived(), { immediate: true });
   const columns = computed(() =>
     columnsOf(catalog.board, chainRecords.value, catalog.inbox, archivedChains.value).map((whole) => {
-      const col = narrowed(ofProject(whole, project.value, projectOfChain), query.value, fromOf);
+      const col = narrowed(ofProject(whole, focusedProject.value, projectOfChain), query.value, fromOf);
       const chains = col.chains.slice(0, shown[col.key] ?? PAGE);
       return { ...col, chains, hidden: col.count - chains.length - col.items.length };
     }),
@@ -83,5 +83,5 @@ export function useBoard(showsArchived: () => boolean): { columns: ComputedRef<S
     if (key === 'archived' && archivedChains.value.length < next && archivedMore.value) await readArchived();
     shown[key] = next;
   }
-  return { columns, query, project, more };
+  return { columns, query, more };
 }

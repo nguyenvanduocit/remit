@@ -5,6 +5,7 @@ import Icon from './Icon.vue';
 import Kbd from './Kbd.vue';
 import Spinner from './Spinner.vue';
 import WorkloadPill from './WorkloadPill.vue';
+import ProjectFilter from './ProjectFilter.vue';
 import { useAssistant } from '../nav';
 import { assistant } from '../assistant';
 import { catalog, feedbackUnread } from '../catalog';
@@ -14,7 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import Tip from './Tip.vue';
 
-// The bar over every view: where to go, what the scheduler is doing, the way to the palette (⌘K) and the way to the Assistant,
+// The bar over every view: where to go, the project every view of the work is narrowed to (ProjectFilter), what the scheduler is doing, the way to the palette (⌘K) and the way to the Assistant,
 // where a chain is started. Whether
 // what is shown is current is the connection banner's (ConnectionBanner.vue). The Assistant's button opens and closes its
 // panel, counts what it decided for the owner since he last looked at its feed, marked while the Assistant needs the owner or failed (the tone of its standing, as the server says), and its icon turns
@@ -70,6 +71,7 @@ const say = (e: Entry) => (e.count ? `${e.label}, ${e.count.says}` : e.label);
       </RouterLink>
     </nav>
     <div class="flex-1"></div>
+    <ProjectFilter />
     <WorkloadPill />
     <Tip text="Find what waits, a chain or a page, or ask the Assistant (⌘K)">
       <Button variant="outline" size="sm" aria-label="Find (⌘K)" aria-keyshortcuts="Meta+K Control+K" data-find @click="$emit('find')"><Icon name="search" :size="13" /><span class="label">Find</span><Kbd class="label">⌘K</Kbd></Button>

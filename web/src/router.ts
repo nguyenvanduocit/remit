@@ -1,5 +1,5 @@
 // One URL per view: /board, /at-work, /queues, /objectives/<objective>, /projects/<project>, /chains/<id>/<tab>, /outcomes, /judgments, /feedback/<feedback>, /signals/<signal>, /subscriptions/<subscription>, /events/<event:signal#rev>, /employees/<employee>, /mentors/<mentor>, /duels, /playbooks/<playbook>, /agents/<agent>, /skills/<skill>, /tools/<source>, /plugins/<plugin>, /accounts/<account>, /client-keys/<key>.
-// Smaller refinements ride in the query (?card=, ?panel=, ?q= the board's search, ?project= the project the board and the objectives are narrowed to, ?col= the board's column beside a chain, ?status=, ?new=, ?assistant=, ?file= the file of a skill being read): see nav.ts. main.ts makes the app's router (appRouter); a verify page, with a
+// Smaller refinements ride in the query (?card=, ?panel=, ?q= the board's search, ?col= the board's column beside a chain, ?status=, ?new=, ?assistant=, ?file= the file of a skill being read): see nav.ts. main.ts makes the app's router (appRouter); a verify page, with a
 // memory history.
 import { createRouter, type Router, type RouteRecordRaw, type RouterHistory } from 'vue-router';
 import { carryLayers } from './nav';

@@ -345,6 +345,10 @@ impl Handler for MentorApi {
         Err(denied("assistant_set_runtime"))
     }
 
+    async fn focus_set(&self, _request: Request, _project: Option<String>) -> Result<Ack, Failure> {
+        Err(denied("focus_set"))
+    }
+
     async fn assistant_prompt(
         &self,
         _request: Request,

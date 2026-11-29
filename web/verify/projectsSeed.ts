@@ -1,9 +1,10 @@
 // The products the made-up owner works on (ADR-0108): two active projects, one with long notes, three repositories and
 // connections, the other with a long name and nothing but a customer, and an archived one an old chain still names. Which
 // chain is on which, as the server would name it in ChainStanding.project (a chain not listed is on none), and the history
-// of the first, as changes_get would answer it. The Projects tab, the board's project filter, the chain cards and the
+// of the first, as changes_get would answer it. The project in focus as the server keeps it (fakeFocus: ?focus=<id> starts
+// on one), which the top bar's project filter sets. The Projects tab, the board, the chain cards, the seats at work and the
 // Objectives tab read them (verify/app.ts, verify/objectivesMany.ts).
-import type { Change, Project } from '../src/core/generated/types.generated';
+import type { Change, Focus, Project } from '../src/core/generated/types.generated';
 import { actorOf, changeRecord, projectRecord } from './records';
 
 const MIN = 60_000;
@@ -46,3 +47,17 @@ export const projectChangesSeed = (now: number): Record<string, Change[]> => ({
     changeRecord({ id: 'chp_1', kind: 'project', name: STOREFRONT, action: 'created', by: actorOf('assistant', 'assistant'), at: iso(now - 30 * 24 * 60 * MIN), fields: [] }),
   ],
 });
+
+// The project in focus as the server keeps it, from ?focus=<id>, and focus_set as the server answers it: stored, its rev
+// moved, and pushed. `push` is the fake server's.
+export function fakeFocus(push: (focus: Focus) => void): { focus: Focus; focusSet: (project: string | null) => Record<string, never> } {
+  let focus: Focus = { project: new URLSearchParams(location.search).get('focus') ?? undefined, rev: 1 };
+  return {
+    focus,
+    focusSet: (project) => {
+      focus = { project: project ?? undefined, rev: focus.rev + 1 };
+      push(focus);
+      return {};
+    },
+  };
+}

@@ -1,11 +1,11 @@
 // The replica of what the server keeps for the whole app: every chain, the open inbox, where each chain stands (the board
 // and each chain's standing), the playbooks, the agents and skills, the tools (sources and their connections), agent health, the workload, who is at work now, the signals board, the
-// analyst's newest insights, the objectives with where each key result stands, the projects, the employees, the mentors and where each stands, what became of the newest events, the event signals (without their keys), the sensors.
+// analyst's newest insights, the objectives with where each key result stands, the projects and the one in focus, the employees, the mentors and where each stands, what became of the newest events, the event signals (without their keys), the sensors.
 // The core keeps it in step (replica.ts): each snapshot replaces it, then each push changes one record, in the order the
 // server lists them. Drawn here as the core hands its models, for the page's life (every page counts from them); nothing
 // here is decided in the browser.
 import { computed, type ComputedRef } from 'vue';
-import type { Agent, AtWork, Board, Boards, CapabilityView, Chain, ChainRead, ChainStanding, Decision, EmployeeRead, ObjectiveView, EventRecord, Feedback, Health, InboxItem, ClientKey, Extension, Mentor, MentorStanding, Playbook, Project, SignalBoard, ListedSkill, ToolSource, EventSignal, Sensor, Workload } from './core/generated/types.generated';
+import type { Agent, AtWork, Board, Boards, CapabilityView, Chain, ChainRead, ChainStanding, Decision, EmployeeRead, ObjectiveView, EventRecord, Feedback, Health, InboxItem, ClientKey, Extension, Focus, Mentor, MentorStanding, Playbook, Project, SignalBoard, ListedSkill, ToolSource, EventSignal, Sensor, Workload } from './core/generated/types.generated';
 import type { Model } from './core/generated/replica/types.generated';
 import { inOrder, oneOf } from './core/client';
 import { accountLabel } from './accounts';
@@ -36,6 +36,7 @@ export interface Catalog {
   readonly feedback: readonly Feedback[]; // newest first, the newest 200 (FEEDBACK_KEPT)
   readonly objectives: readonly ObjectiveView[]; // every one, newest made first
   readonly projects: readonly Project[]; // every one, archived ones too, by name
+  readonly focus: Focus | null; // the project the owner's views are narrowed to (focus.ts)
   readonly employees: readonly EmployeeRead[]; // every one, oldest hired first, as the server lists them
   readonly mentors: readonly Mentor[]; // the pool, removed ones too, oldest added first, as the server lists them
   readonly mentorStandings: Readonly<Record<string, MentorStanding>>; // where each mentor stands, by mentor id
@@ -65,6 +66,7 @@ const extensions = listOf<Extension>({ model: 'extensions' });
 const feedback = listOf<Feedback>({ model: 'feedback' });
 const objectives = listOf<ObjectiveView>({ model: 'objectives' });
 const projects = listOf<Project>({ model: 'projects' });
+const focus = useModel<Focus>({ model: 'focus' });
 const employees = listOf<EmployeeRead>({ model: 'employees' });
 const mentors = listOf<Mentor>({ model: 'mentors' });
 const mentorStandings = byKey<MentorStanding>({ model: 'mentorStandings' });
@@ -147,6 +149,9 @@ export const catalog: Catalog = {
   },
   get projects() {
     return projects.value;
+  },
+  get focus() {
+    return oneOf(focus);
   },
   get employees() {
     return employees.value;

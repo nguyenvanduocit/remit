@@ -1466,6 +1466,8 @@ export type Snapshot = {
   objectives: ObjectiveView[];
   /** Every project, archived ones too, by name (ADR-0108). */
   projects: Project[];
+  /** The project the owner's views are narrowed to (ADR-0144); none in a mentor's snapshot. */
+  focus: Focus;
   /** Oldest first. */
   employees: EmployeeRead[];
   /** The pool, removed ones included, oldest added first. */
@@ -4468,6 +4470,16 @@ export type Sensor = {
 export type SensorScript = {
   language: string;
   code: string;
+};
+
+/**
+ * The project every view of the work is narrowed to, the board, the Objectives tab and the seats at work, on every
+ * channel and across reloads (ADR-0144); none: every project. View state the owner picks, so it carries no reason; its
+ * `rev` counts its own changes, which channels hold the newest of.
+ */
+export type Focus = {
+  project?: string;
+  rev: number;
 };
 
 /**

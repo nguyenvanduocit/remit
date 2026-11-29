@@ -203,6 +203,10 @@ impl chains::Notifier for Watched {
         self.inner.project_updated(p);
     }
 
+    fn focus_updated(&self, f: &model::Focus) {
+        self.inner.focus_updated(f);
+    }
+
     fn views_moved(&self, chain_id: &str) {
         self.marks.touch(chain_id, true);
     }

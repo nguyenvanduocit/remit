@@ -1,6 +1,6 @@
 // The whole signed-in app (Shell) on made-up data, through the page's real client core: a fake server answers the calls
 // and pushes changes. No server, no sign-in. Open /verify/app.html?at=<path>, e.g. ?at=/board, ?at=/chains/busy/tree,
-// ?at=/playbooks (?at=/playbooks/backfill for a long one), ?at=/agents/engineer, ?at=/skills/shadcn-vue?file=references/components.md, ?at=/tools/mongo (also /tools/grafana, /tools/starrocks, /tools/coroot, /tools/cloudwatch), ?at=/board?new=1, ?at=/projects (?at=/board?project=p_storefront for the board narrowed to one; projectsSeed.ts; ?projects=0 has none). Seeded with the awkward cases: a busy chain of 20,000 events whose engineer is
+// ?at=/playbooks (?at=/playbooks/backfill for a long one), ?at=/agents/engineer, ?at=/skills/shadcn-vue?file=references/components.md, ?at=/tools/mongo (also /tools/grafana, /tools/starrocks, /tools/coroot, /tools/cloudwatch), ?at=/board?new=1, ?at=/projects (?focus=p_storefront narrows every view to one; projectsSeed.ts; ?projects=0 has none). Seeded with the awkward cases: a busy chain of 20,000 events whose engineer is
 // streaming, an agent asking leave and one that failed, chains waiting for the owner (a question, the Engineer
 // asking leave and an item about the whole chain, which waits with the Chair), one waiting
 // to check back, a paused one whose approvals are of an earlier version of its change, a queue of three behind an author chain the owner waits on (the Assistant's credential requests for sources, which only a typed value answers, wait in its Chair: ?at=/chains/author/tree?card=author-chair), finished ones and an archived one with an open MR (on no board, in no badge).
@@ -37,7 +37,7 @@ import { ASSISTANT, ASSISTANT_CARD, assistantCard, assistantError, assistantEven
 import type { Actor, AgentStanding, AgentTone, Ask, Card, Chain, Change, ChainStanding, ChainView, CheckBack, DecisionRead, DoingTone, Edge, EventKind, EventRead, InboxItem, Landing, LandingState, Playbook, RepoView, SubscriptionLine, ToolSource, Verification } from '../src/core/generated/types.generated';
 import { accountHealth, subscriptionLine, actorOf, cardRecord, chainRead, chainRecord, changeRecord, decisionRead, decisionRecord, inboxRecord, landingRead, landingRecord, optionOf, permissionAsk, playbookRecord, repoRecord, seedEvent, seedRecord, type EventSeed } from './records';
 import { signalSourcesSeed } from './signalSourcesSeed';
-import { chainProjects, projectChangesSeed, projectsSeed } from './projectsSeed';
+import { chainProjects, fakeFocus, projectChangesSeed, projectsSeed } from './projectsSeed';
 import '../src/theme.css';
 import { startedOver, tool, turnEnd } from './activitySeed';
 
@@ -332,7 +332,9 @@ const appSubscriptions: SubscriptionLine[] = [
 // does. A seen mark of a chain is recorded in window.calls.
 const feed = assistantFeedSeed(now, Number(params.get('unseen') ?? 2));
 const pushFeed = () => fake.push('assistantFeedUpdated', structuredClone(feed));
+const focus = fakeFocus((f) => fake.push('focusUpdated', f));
 const fake = fakeServer({
+  focusSet: focus.focusSet,
   seenMark: (subject) => {
     calls.push(['seenMark', subject]);
     if (subject.kind === 'assistant_feed') (feed.unseen = 0), pushFeed();
@@ -350,7 +352,7 @@ const fake = fakeServer({
   draftSave: drafts.draftSave,
   draftDelete: drafts.draftDelete,
   appSnapshot: async () => (await new Promise((done) => setTimeout(done, Number(params.get('load') ?? 0))), snapshotOf({
-    objectives: [], projects: params.get('projects') === '0' ? [] : projectsSeed(now), employees: [], mentors: [], mentorStandings: [],
+    objectives: [], projects: params.get('projects') === '0' ? [] : projectsSeed(now), focus: focus.focus, employees: [], mentors: [], mentorStandings: [],
     // The archived chains are left out, as the server leaves them: chainsArchived reads them.
     chains: chains.filter((c) => !c.archivedAt).map(readOf), inbox, playbooks, capabilities, board, standings: standings.filter((st) => !chains.find((c) => c.id === st.chainId)?.archivedAt),
     agents: agentsSeed(), skills: skillsSeed(now), sources, events: traceEvent ? [listed(traceEvent)] : [], eventSignals: [], sensors: [], clientKeys: [], extensions: [], feedback,

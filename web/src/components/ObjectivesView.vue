@@ -3,7 +3,8 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { catalog, chainRecords, projectOf, standingOf } from '../catalog';
 import { useClock } from '../clock';
-import { useProjectRef, useQueryRef } from '../nav';
+import { useQueryRef } from '../nav';
+import { focusedProject } from '../focus';
 import { KEY_RESULT_STATES, keyMove, OBJECTIVE_STATES, objectiveRows, peopleOf, scopesOf, STATUS_FILTERS, type Row, type StatusFilter } from '../objectiveTree';
 import { checkText, LOOK, personText, RETIRED } from '../objectiveLook';
 import { elbows, INDENT, ROW, ROW_PAD } from '../tree';
@@ -13,7 +14,6 @@ import EmptyState from './EmptyState.vue';
 import Icon from './Icon.vue';
 import ObjectiveDetail from './ObjectiveDetail.vue';
 import PageTabs from './PageTabs.vue';
-import ProjectFilter from './ProjectFilter.vue';
 import RowMark from './RowMark.vue';
 import SearchBox from './SearchBox.vue';
 import StandingBadge from './StandingBadge.vue';
@@ -26,9 +26,9 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/componen
 // server holds and derives all of it (the objective replica carries each key result's status); this page lists it
 // (objectiveTree.ts) and, beside it, reads the objective or key result the owner picked (ObjectiveDetail). It reads only: to make or
 // change an objective the owner tells the Assistant, whose column sits beside every page.
-// An objective names its project, and the page narrows to one as the board does (ProjectFilter, ADR-0108).
+// An objective names its project, and the page narrows to the project in focus as the board does (focus.ts, ADR-0144).
 // What is picked, what is unfolded, the search and the filters live in the address (/objectives/<id>, ?kr= the key result of it,
-// ?open=, ?q=, ?status=, ?scope=, ?project=), so a reload or a link lands on the same screen. A row picks on a click or Enter and folds on its
+// ?open=, ?q=, ?status=, ?scope=), so a reload or a link lands on the same screen. A row picks on a click or Enter and folds on its
 // chevron or Right and Left; a chain's row goes to the chain. The grid is one tab stop and its rows are walked with the arrow keys.
 const route = useRoute();
 const router = useRouter();
@@ -36,7 +36,6 @@ const router = useRouter();
 const query = useQueryRef<string>('q', '');
 const status = useQueryRef<StatusFilter>('status', 'all', STATUS_FILTERS);
 const scope = useQueryRef<string>('scope', '');
-const project = useProjectRef();
 const open = useQueryRef<string>('open', '');
 const pickedKeyResult = useQueryRef<string>('kr', '');
 const openSet = computed(() => new Set(open.value.split(',').filter(Boolean)));
@@ -56,7 +55,7 @@ const picked = computed(() => (named.value && pickedKeyResult.value ? `${named.v
 const clock = useClock();
 const minute = computed(() => Math.floor(clock.value.getTime() / 60_000) * 60_000);
 const people = computed(() => peopleOf(catalog.employees));
-const rows = computed(() => objectiveRows(catalog.objectives, chainRecords.value, people.value, openSet.value, { q: query.value, status: status.value, scope: scope.value, project: project.value }, minute.value));
+const rows = computed(() => objectiveRows(catalog.objectives, chainRecords.value, people.value, openSet.value, { q: query.value, status: status.value, scope: scope.value, project: focusedProject.value }, minute.value));
 const scopes = computed(() => scopesOf(catalog.objectives));
 const listed = computed(() => catalog.objectives.some((v) => !v.objective.task));
 const lines = computed(() => elbows(rows.value));
@@ -164,7 +163,6 @@ watch(
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-        <ProjectFilter v-model="project" />
       </template>
     </PageTabs>
 

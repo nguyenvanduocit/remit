@@ -4,8 +4,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Actor, Duration, Time};
 
-/// The owner's settings, one record, changed by telling the Assistant (ADR-0059). Every value the owner set is a `Setting`:
-/// it carries who set it and why, and one he left alone reads as its default.
+/// The owner's settings, one record: what he changes by telling the Assistant (ADR-0059), each value a `Setting` that
+/// carries who set it and why (one he left alone reads as its default), and the project his views are narrowed to
+/// (`Focus`, ADR-0144).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
@@ -23,7 +24,27 @@ pub struct Settings {
     /// it and how sure it must be do not.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub steering: BTreeMap<String, Steering>,
+    #[serde(skip_serializing_if = "Focus::is_everything")]
+    pub focus: Focus,
     pub rev: i64,
+}
+
+/// The project every view of the work is narrowed to, the board, the Objectives tab and the seats at work, on every
+/// channel and across reloads (ADR-0144); none: every project. View state the owner picks, so it carries no reason; its
+/// `rev` counts its own changes, which channels hold the newest of.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Focus {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
+    pub rev: i64,
+}
+
+impl Focus {
+    /// Whether it was never set: nothing to store.
+    pub const fn is_everything(&self) -> bool {
+        self.project.is_none() && self.rev == 0
+    }
 }
 
 /// A value the owner set, with who set it and why: a setting that carries its own reason.

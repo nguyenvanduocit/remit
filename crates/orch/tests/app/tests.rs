@@ -642,3 +642,40 @@ async fn a_stop_tells_the_chair_why_and_not_to_restart_it() {
     let told = r.prompts(&ch.chair_id).await;
     assert!(told.iter().any(|e| e.text.contains(later)), "{told:?}");
 }
+
+// The project in focus is the server's (ADR-0144): what the owner picks is in every snapshot after, so a reload or another
+// tab shows it; a project the server does not hold is refused and leaves the focus as it was; none is every project.
+#[tokio::test]
+async fn the_project_in_focus_is_kept_by_the_server_for_every_snapshot() {
+    let r = rig_of_agents(&Arc::new(Agents::default()));
+    r.o.core.ensure_assistant().await.unwrap();
+    r.o.store
+        .update(|tx| {
+            tx.put_project(model::Project {
+                id: "p_shop".to_owned(),
+                name: "Shop".to_owned(),
+                ..model::Project::default()
+            })
+        })
+        .await
+        .unwrap();
+    let focus = || async { r.o.snapshot().await.unwrap().focus.project };
+    assert_eq!(focus().await, None);
+
+    r.o.core
+        .set_focus(owner("shop"), Some("p_shop".to_owned()))
+        .await
+        .unwrap();
+    assert_eq!(focus().await.as_deref(), Some("p_shop"));
+
+    assert!(
+        r.o.core
+            .set_focus(owner("gone"), Some("p_gone".to_owned()))
+            .await
+            .is_err()
+    );
+    assert_eq!(focus().await.as_deref(), Some("p_shop"));
+
+    r.o.core.set_focus(owner("all"), None).await.unwrap();
+    assert_eq!(focus().await, None);
+}
