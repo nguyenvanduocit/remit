@@ -1,6 +1,7 @@
-//! A chain's code work happens in its own git worktree of each repo it touches, on a branch only it uses and never
-//! pushes: agents commit there, and landing the change is the backend's (land.rs, queue.rs): it checks each version, has
-//! its gates judge it and combines it with the base in the repository's queue, which pushes the base forward itself.
+//! A chain opens each repository it touches as its project chose (ADR-0142): a forge's repository in a git worktree of
+//! its own, on a branch only it uses and never pushes, or a folder in place (folder.rs). In a worktree agents commit, and
+//! landing the change is the backend's (land.rs, queue.rs): it checks each version, has its gates judge it and combines
+//! it with the base in the repository's queue, which pushes the base forward itself.
 
 use std::collections::{BTreeSet, HashSet};
 use std::path::Path;
@@ -8,7 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use forge::Account;
-use model::{Card, Chain, DecisionKind, RepoWork, WorkPlace, Worktree, by_agent};
+use model::{Card, Chain, DecisionKind, ProjectRepo, RepoWork, WorkPlace, Worktree, by_agent};
 
 use crate::Shipping;
 use crate::land::{find_work, last_element};
@@ -47,14 +48,18 @@ pub(crate) fn named_clone(have: &[RepoRemote], q: &str) -> Result<RepoRemote, St
     }
 }
 
-/// The one repository of a chain's project (its remotes, `host/group/project`) that q names by its path or its last
-/// element, with what to clone it from; none when no repository does, so q resolves as any other name. Several is a
-/// refusal naming them: the project says which product q means, so another clone of that name is not it. Pure.
-pub(crate) fn project_repo(repos: &[String], q: &str) -> std::result::Result<Option<(RepoRemote, String)>, String> {
+/// The one repository of a chain's project opened as a worktree (its remotes, `host/group/project`) that q names by its
+/// path or its last element, with what to clone it from; none when no repository does, so q resolves as any other name.
+/// Several is a refusal naming them: the project says which product q means, so another clone of that name is not it.
+/// Pure.
+pub(crate) fn project_repo(repos: &[ProjectRepo], q: &str) -> std::result::Result<Option<(RepoRemote, String)>, String> {
     let q = q.trim_matches('/');
     let mut hits: Vec<(RepoRemote, String)> = repos
         .iter()
-        .filter_map(|s| parse_remote(s))
+        .filter_map(|r| match r {
+            ProjectRepo::Worktree { remote } => parse_remote(remote),
+            ProjectRepo::InPlace { .. } => None,
+        })
         .filter(|(r, _)| q == r.project || q == last_element(&r.project))
         .collect();
     if hits.len() > 1 {
@@ -65,6 +70,57 @@ pub(crate) fn project_repo(repos: &[String], q: &str) -> std::result::Result<Opt
         ));
     }
     Ok(hits.pop())
+}
+
+/// A folder a chain's project has worked in place, with the remote its checkout's origin names (none for a folder that
+/// is no Git checkout or has no origin).
+pub(crate) struct InPlace {
+    pub path: String,
+    pub origin: Option<RepoRemote>,
+}
+
+/// The one folder of a chain's project worked in place that q names: by its remote or the remote's path or last element
+/// (its checkout's origin), or by the folder's own name. So a Chair that names the repository rather than the folder
+/// still works in the folder, as the owner chose. Several is a refusal naming them. Pure.
+pub(crate) fn in_place_named<'a>(folders: &'a [InPlace], q: &str) -> std::result::Result<Option<&'a str>, String> {
+    let q = q.trim_matches('/');
+    let remote = parse_remote(q).map(|(r, _)| r);
+    let hits: Vec<&str> = folders
+        .iter()
+        .filter(|f| match (&remote, &f.origin) {
+            (Some(r), Some(o)) => r == o,
+            (Some(_), None) => false,
+            (None, o) => {
+                q == last_element(&f.path)
+                    || o.as_ref().is_some_and(|o| q == o.project || q == last_element(&o.project))
+            }
+        })
+        .map(|f| f.path.as_str())
+        .collect();
+    match hits.as_slice() {
+        [] => Ok(None),
+        [one] => Ok(Some(one)),
+        many => Err(format!(
+            "{q:?} matches several of the project's folders: {}",
+            many.join(", ")
+        )),
+    }
+}
+
+/// The folders among a project's repositories that are worked in place, each with its checkout's origin as Git reads it.
+async fn in_place_of(repos: &[ProjectRepo]) -> Vec<InPlace> {
+    let mut folders = Vec::new();
+    for r in repos {
+        if let ProjectRepo::InPlace { path } = r {
+            let origin = git(path, &["remote", "get-url", "origin"])
+                .await
+                .ok()
+                .and_then(|url| parse_remote(url.trim()))
+                .map(|(r, _)| r);
+            folders.push(InPlace { path: path.clone(), origin });
+        }
+    }
+    folders
 }
 
 /// The clones Remit holds, so a name that matched none is retried with one that does.
@@ -132,7 +188,7 @@ impl Shipping {
     /// Which repository q names and what to clone it from ("" for one Remit holds): a remote as `parse_remote` reads it,
     /// one of the chain's project's repositories (`project_repos`, ADR-0108) whether or not Remit holds it, or a repository
     /// Remit already holds.
-    pub(crate) fn resolve_repo(&self, q: &str, project_repos: &[String]) -> Result<(RepoRemote, String)> {
+    pub(crate) fn resolve_repo(&self, q: &str, project_repos: &[ProjectRepo]) -> Result<(RepoRemote, String)> {
         let q = q.trim();
         if let Some(found) = parse_remote(q) {
             return Ok(found);
@@ -144,10 +200,11 @@ impl Shipping {
         Ok((r, String::new()))
     }
 
-    /// Gives the chain a repository to work on. A folder named by its absolute path is worked in place (`open_folder`,
-    /// ADR-0137). Any other name is a repository of a forge: the chain gets a worktree of it on its own branch, from the
-    /// branch its changes land on. It is named by its remote, or by a short name its project's repositories resolve first
-    /// (see `resolve_repo`); Remit clones it into its own repos directory the first time.
+    /// Gives the chain a repository to work on, as its project opens it (ADR-0142). A folder named by its absolute path,
+    /// or a repository its project works in place (`in_place_named`), is worked in place (`open_folder`, ADR-0137). Any
+    /// other name is a repository of a forge: the chain gets a worktree of it on its own branch, from the branch its
+    /// changes land on. It is named by its remote, or by a short name its project's repositories resolve first (see
+    /// `resolve_repo`); Remit clones it into its own repos directory the first time.
     pub async fn open_repo(self: &Arc<Self>, chair: &Card, query: &str) -> Result<RepoWork> {
         let chain = self.chain(&chair.home).await?;
         if let Some(rw) = find_work(&chain.repos, query).and_then(|i| chain.repos.get(i)) {
@@ -164,6 +221,10 @@ impl Shipping {
                 None => Ok(Vec::new()),
             })
             .await?;
+        let folders = in_place_of(&project_repos).await;
+        if let Some(dir) = in_place_named(&folders, query).map_err(Error::Refused)? {
+            return self.open_folder(&chain, chair, Path::new(dir)).await;
+        }
         let (remote, clone_url) = self.resolve_repo(query, &project_repos)?;
         if let Err(err) = self.forge_on(&remote.host) {
             return Err(Error::refused(format!("{} cannot be published: {err}", remote.named())));

@@ -25,8 +25,8 @@ async fn an_empty_database_migrates_to_the_last_and_opens_again_unchanged() {
     let dir = tempfile::tempdir().unwrap();
     let path = db(&dir);
     Store::open(&path).unwrap().close().unwrap();
-    assert_eq!(peek(&path, "PRAGMA user_version").unwrap(), 132);
-    assert_eq!(peek(&path, "SELECT count(*) FROM schema_migrations").unwrap(), 132);
+    assert_eq!(peek(&path, "PRAGMA user_version").unwrap(), 133);
+    assert_eq!(peek(&path, "SELECT count(*) FROM schema_migrations").unwrap(), 133);
     let objects = peek(
         &path,
         "SELECT count(*) FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'",
@@ -1468,4 +1468,44 @@ INSERT INTO drafts(id, home, at, doc) VALUES('d','c',0,'{"id":"d","home":"c","ca
     assert_eq!(data["ownerWords"], true);
     assert!(data.get("images").is_none());
     assert_eq!(attachment, (String::new(), "image/png".into(), b"\x89PNG".to_vec()));
+}
+
+// A project's repository says how a chain opens it (ADR-0142): the repositories an earlier build stored as strings read
+// as the policy each meant after migrating (a folder's path in place, a remote as a worktree), and run again the
+// migration changes nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn stored_project_repositories_read_as_their_opening_after_migrating() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = db(&dir);
+    Store::open(&path).unwrap().close().unwrap();
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(
+            r#"DELETE FROM schema_migrations WHERE version > 132; PRAGMA user_version = 132;
+INSERT INTO projects(id, name, created_at, doc) VALUES('p_1', 'shop', 0, '{"id":"p_1","rev":0,"name":"shop","status":"active","repos":["github.com/acme/shop","/Users/me/shop"],"createdAt":"2026-11-01T00:00:00Z","updatedAt":"2026-11-01T00:00:00Z"}');"#,
+        )
+        .unwrap();
+    let s = Store::open(&path).unwrap();
+    let p = s.read(|r| r.project("p_1")).await.unwrap();
+    assert_eq!(
+        p.repos,
+        vec![
+            model::ProjectRepo::Worktree { remote: "github.com/acme/shop".into() },
+            model::ProjectRepo::InPlace { path: "/Users/me/shop".into() },
+        ],
+        "a remote opens as a worktree, a folder in place"
+    );
+    s.close().unwrap();
+    let doc = || -> String {
+        Connection::open(&path)
+            .unwrap()
+            .query_row("SELECT doc FROM projects WHERE id = 'p_1'", [], |r| r.get(0))
+            .unwrap()
+    };
+    let once = doc();
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(include_str!("../migrations/0133.sql"))
+        .unwrap();
+    assert_eq!(doc(), once, "run again, 0133 ends in the same state");
 }

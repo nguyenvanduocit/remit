@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use model::{Actor, ConnectionRef, Project, ProjectStatus};
+use model::{Actor, ConnectionRef, Project, ProjectRepo, ProjectStatus};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -48,10 +48,9 @@ struct CreateProjectInput {
     /// them; what a repository says of itself (its AGENTS.md, its checks) stays in the repository
     #[serde(default)]
     brief: String,
-    /// its repositories, each by its remote (host/group/project or a remote URL) or by a local folder path on the
-    /// Remit server (/Users/me/code/shop or ~/code/shop). Chains open those folders in place.
+    /// its repositories, each with how a chain opens it, as the owner chose
     #[serde(default)]
-    repos: Vec<String>,
+    repos: Vec<RepoInput>,
     /// the connections of sources that are this product's, each {source, connection} as list_sources shows them
     #[serde(default)]
     connections: Vec<ConnectionInput>,
@@ -63,8 +62,45 @@ impl From<CreateProjectInput> for ProjectInput {
             name: i.name,
             customer: i.customer,
             brief: i.brief,
-            repos: i.repos,
+            repos: i.repos.into_iter().map(ProjectRepo::from).collect(),
             connections: i.connections.into_iter().map(ConnectionRef::from).collect(),
+        }
+    }
+}
+
+/// How a chain on a project opens one of its repositories.
+#[derive(Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+enum RepoOpening {
+    /// each chain works in a worktree of Remit's clone, on a branch of its own, and its approved change lands through
+    /// the repository's merge queue: chains on it run side by side
+    Worktree,
+    /// chains work in the folder itself, one at a time (another chain cannot open it until the one holding it is done),
+    /// and an approved change is committed on the folder's current branch when it is a Git checkout; nothing is pushed
+    InPlace,
+}
+
+/// One repository of a project and how it is opened, as read_project shows it.
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct RepoInput {
+    /// worktree for a forge's repository, so every chain gets its own copy; in_place for a folder on the Remit server
+    /// the owner wants worked directly, without a worktree
+    kind: RepoOpening,
+    /// for worktree: its remote, host/group/project or a remote URL (github.com/owner/name)
+    #[serde(default)]
+    remote: String,
+    /// for in_place: the folder's absolute path on the Remit server (/Users/me/code/shop or ~/code/shop), a Git
+    /// checkout of the repository or any folder
+    #[serde(default)]
+    path: String,
+}
+
+impl From<RepoInput> for ProjectRepo {
+    fn from(i: RepoInput) -> Self {
+        match i.kind {
+            RepoOpening::Worktree => ProjectRepo::Worktree { remote: i.remote },
+            RepoOpening::InPlace => ProjectRepo::InPlace { path: i.path },
         }
     }
 }
@@ -85,10 +121,9 @@ struct UpdateProjectInput {
     /// the owner's notes on the product, in Markdown
     #[serde(default)]
     brief: String,
-    /// its repositories, each by its remote (host/group/project or a remote URL) or by a local folder path on the
-    /// Remit server. Chains open those folders in place.
+    /// its repositories, each with how a chain opens it, as the owner chose
     #[serde(default)]
-    repos: Vec<String>,
+    repos: Vec<RepoInput>,
     /// its connections, each {source, connection}
     #[serde(default)]
     connections: Vec<ConnectionInput>,
@@ -100,7 +135,7 @@ impl UpdateProjectInput {
             name: self.name,
             customer: self.customer,
             brief: self.brief,
-            repos: self.repos,
+            repos: self.repos.into_iter().map(ProjectRepo::from).collect(),
             connections: self.connections.into_iter().map(ConnectionRef::from).collect(),
         };
         (self.id, self.rev, input)
@@ -139,7 +174,7 @@ struct ProjectRow {
     #[serde(skip_serializing_if = "String::is_empty")]
     about: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    repos: Vec<String>,
+    repos: Vec<ProjectRepo>,
 }
 
 fn project_row(p: Project) -> ProjectRow {

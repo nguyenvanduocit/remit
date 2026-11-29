@@ -4341,14 +4341,33 @@ export type Project = {
    * of itself stays in the repository.
    */
   brief: string;
-  /** Its repositories as `host/group/project` remotes or absolute local folder paths. */
-  repos: string[];
+  /** Its repositories, each with how a chain on the project opens it. */
+  repos: ProjectRepo[];
   connections: ConnectionRef[];
   /** Who made it or last changed it. */
   by: Actor;
   createdAt: Time;
   updatedAt: Time;
 };
+
+/** A repository of a project and how a chain on it opens it (ADR-0142). The owner chooses, through the Assistant. */
+export type ProjectRepo =
+  /**
+   * A forge's repository, by its remote (`host/group/project`): each chain works in a worktree of Remit's clone on a
+   * branch of its own, and its approved change lands through the repository's merge queue.
+   */
+  | {
+      kind: 'worktree';
+      remote: string;
+    }
+  /**
+   * A folder on the Remit server, by its absolute path, worked in place: one chain at a time edits the folder itself,
+   * and its approved change is checkpointed, and committed on the folder's current branch when it is a Git checkout.
+   */
+  | {
+      kind: 'in_place';
+      path: string;
+    };
 
 /**
  * How one goal fared under the goal judge: its latest verdict read as met or not.

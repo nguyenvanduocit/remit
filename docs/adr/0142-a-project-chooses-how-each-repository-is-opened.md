@@ -1,31 +1,56 @@
 # 0142. A project chooses how each repository is opened
 
-Status: proposed. The owner chose to keep approved local worktree commits on the chain branch. Extends ADR-0141.
+Status: accepted, 2026-11-29. Extends ADR-0141. Source: the owner, 2026-11-29, "in projects, add an option to use a
+worktree or not; today it always uses a worktree, which is very annoying". Built narrower than first proposed
+(2026-11-27): two policies, worktree and in place; a worktree of a local checkout waits for a need.
 
 ## Context
 
-Projects can name a forge remote or a local folder. Today the name also determines where the agent works. A local Git checkout can supply either the working directory or the Git object store for an isolated worktree, including when the checkout has an origin of its own.
+A project's repositories were strings: a forge remote, or an absolute folder path (ADR-0141). Every string was parsed
+again where it was used, and the mode followed from the kind of string: a remote always opened as a worktree of Remit's
+clone, a path in place. Four of the owner's five projects named a remote, so every chain got a worktree. Even the one
+project that named a folder had chains open the repository's remote as a worktree, because a Chair that named the
+repository rather than the folder got the forge path.
 
 ## Options
 
-1. Add a project-wide worktree switch. A project with both a shared remote and a personal checkout would have to give both the same policy.
-2. Give each project repository a typed opening policy. The agent sees where work starts and where an approved result will be recorded before it opens the repository.
+1. **A project-wide switch.** One flag per project. A project with a shared remote and a personal checkout would have to
+   give both the same policy, and the flag says nothing of where in-place work happens.
+2. **Keep strings, document that the path is the switch.** No migration. The page and the Chair's brief would each parse
+   the string again to say which mode applies, and a third mode could not be written.
+3. **A typed policy per repository (chosen).** `model::ProjectRepo` is `worktree { remote }` or `in_place { path }`,
+   parsed and normalized once when the Assistant writes the project.
 
 ## Decision
 
-Option 2. The owner tells the Assistant how each repository should be opened. The Assistant stores the policy through the project tools. The Projects page shows the policy and the Chair uses it when opening the repository.
+Option 3.
 
-| Opening policy | Where agents edit | Where approval records the result |
+| Policy | Where agents edit | Where approval records the result |
 | --- | --- | --- |
-| Forge remote | A chain worktree from Remit's clone | The forge base through the repository merge queue |
-| Local folder in place | The given folder on the Remit server | The folder checkpoint, with a commit on its current branch if it is Git |
-| Local Git worktree | A chain worktree from the selected checkout's committed HEAD | The chain branch in that local repository |
+| `worktree` | A chain worktree from Remit's clone, on a branch of its own | The forge base, through the repository's merge queue |
+| `in_place` | The folder itself on the Remit server, one chain at a time | The folder's checkpoint, with a commit on its current branch when it is Git; nothing is pushed |
 
-The owner may give the Assistant a Git origin or a path on the Remit server. An origin identifies a forge remote. A local path lets the owner choose in-place work or an isolated worktree. The local worktree starts from committed HEAD and leaves the checkout's working files and branch ref alone. Its approved result shows the branch name and commit on the chain. Archiving may remove the chain worktree and retains the branch.
+- The owner tells the Assistant. `create_project` and `update_project` take `repos: [{kind, remote | path}]`, the same
+  shape `read_project` shows, so the Assistant writes a project back whole. `crew::project::checked_repo` normalizes a
+  remote to `host/group/project` and a path to its absolute form with `~/` expanded.
+- The owner's choice holds however the Chair names the repository. `open_repo` reads each in-place folder's checkout
+  origin and opens the folder when the Chair names that remote, its path, its short name or the folder's own name
+  (`shipping::repo::in_place_named`). Only then does a short name resolve among the worktree remotes.
+- The Chair's brief lists each repository with its policy. The Projects page shows it beside the name, with "tell the
+  Assistant to change it".
+- Migration 0133 turns each stored string into the policy it meant: a path in place, a remote as a worktree.
 
-Use a tagged repository policy in the shared model. Existing remote strings migrate to the forge policy and saved paths migrate to the in-place policy. A local folder without Git is eligible for the in-place policy. The local worktree policy requires Git. Opening and landing use the policy recorded by the chain so a later project edit cannot redirect work already under review.
+## Consequences
+
+- In-place work runs one chain at a time per folder: `open_folder` refuses a second chain until the first is done. That
+  is the price of no worktree, and the brief and the tool say it.
+- An in-place Git checkout gets commits on its current branch. Remit does not push them; the owner, or his own tooling,
+  does.
+- Opening and landing read the chain's `RepoWork`, so a later project edit does not redirect work already open.
 
 ## Revisit when
 
-- A local worktree needs a declared local integration target. Add an explicit landing policy and serialize updates to that branch.
-- Installations need directory authorization. Enforce it at the shared local repository open boundary before creating a worktree.
+- The owner wants isolation from a local checkout rather than Remit's clone: add a `local_worktree { path }` policy (a
+  worktree from the checkout's committed HEAD, its approved result on the chain's branch there).
+- Installations need directory authorization: enforce it at `open_folder`'s eligibility check, which every in-place
+  open passes.

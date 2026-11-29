@@ -3,7 +3,7 @@
 //! kind `project` in its transaction (who, before, after) and is pushed as `project_updated`. Nothing waits for an Apply,
 //! since a project moves no rail: it grants nothing, so a connection it lists is checked to exist, never to permit.
 
-use model::{Actor, ChangeKind, ConnectionRef, Project, ProjectStatus};
+use model::{Actor, ChangeKind, ConnectionRef, Project, ProjectRepo, ProjectStatus};
 
 use crate::Crew;
 use chains::chain_core::{new_id, optional};
@@ -21,8 +21,8 @@ pub struct ProjectInput {
     pub name: String,
     pub customer: String,
     pub brief: String,
-    /// Its repository remotes or local folder paths.
-    pub repos: Vec<String>,
+    /// Its repositories and how each is opened, as given: `checked` normalizes them.
+    pub repos: Vec<ProjectRepo>,
     pub connections: Vec<ConnectionRef>,
 }
 
@@ -43,20 +43,11 @@ impl ProjectInput {
                  what matters, and leave what a repository says of itself (its AGENTS.md, its checks) in the repository"
             )));
         }
-        let mut repos: Vec<String> = Vec::with_capacity(self.repos.len());
+        let mut repos: Vec<ProjectRepo> = Vec::with_capacity(self.repos.len());
         for r in &self.repos {
-            let named = if let Some(dir) = folder_named(r) {
-                path_str(&dir)
-            } else if let Some((remote, _)) = parse_remote(r) {
-                remote.named()
-            } else {
-                return Err(Error::refused(format!(
-                    "{r:?} is no repository name: use host/group/project (github.com/owner/name), a remote URL or \
-                     an absolute local folder path"
-                )));
-            };
-            if !repos.contains(&named) {
-                repos.push(named);
+            let r = checked_repo(r)?;
+            if !repos.iter().any(|had| had.named() == r.named()) {
+                repos.push(r);
             }
         }
         let mut connections: Vec<ConnectionRef> = Vec::with_capacity(self.connections.len());
@@ -94,6 +85,29 @@ impl ProjectInput {
             ..p
         }
     }
+}
+
+/// r with its name normalized: a remote as `host/group/project`, a folder as its absolute path with `~/` expanded.
+fn checked_repo(r: &ProjectRepo) -> Result<ProjectRepo> {
+    Ok(match r {
+        ProjectRepo::Worktree { remote } => match parse_remote(remote) {
+            Some((found, _)) => ProjectRepo::Worktree { remote: found.named() },
+            None => {
+                return Err(Error::refused(format!(
+                    "{remote:?} is no remote to open as a worktree: use host/group/project (github.com/owner/name) or a \
+                     remote URL; a folder on the Remit server is opened in_place"
+                )));
+            }
+        },
+        ProjectRepo::InPlace { path } => match folder_named(path) {
+            Some(dir) => ProjectRepo::InPlace { path: path_str(&dir) },
+            None => {
+                return Err(Error::refused(format!(
+                    "{path:?} is no folder to open in place: give its absolute path on the Remit server (or ~/...)"
+                )));
+            }
+        },
+    })
 }
 
 impl Crew {
@@ -221,15 +235,18 @@ fn no_project(id: &str) -> Error {
 #[cfg(test)]
 mod tests {
     use super::ProjectInput;
+    use model::ProjectRepo;
 
     #[test]
-    fn a_project_keeps_a_local_path_alongside_its_remotes() {
+    fn a_project_keeps_a_folder_in_place_alongside_its_remotes() {
+        let in_place = |path: &str| ProjectRepo::InPlace { path: path.into() };
+        let worktree = |remote: &str| ProjectRepo::Worktree { remote: remote.into() };
         let input = ProjectInput {
             name: "Storefront".into(),
             repos: vec![
-                "/work/Storefront experiments".into(),
-                "https://github.com/owner/storefront.git".into(),
-                "github.com/owner/storefront".into(),
+                in_place("/work/Storefront experiments"),
+                worktree("https://github.com/owner/storefront.git"),
+                worktree("github.com/owner/storefront"),
             ],
             ..ProjectInput::default()
         };
@@ -237,7 +254,7 @@ mod tests {
         let checked = input.checked().unwrap();
         assert_eq!(
             checked.repos,
-            ["/work/Storefront experiments", "github.com/owner/storefront"]
+            [in_place("/work/Storefront experiments"), worktree("github.com/owner/storefront")]
         );
         assert_eq!(checked.checked().unwrap(), checked);
     }

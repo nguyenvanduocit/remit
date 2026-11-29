@@ -1,6 +1,6 @@
 //! The briefs Remit writes: what the Chair and a worker read first. Every rule an agent works by is stated here once.
 
-use model::{Card, Chain, ChainOrigin, ChainStatus, EdgeKind, Origin};
+use model::{Card, Chain, ChainOrigin, ChainStatus, EdgeKind, Origin, ProjectRepo};
 
 use crate::Result;
 use crate::chain_core::Core;
@@ -105,9 +105,17 @@ pub fn project_section(project: &ProjectBrief) -> String {
                 b.push_str(&format!("- Customer: {}\n", p.customer));
             }
             if !p.repos.is_empty() {
-                b.push_str("- Repositories (pass the full path to open_repo for a local folder):\n");
+                b.push_str("- Repositories (open_repo opens each as the owner chose):\n");
                 for repo in &p.repos {
-                    b.push_str(&format!("  - {repo:?}\n"));
+                    b.push_str(&match repo {
+                        ProjectRepo::Worktree { remote } => {
+                            format!("  - {remote:?}: each chain works in a worktree of its own\n")
+                        }
+                        ProjectRepo::InPlace { path } => format!(
+                            "  - {path:?}: worked in place, in the folder itself, one chain at a time; open_repo \
+                             opens it by this path, its name or its remote\n"
+                        ),
+                    });
                 }
             }
             if !p.connections.is_empty() {

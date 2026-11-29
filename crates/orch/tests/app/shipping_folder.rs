@@ -237,3 +237,40 @@ fn opened_checkpoint(rw: &model::RepoWork) -> String {
 fn short(commit: &str) -> String {
     commit.chars().take(8).collect()
 }
+
+// A project's repository the owner chose to work in place (ADR-0142): a Chair that names the repository by its remote or
+// its short name, as it does a forge's, gets the project's folder in place, not a worktree.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_repository_its_project_works_in_place_opens_in_its_folder() {
+    let t = notes().await;
+    sh(&t.folder, &["init", "-q"]);
+    sh(&t.folder, &["remote", "add", "origin", "https://github.com/acme/notes.git"]);
+    let by = model::by_assistant("as_card");
+    let p = t
+        .r
+        .o
+        .crew
+        .create_project(
+            crew::project::ProjectInput {
+                name: "Notes".into(),
+                repos: vec![model::ProjectRepo::InPlace { path: s(&t.folder) }],
+                ..Default::default()
+            },
+            by.clone(),
+        )
+        .await
+        .unwrap();
+    let a = chains::project::Assignment {
+        project: Some(p.id),
+        by,
+        why: "the notes are this product".into(),
+        card_id: String::new(),
+    };
+    t.r.o.core.assign(&t.chain.id, a).await.unwrap();
+
+    let opened = t.r.o.shipping.open_repo(&t.chair, "github.com/acme/notes").await.unwrap();
+    assert_eq!(opened.dir(), s(&t.folder), "named by its remote, the repository opens in its folder: {opened:?}");
+    assert!(opened.in_place(), "with no worktree");
+    let again = t.r.o.shipping.open_repo(&t.chair, "notes").await.unwrap();
+    assert_eq!(again, opened, "named by its short name, it is the same folder");
+}

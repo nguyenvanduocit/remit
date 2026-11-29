@@ -4,7 +4,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { catalog, chainRecords, standingOf } from '../catalog';
 import { useSettle } from '../nav';
 import { useProjectPick } from '../focus';
-import type { Chain, Project } from '../core/generated/types.generated';
+import type { Chain, Project, ProjectRepo } from '../core/generated/types.generated';
 import { fullTime, plural } from '../ui';
 import ActorTag from './ActorTag.vue';
 import Ago from './Ago.vue';
@@ -38,6 +38,12 @@ const archived = (p: Project) => p.status === 'archived';
 const chainsOn = (id: string): Chain[] => chainRecords.value.filter((c) => standingOf(c.id).project === id);
 const open = computed(() => (project.value ? chainsOn(project.value.id).filter((c) => c.status !== 'done') : []));
 const sourceLabel = (id: string) => catalog.sources.find((s) => s.id === id)?.label ?? id;
+// How a chain opens each repository, as the owner chose through the Assistant (ADR-0142).
+const OPENS: Record<ProjectRepo['kind'], { icon: string; words: string }> = {
+  worktree: { icon: 'merge', words: 'Each chain works in its own worktree and lands through the merge queue' },
+  in_place: { icon: 'project', words: 'Worked in place, in this folder, one chain at a time' },
+};
+const repoName = (r: ProjectRepo) => (r.kind === 'worktree' ? r.remote : r.path);
 const router = useRouter();
 const picked = useProjectPick();
 function workOn(id: string) {
@@ -90,8 +96,12 @@ function workOn(id: string) {
             <EmptyState v-else>No notes yet. Tell the Assistant what the product is, where it runs and what matters in it.</EmptyState>
           </PageSection>
           <PageSection title="Repositories" :count="project.repos.length" id="project-repos" data-repos>
-            <ul v-if="project.repos.length" class="m-0 flex list-none flex-col gap-1.5 p-0" aria-labelledby="project-repos">
-              <li v-for="r in project.repos" :key="r" class="mono min-w-0 text-text [overflow-wrap:anywhere]" data-repo>{{ r }}</li>
+            <template #aside>how a chain opens each; tell the Assistant to change it</template>
+            <ul v-if="project.repos.length" class="m-0 flex list-none flex-col gap-2 p-0" aria-labelledby="project-repos">
+              <li v-for="r in project.repos" :key="repoName(r)" class="flex min-w-0 flex-col gap-0.5" :data-repo="r.kind">
+                <span class="mono text-text [overflow-wrap:anywhere]">{{ repoName(r) }}</span>
+                <span class="flex items-center gap-1.5 text-xs text-mut"><Icon :name="OPENS[r.kind].icon" :size="12" aria-hidden="true" />{{ OPENS[r.kind].words }}</span>
+              </li>
             </ul>
             <EmptyState v-else>None named: a chain on it opens whichever repository its work needs.</EmptyState>
           </PageSection>
