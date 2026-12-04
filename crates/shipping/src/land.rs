@@ -278,6 +278,11 @@ impl Shipping {
             .get(i)
             .cloned()
             .ok_or_else(|| Error::Refused(not_open_text(&chain.repos, &input.repo)))?;
+        if rw.in_place()
+            && let Some(why) = self.folder_held(&chain.id, rw.dir()).await?
+        {
+            return Err(Error::refused(why));
+        }
         let plan = input.plan();
         if let Some(p) = &plan {
             let Some(w) = rw.worktree() else {

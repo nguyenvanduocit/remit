@@ -426,8 +426,12 @@ and the README of each crate below it.
    for the folder at `<data>/folders/<name>-<digest of its path>.git` (`git --git-dir=<it> --work-tree=<folder>`, so the
    folder's own `.git` is never read or written; its `.gitignore` files hold) and takes a checkpoint of the folder when it
    is opened and at each `land` (`shadow.rs`; what to checkpoint and what a restore writes or refuses are the pure rules
-   of `checkpoint.rs`). A folder is held by one chain at a time: `open_repo` refuses one another chain that is not done
-   holds, naming the chain, and the machine's root and the owner's home. The user may keep editing it; the edits fall into
+   of `checkpoint.rs`). A folder is held by one chain at a time, from its open until its change there lands
+   (`checkpoint::holds`, ADR-0146: a land running, a newest version not yet `landed`, or none): `open_repo`, `land` and
+   `restore_checkpoint` refuse a folder another chain holds, naming the chain, and a chain that only watches what it
+   landed holds nothing. A version is measured from the chain's open checkpoint until one of its own landed, then from the
+   folder's newest landed version, whichever chain landed it. `open_repo` also refuses the machine's root and the owner's
+   home. The user may keep editing it; the edits fall into
    the next checkpoint's diff. `restore_checkpoint` (the Chair's tool, and the Assistant's for the owner) writes the folder
    back to a checkpoint and takes a checkpoint of the result; it refuses, naming the file and writing nothing, when a file
    it would overwrite changed since the newest checkpoint, and lists the checkpoints when none is named.

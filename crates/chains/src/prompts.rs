@@ -112,8 +112,8 @@ pub fn project_section(project: &ProjectBrief) -> String {
                             format!("  - {remote:?}: each chain works in a worktree of its own\n")
                         }
                         ProjectRepo::InPlace { path } => format!(
-                            "  - {path:?}: worked in place, in the folder itself, one chain at a time; open_repo \
-                             opens it by this path, its name or its remote\n"
+                            "  - {path:?}: worked in place, in the folder itself, by one chain at a time until its change \
+                             lands; open_repo opens it by this path, its name or its remote\n"
                         ),
                     });
                 }

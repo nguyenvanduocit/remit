@@ -110,7 +110,8 @@ fn s(p: &Path) -> String {
     p.to_string_lossy().into_owned()
 }
 
-// The main path: the folder opens with a checkpoint and keeps no `.git`; a second chain is refused it; a change lands once
+// The main path: the folder opens with a checkpoint and keeps no `.git`; a second chain is refused it until the first one's
+// change landed; a change lands once
 // its gate approves, measured from the checkpoint at the open and landed with no queue; a restore refuses to overwrite
 // the owner's own edit, and with none writes the folder back.
 #[tokio::test(flavor = "multi_thread")]
@@ -174,6 +175,17 @@ async fn a_folder_worked_in_place_lands_on_its_gates_and_is_restored_to_a_checkp
     assert!(
         t.folder.join("noise.log").exists(),
         "an ignored file is not Remit's to touch"
+    );
+
+    // its change is on the folder, so the chain that is not done holds it no longer (ADR-0146): the other chain opens
+    // it, and holds it against the first one's next land
+    let freed = t.r.o.shipping.open_repo(&rival, &s(&t.folder)).await;
+    assert!(freed.is_ok(), "a chain whose change landed holds nothing: {freed:?}");
+    std::fs::write(t.folder.join("plan.txt"), "three\n").unwrap();
+    let late = t.r.o.shipping.land(&t.chair, Notes::landing_input()).await;
+    assert!(
+        matches!(&late, Err(Error::Refused(why)) if why.contains(&other.id)),
+        "the folder is the other chain's now: {late:?}"
     );
 }
 

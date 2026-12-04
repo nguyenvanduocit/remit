@@ -49,25 +49,25 @@ fn worktrees(c: &Chain) -> impl Iterator<Item = &RepoWork> {
 }
 
 /// Where rw's change stands now, in git's own words: for a worktree HEAD and the base's tip, for a folder worked in place
-/// its newest checkpoint and the checkpoint it is measured from (the last version approved, from `landings`; its shadow Git
+/// its newest checkpoint and the checkpoint it is measured from (`measured_from`, by the folder's `landings`; its shadow Git
 /// directory is under folders_dir). The change is read again only when this moved.
-async fn position(rw: &RepoWork, landings: &[Landing], folders_dir: &Path) -> Result<String, String> {
+async fn position(chain_id: &str, rw: &RepoWork, landings: &[Landing], folders_dir: &Path) -> Result<String, String> {
     match &rw.place {
         WorkPlace::Worktree(w) => git(&w.path, &["rev-parse", "HEAD", &format!("origin/{}", w.base)]).await,
         WorkPlace::Folder { .. } => {
             let head = Shadow::new(folders_dir, rw.dir()).head().await?;
-            Ok(format!("{head} {}", measured_from(rw, landings)))
+            Ok(format!("{head} {}", measured_from(chain_id, rw, landings)))
         }
     }
 }
 
 /// rw's patch id: of HEAD against the base's tip, or of the folder's newest checkpoint against the one it is measured from.
-async fn change_of(rw: &RepoWork, landings: &[Landing], folders_dir: &Path) -> Result<String, String> {
+async fn change_of(chain_id: &str, rw: &RepoWork, landings: &[Landing], folders_dir: &Path) -> Result<String, String> {
     match &rw.place {
         WorkPlace::Worktree(w) => patch_id(&w.path, &format!("origin/{}", w.base), "HEAD").await,
         WorkPlace::Folder { .. } => {
             let shadow = Shadow::new(folders_dir, rw.dir());
-            shadow.patch_id(measured_from(rw, landings), &shadow.head().await?).await
+            shadow.patch_id(measured_from(chain_id, rw, landings), &shadow.head().await?).await
         }
     }
 }
@@ -89,7 +89,7 @@ impl ChangesRead {
         let deadline = now.checked_add(CHANGES_READ_LIMIT).unwrap_or(now);
         for rw in worktrees(c) {
             let dir = rw.dir();
-            let at = tokio::time::timeout_at(deadline, position(rw, landings, folders_dir))
+            let at = tokio::time::timeout_at(deadline, position(&c.id, rw, landings, folders_dir))
                 .await
                 .unwrap_or_else(|_| Err("timed out".to_owned()));
             if let Ok(at) = &at
@@ -98,7 +98,7 @@ impl ChangesRead {
                 continue;
             }
             let read = match at {
-                Ok(at) => tokio::time::timeout_at(deadline, change_of(rw, landings, folders_dir))
+                Ok(at) => tokio::time::timeout_at(deadline, change_of(&c.id, rw, landings, folders_dir))
                     .await
                     .unwrap_or_else(|_| Err("timed out".to_owned()))
                     .map(|change| Head { at, change }),

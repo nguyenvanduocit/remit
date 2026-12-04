@@ -7,13 +7,12 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use model::{
-    Actor, Card, Chain, ChainStatus, DecisionKind, Gate, Landing, LandingState, RepoWork, Submit, WorkPlace, by_agent,
-    by_remit,
+    Actor, Card, Chain, DecisionKind, Gate, Landing, LandingState, RepoWork, Submit, WorkPlace, by_agent, by_remit,
 };
 use serde::Deserialize;
 
 use crate::Shipping;
-use crate::checkpoint::{Restore, measured_from, pick, unfit_folder};
+use crate::checkpoint::{Restore, held_by, measured_from, pick, unfit_folder};
 use crate::folder_repo::FolderRepo;
 use crate::gate::RAILS_FILE;
 use crate::land::{Found, change_gates, last_element, path_rules};
@@ -48,22 +47,31 @@ pub struct RestoreInput {
     pub why: String,
 }
 
-/// The chain among chains, other than chain_id's own, that holds dir in place and is not done.
-fn held_by<'a>(chains: &'a [Chain], chain_id: &str, dir: &str) -> Option<&'a Chain> {
-    chains
-        .iter()
-        .filter(|c| c.id != chain_id && *c.status() != ChainStatus::Done)
-        .find(|c| c.repos.iter().any(|rw| rw.in_place() && rw.dir() == dir))
-}
-
 impl Shipping {
     /// The shadow Git directory of the folder rw works in place in.
     pub(crate) fn shadow_of(&self, rw: &RepoWork) -> Shadow {
         Shadow::new(&self.cfg.folders_dir, rw.dir())
     }
 
+    /// Why the chain may not change the folder dir now: another chain holds it (`checkpoint::holds`), named with when the
+    /// folder is free again. None when the folder is the chain's to change.
+    pub(crate) async fn folder_held(&self, chain_id: &str, dir: &str) -> Result<Option<String>> {
+        let key = dir.to_owned();
+        let (chains, landings) = self
+            .store
+            .read(move |r| Ok::<_, store::Error>((r.chains()?, r.repo_landings(&key)?)))
+            .await?;
+        Ok(held_by(&chains, chain_id, dir, &landings).map(|other| {
+            format!(
+                "{dir} is held in place by chain {} ({}), whose change there has not landed yet: the folder is free once \
+                 that change lands or that chain is done. subscribe to check back, or work in another folder",
+                other.id, other.title
+            )
+        }))
+    }
+
     /// Gives the chain the folder dir to work in place, with the checkpoint of the folder as it is: refused when another
-    /// chain that is not done holds it, or it is no folder to work in.
+    /// chain holds it (`folder_held`), or it is no folder to work in.
     pub(crate) async fn open_folder(&self, chain: &Chain, chair: &Card, dir: &Path) -> Result<RepoWork> {
         let dir = tokio::fs::canonicalize(dir)
             .await
@@ -76,15 +84,11 @@ impl Shipping {
             return Err(Error::refused(why));
         }
         let dir = path_str(&dir);
-        let chains = self.store.read(|r| r.chains()).await?;
         if let Some(rw) = chain.repos.iter().find(|rw| rw.in_place() && rw.dir() == dir) {
             return Ok(rw.clone()); // already open, as it was named another way
         }
-        if let Some(other) = held_by(&chains, &chain.id, &dir) {
-            return Err(Error::refused(format!(
-                "{dir} is held in place by chain {} ({}), which is not done: finish that chain, or work in another folder",
-                other.id, other.title
-            )));
+        if let Some(why) = self.folder_held(&chain.id, &dir).await? {
+            return Err(Error::refused(why));
         }
         let shadow = Shadow::new(&self.cfg.folders_dir, &dir);
         let opened = tokio::time::timeout(
@@ -118,6 +122,15 @@ impl Shipping {
         Ok(rw)
     }
 
+    /// The landings of the folder rw works in place in, of every chain that worked there, oldest first.
+    async fn folder_landings(&self, rw: &RepoWork) -> Result<Vec<Landing>, String> {
+        let repo = rw.repo.clone();
+        self.store
+            .read(move |r| r.repo_landings(&repo))
+            .await
+            .map_err(|e| e.to_string())
+    }
+
     /// The version the folder rw holds, checkpointed and measured: its change from the checkpoint of the last version a gate
     /// approved (or of the folder as the chain opened it), the path rules it must pass and the gates it needs. The landing
     /// is returned unsaved, judging, with what the deciders did to its review (`Core::judge_change`).
@@ -131,13 +144,8 @@ impl Shipping {
         let from = shadow
             .checkpoint(&format!("land: {}", first_line(&s.title, 100)))
             .await?;
-        let id = chain.id.clone();
-        let landings = self
-            .store
-            .read(move |r| r.chain_landings(&id))
-            .await
-            .map_err(|e| e.to_string())?;
-        let forked = measured_from(rw, &landings).to_owned();
+        let landings = self.folder_landings(rw).await?;
+        let forked = measured_from(&chain.id, rw, &landings).to_owned();
         let change = shadow.patch_id(&forked, &from).await?;
         if change.is_empty() {
             return Err(format!(
@@ -202,13 +210,8 @@ impl Shipping {
                 if unsaved.len() > 1 { " and others" } else { "" }
             ));
         }
-        let id = chain_id.to_owned();
-        let landings = self
-            .store
-            .read(move |r| r.chain_landings(&id))
-            .await
-            .map_err(|e| e.to_string())?;
-        let forked = measured_from(rw, &landings);
+        let landings = self.folder_landings(rw).await?;
+        let forked = measured_from(chain_id, rw, &landings);
         let head = shadow.head().await?;
         let change = shadow.patch_id(forked, &head).await?;
         if change.is_empty() {
@@ -261,6 +264,9 @@ impl Shipping {
                 "a land of {} is running, which checkpoints the folder: restore once its result arrives",
                 rw.repo
             )));
+        }
+        if let Some(why) = self.folder_held(&chain.id, rw.dir()).await? {
+            return Err(Error::refused(why));
         }
         let to = pick(&have, &input.checkpoint).map_err(Error::refused)?.clone();
         let restored = tokio::time::timeout(CHECKPOINT_TIMEOUT, shadow.restore(&to.commit))

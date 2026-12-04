@@ -55,8 +55,8 @@ pub enum ProjectRepo {
     /// A forge's repository, by its remote (`host/group/project`): each chain works in a worktree of Remit's clone on a
     /// branch of its own, and its approved change lands through the repository's merge queue.
     Worktree { remote: String },
-    /// A folder on the Remit server, by its absolute path, worked in place: one chain at a time edits the folder itself,
-    /// and its approved change is checkpointed, and committed on the folder's current branch when it is a Git checkout.
+    /// A folder on the Remit server, by its absolute path, worked in place: one chain at a time edits the folder itself
+    /// until its change lands (ADR-0146), and its approved change is checkpointed, and committed on the folder's current branch when it is a Git checkout.
     InPlace { path: String },
 }
 

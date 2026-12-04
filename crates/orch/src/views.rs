@@ -909,7 +909,15 @@ impl Orchestrator {
         let id = chain_id.to_owned();
         let (c, approvals, landings) = self
             .store
-            .read(move |r| Ok::<_, store::Error>((r.chain(&id)?, r.approvals(&id)?, r.chain_landings(&id)?)))
+            .read(move |r| {
+                let c = r.chain(&id)?;
+                // a folder worked in place is measured by every chain's landings there (`measured_from`)
+                let mut landings = Vec::new();
+                for rw in c.repos.iter().filter(|rw| rw.in_place()) {
+                    landings.extend(r.repo_landings(&rw.repo)?);
+                }
+                Ok::<_, store::Error>((c, r.approvals(&id)?, landings))
+            })
             .await?;
         self.views
             .changes

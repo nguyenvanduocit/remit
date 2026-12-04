@@ -48,8 +48,9 @@ pub enum Effect {
 }
 
 /// The tools an agent's loop calls turn after turn, whose schemas Claude Code keeps loaded when it defers the rest behind
-/// ToolSearch (`anthropic/alwaysLoad`): an agent never searches for the tool its brief tells it to call every turn.
-const ALWAYS_LOAD: [&str; 13] = [
+/// ToolSearch (`anthropic/alwaysLoad`): an agent never searches for the tool its brief tells it to call every turn, nor
+/// guesses the argument names of one it calls first thing (a Chair's open_repo, the Assistant's read of a chain).
+const ALWAYS_LOAD: [&str; 16] = [
     "accept_work",
     "answer_inbox",
     "answer_permission",
@@ -59,6 +60,9 @@ const ALWAYS_LOAD: [&str; 13] = [
     "hire_agent",
     "list_inbox",
     "message_agent",
+    "open_repo",
+    "read_chain",
+    "read_chain_agents",
     "record_verdict",
     "report",
     "route",

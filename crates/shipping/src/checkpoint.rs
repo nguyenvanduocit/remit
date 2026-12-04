@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use model::{Landing, LandingState, RepoWork, WorkPlace};
+use model::{Chain, ChainStatus, Landing, LandingState, RepoWork, WorkPlace};
 use sha2::{Digest, Sha256};
 
 /// One checkpoint: the commit of the folder's shadow Git directory, when it was taken (seconds since the epoch) and why.
@@ -71,13 +71,51 @@ pub fn unfit_folder(dir: &Path, home: Option<&Path>) -> Option<&'static str> {
     None
 }
 
-/// Where the open change of the folder rw is measured from: the commit its newest landing that is on the folder
-/// (`Landed`) was checkpointed as, else the checkpoint taken when the chain opened it. A version a gate sent back is not
-/// a base, so the next version holds everything since the last one approved. Pure.
-pub fn measured_from<'a>(rw: &'a RepoWork, landings: &'a [Landing]) -> &'a str {
+/// The landings among landings, those of one folder by every chain that worked in it, that are versions of chain_id's
+/// work there, oldest first.
+fn versions_of<'a>(
+    chain_id: &'a str,
+    rw: &'a RepoWork,
+    landings: &'a [Landing],
+) -> impl DoubleEndedIterator<Item = &'a Landing> {
     landings
         .iter()
-        .rfind(|l| l.repo == rw.repo && l.queue.is_none() && l.reverts.is_none() && l.state == LandingState::Landed)
+        .filter(move |l| l.chain_id == chain_id && l.repo == rw.repo && l.queue.is_none() && l.reverts.is_none())
+}
+
+/// Whether chain c holds the folder dir, so no other chain may open it or land there (ADR-0146): it has the folder open
+/// in place, is not done, and has work there that is not on the folder yet: a land running, a newest version that is not
+/// `Landed`, or no version at all. A chain whose change landed and that only watches the result holds nothing; it holds
+/// the folder again from its next land. landings are the folder's, of every chain. Pure.
+pub fn holds(c: &Chain, dir: &str, landings: &[Landing]) -> bool {
+    *c.status() != ChainStatus::Done
+        && c.repos.iter().any(|rw| {
+            rw.in_place()
+                && rw.dir() == dir
+                && (rw.submit.is_some()
+                    || versions_of(&c.id, rw, landings)
+                        .next_back()
+                        .is_none_or(|l| l.state != LandingState::Landed))
+        })
+}
+
+/// The chain among chains, other than chain_id's own, that holds the folder dir (`holds`). Pure.
+pub fn held_by<'a>(chains: &'a [Chain], chain_id: &str, dir: &str, landings: &[Landing]) -> Option<&'a Chain> {
+    chains.iter().find(|c| c.id != chain_id && holds(c, dir, landings))
+}
+
+/// Where the open change of the folder chain_id works in as rw is measured from. Until a version of its own is on the
+/// folder (`Landed`), the checkpoint taken when the chain opened it. After that, the commit the folder's newest landed
+/// version was checkpointed as, whichever chain landed it: a chain that let the folder go at its landing (`holds`) and
+/// lands again measures past what another chain landed there meanwhile. A version a gate sent back is not a base, so the
+/// next version holds everything since the last one approved. landings are the folder's, of every chain. Pure.
+pub fn measured_from<'a>(chain_id: &str, rw: &'a RepoWork, landings: &'a [Landing]) -> &'a str {
+    let on_folder =
+        |l: &&Landing| l.repo == rw.repo && l.queue.is_none() && l.reverts.is_none() && l.state == LandingState::Landed;
+    let own = versions_of(chain_id, rw, landings).any(|l| l.state == LandingState::Landed);
+    landings
+        .iter()
+        .rfind(|l| own && on_folder(l))
         .map(|l| l.version.from.as_str())
         .or(match &rw.place {
             WorkPlace::Folder { opened, .. } => Some(opened.as_str()),
