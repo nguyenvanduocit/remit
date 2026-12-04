@@ -355,8 +355,8 @@ where
     f(&Reader { c: &tx, unreadable })
 }
 
-/// The writer: WAL, busy_timeout 5000, foreign keys on, synchronous FULL (set here so it does not rest on how SQLite was
-/// built).
+/// The writer: WAL, busy_timeout 5000, foreign keys on, synchronous FULL, temp store in memory (set here so it does not
+/// rest on how SQLite was built).
 pub(crate) fn open_writer(path: &Path) -> Result<Connection> {
     #[expect(
         clippy::disallowed_methods,
@@ -373,10 +373,11 @@ pub(crate) fn open_writer(path: &Path) -> Result<Connection> {
     c.busy_timeout(BUSY_TIMEOUT)?;
     c.pragma_update(None, "foreign_keys", "on")?;
     c.pragma_update(None, "synchronous", "FULL")?;
+    in_memory_temp_store(&c)?;
     Ok(c)
 }
 
-/// A reader: busy_timeout 5000, query_only.
+/// A reader: busy_timeout 5000, query_only, temp store in memory.
 fn open_reader(path: &Path) -> Result<Connection> {
     #[expect(
         clippy::disallowed_methods,
@@ -388,7 +389,16 @@ fn open_reader(path: &Path) -> Result<Connection> {
     )?;
     c.busy_timeout(BUSY_TIMEOUT)?;
     c.pragma_update(None, "query_only", 1)?;
+    in_memory_temp_store(&c)?;
     Ok(c)
+}
+
+/// Keeps the transient files a statement may need (statement journal, sorter, temporary b-trees) in memory: in a file they
+/// are created in the temp directory on each use, and a full or unwritable volume there fails the statement with
+/// `unable to open database file` though the database itself was fine (the signal log's trim, 2026-12-03).
+fn in_memory_temp_store(c: &Connection) -> Result<()> {
+    c.pragma_update(None, "temp_store", "MEMORY")?;
+    Ok(())
 }
 
 /// A time as a column holds it: Unix milliseconds, rounded down.
