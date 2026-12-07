@@ -64,6 +64,7 @@ export type Model =
   | { model: 'projects' }
   /** The project the owner's views are narrowed to (`Focus`, one record, ADR-0144). */
   | { model: 'focus' }
+  | { model: 'newWorkDraft' }
   | { model: 'employees' }
   | { model: 'mentors' }
   /** Where each mentor stands, by mentor id. */
@@ -198,6 +199,25 @@ export type Retry = {
  */
 export type Ask =
   | { ask: 'connect' }
+  /** Seeds a new draft from the view's project; an existing draft keeps its project. */
+  | {
+      ask: 'openNewWork';
+      project: string | null;
+    }
+  /** Edits the draft in the Rust core; the server owns its saved revision. */
+  | {
+      ask: 'writeNewWork';
+      intent: string;
+      project: string | null;
+    }
+  /** Rereads the saved copy after a conflict; unsaved words remain shown until explicitly replaced. */
+  | { ask: 'reloadNewWork' }
+  | { ask: 'startNewWork' }
+  | { ask: 'retryNewWork' }
+  | {
+      ask: 'newWorkStartedSeen';
+      chain: string;
+    }
   /** The page draws `model`: it is told the model whole, then each change to its rows and to its freshness. */
   | {
       ask: 'show';

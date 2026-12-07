@@ -19,6 +19,7 @@ mod held;
 mod index;
 mod io;
 mod models;
+mod new_work;
 mod opened;
 mod outbox;
 mod records;

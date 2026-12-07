@@ -232,6 +232,28 @@ impl Handler for Api {
         )
     }
 
+    async fn new_work_get(&self) -> Result<model::NewWorkDraft, Failure> {
+        returned("new_work_get", self.o.core.new_work_draft().await)
+    }
+
+    async fn new_work_save(
+        &self,
+        request: Request,
+        draft: model::NewWorkDraft,
+    ) -> Result<model::NewWorkDraft, Failure> {
+        returned(
+            "new_work_save",
+            self.o.core.save_new_work(self.request(request), draft).await,
+        )
+    }
+
+    async fn new_work_start(&self, request: Request, base_rev: i64) -> Result<model::Chain, Failure> {
+        returned(
+            "new_work_start",
+            self.o.start_new_work(self.request(request), base_rev).await,
+        )
+    }
+
     async fn chain_create(&self, request: Request, input: NewChain) -> Result<model::Chain, Failure> {
         let input = orch::CreateChain {
             intent: input.intent,

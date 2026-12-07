@@ -37,7 +37,12 @@ fn sharing(model: &Model) -> Sharing {
         | Model::Landings
         | Model::DatadogLinks
         | Model::ChainEvents => Sharing::Chain,
-        Model::CardEvents(_) | Model::OpenEvent | Model::Archived | Model::Repo | Model::Repos => Sharing::Tab,
+        Model::NewWorkDraft
+        | Model::CardEvents(_)
+        | Model::OpenEvent
+        | Model::Archived
+        | Model::Repo
+        | Model::Repos => Sharing::Tab,
         Model::Who
         | Model::Chains
         | Model::Inbox

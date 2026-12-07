@@ -25,8 +25,8 @@ async fn an_empty_database_migrates_to_the_last_and_opens_again_unchanged() {
     let dir = tempfile::tempdir().unwrap();
     let path = db(&dir);
     Store::open(&path).unwrap().close().unwrap();
-    assert_eq!(peek(&path, "PRAGMA user_version").unwrap(), 133);
-    assert_eq!(peek(&path, "SELECT count(*) FROM schema_migrations").unwrap(), 133);
+    assert_eq!(peek(&path, "PRAGMA user_version").unwrap(), 134);
+    assert_eq!(peek(&path, "SELECT count(*) FROM schema_migrations").unwrap(), 134);
     let objects = peek(
         &path,
         "SELECT count(*) FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'",
@@ -511,13 +511,26 @@ INSERT INTO landings(id, chain_id, repo, created_at, doc) VALUES('ln_1', 'c_wt',
                 project: "owner/api".into(),
                 base: "main".into(),
             };
-            Ok::<_, Error>((r.chain("c_wt")?, r.cleanups()?, r.chain_landings("c_wt")?, r.queue_landings(&q)?))
+            Ok::<_, Error>((
+                r.chain("c_wt")?,
+                r.cleanups()?,
+                r.chain_landings("c_wt")?,
+                r.queue_landings(&q)?,
+            ))
         })
         .await
         .unwrap();
     fn worktree(w: Option<&model::Worktree>) -> (&str, &str, &str, &str, &str) {
-        w.map(|w| (w.host.as_str(), w.project.as_str(), w.path.as_str(), w.branch.as_str(), w.base.as_str()))
-            .unwrap()
+        w.map(|w| {
+            (
+                w.host.as_str(),
+                w.project.as_str(),
+                w.path.as_str(),
+                w.branch.as_str(),
+                w.base.as_str(),
+            )
+        })
+        .unwrap()
     }
     assert_eq!(
         worktree(chain.repos[0].worktree()),
@@ -525,8 +538,16 @@ INSERT INTO landings(id, chain_id, repo, created_at, doc) VALUES('ln_1', 'c_wt',
         "a stored repository is a worktree"
     );
     assert!(chain.repos[0].submit.is_some(), "the land in progress is kept");
-    assert_eq!(chain.repos[1].dir(), "/work/docs", "one stored with few keys reads with the rest empty");
-    assert_eq!(worktree(cleanups[0].repos[0].worktree()).2, "/work/old", "a deleted chain's cleanup too");
+    assert_eq!(
+        chain.repos[1].dir(),
+        "/work/docs",
+        "one stored with few keys reads with the rest empty"
+    );
+    assert_eq!(
+        worktree(cleanups[0].repos[0].worktree()).2,
+        "/work/old",
+        "a deleted chain's cleanup too"
+    );
     assert_eq!(
         landings[0].queue,
         Some(model::QueueKey {
@@ -539,7 +560,11 @@ INSERT INTO landings(id, chain_id, repo, created_at, doc) VALUES('ln_1', 'c_wt',
     assert_eq!(queued.len(), 1, "the queue still reads its landings by their columns");
     s.close().unwrap();
     assert_eq!(
-        peek(&path, "SELECT count(*) FROM landings WHERE json_type(doc, '$.host') IS NOT NULL").unwrap(),
+        peek(
+            &path,
+            "SELECT count(*) FROM landings WHERE json_type(doc, '$.host') IS NOT NULL"
+        )
+        .unwrap(),
         0,
         "no landing keeps its queue at its top level"
     );
@@ -1490,8 +1515,12 @@ INSERT INTO projects(id, name, created_at, doc) VALUES('p_1', 'shop', 0, '{"id":
     assert_eq!(
         p.repos,
         vec![
-            model::ProjectRepo::Worktree { remote: "github.com/acme/shop".into() },
-            model::ProjectRepo::InPlace { path: "/Users/me/shop".into() },
+            model::ProjectRepo::Worktree {
+                remote: "github.com/acme/shop".into()
+            },
+            model::ProjectRepo::InPlace {
+                path: "/Users/me/shop".into()
+            },
         ],
         "a remote opens as a worktree, a folder in place"
     );

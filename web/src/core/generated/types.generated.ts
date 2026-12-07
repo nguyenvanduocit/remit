@@ -1471,6 +1471,8 @@ export type Snapshot = {
   objectives: ObjectiveView[];
   /** Every project, archived ones too, by name (ADR-0108). */
   projects: Project[];
+  /** The owner's unsent New work; empty in a mentor's snapshot. */
+  newWork: NewWorkDraft;
   /** The project the owner works on, what a view he opens fresh is narrowed to (ADR-0144); none in a mentor's snapshot. */
   focus: Focus;
   /** Oldest first. */
@@ -3890,6 +3892,18 @@ export type PluginError = {
   plugin: string;
   type: string;
   message: string;
+};
+
+/**
+ * The owner's unsent New work intent and project, shared by every channel. Revision zero is empty;
+ * starting consumes exactly one revision in the transaction that queues its chain.
+ */
+export type NewWorkDraft = {
+  /** Empty when no composer has opened since the last Start. */
+  id: string;
+  intent: string;
+  project?: string;
+  rev: number;
 };
 
 /**

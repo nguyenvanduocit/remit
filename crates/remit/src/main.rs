@@ -28,6 +28,8 @@ mod rotate;
 mod runtime;
 mod serve;
 mod update;
+mod watchdog;
+mod watchdog_state;
 mod web;
 
 use std::path::PathBuf;
@@ -56,6 +58,10 @@ fn main() -> ExitCode {
         Some("update") => (
             "remit update",
             block_on(update::run(args.get(1..).unwrap_or_default(), &home)).and_then(|r| r),
+        ),
+        Some("watchdog") => (
+            "remit watchdog",
+            block_on(watchdog::run(args.get(1..).unwrap_or_default())).and_then(|r| r),
         ),
         Some("doctor") => (
             "remit doctor",

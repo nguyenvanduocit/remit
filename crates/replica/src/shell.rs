@@ -54,6 +54,7 @@ pub enum Model {
     Projects,
     /// The project the owner's views are narrowed to (`Focus`, one record, ADR-0144).
     Focus,
+    NewWorkDraft,
     Employees,
     Mentors,
     /// Where each mentor stands, by mentor id.
@@ -356,6 +357,8 @@ pub enum What {
     ReadArchived,
     ReadRepos,
     SaveDraft,
+    SaveNewWork,
+    StartNewWork,
     DeleteDraft,
 }
 
@@ -373,6 +376,22 @@ pub struct Retry {
 #[serde(tag = "ask", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Ask {
     Connect,
+    /// Seeds a new draft from the view's project; an existing draft keeps its project.
+    OpenNewWork {
+        project: Option<String>,
+    },
+    /// Edits the draft in the Rust core; the server owns its saved revision.
+    WriteNewWork {
+        intent: String,
+        project: Option<String>,
+    },
+    /// Rereads the saved copy after a conflict; unsaved words remain shown until explicitly replaced.
+    ReloadNewWork,
+    StartNewWork,
+    RetryNewWork,
+    NewWorkStartedSeen {
+        chain: String,
+    },
     /// The page draws `model`: it is told the model whole, then each change to its rows and to its freshness.
     Show {
         model: Model,
@@ -491,4 +510,19 @@ pub enum Told {
     Keep {
         kept: Kept,
     },
+}
+
+/// The New work composer as Rust exposes it to a rendering channel.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewWorkComposer {
+    pub draft: model::NewWorkDraft,
+    pub saving: bool,
+    pub can_start: bool,
+    pub starting: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub started_chain: Option<String>,
+    pub error: String,
+    pub can_retry: bool,
+    pub can_reload: bool,
 }

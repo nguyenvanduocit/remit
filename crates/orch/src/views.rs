@@ -14,8 +14,8 @@ use model::{Landing, Time};
 use store::{Catalog, Moved};
 use tokio::sync::Notify;
 use wire::app::{
-    AgentStanding, AssistantView, Conversation, Board, CARD_EVENTS_PAGE, CHAIN_EVENTS_SHOWN, ChainRead, ChainStanding, ChainView,
-    CheckBack, Column, EventPage, MentorStanding, OnMessage, Snapshot, Verification, Who,
+    AgentStanding, AssistantView, Board, CARD_EVENTS_PAGE, CHAIN_EVENTS_SHOWN, ChainRead, ChainStanding, ChainView,
+    CheckBack, Column, Conversation, EventPage, MentorStanding, OnMessage, Snapshot, Verification, Who,
 };
 
 use crate::agentstanding::{AgentsInput, agents_of, in_turn, standalone_standing};
@@ -628,6 +628,7 @@ impl Orchestrator {
             feedback,
             objectives,
             projects,
+            new_work: self.core.new_work_draft().await?,
             focus: settings.focus,
             employees: staff.iter().map(employee_read_of).collect(),
             mentors,
@@ -683,9 +684,8 @@ impl Orchestrator {
         let doing = |tool: &str| self.reach.tool_doing_of(tool);
         let open: HashSet<String> = read.iter().map(|(k, ..)| k.id.clone()).collect();
         // what waits on no open conversation (a child's, Remit's own) waits with the main one
-        let waits_in = |it: &InboxItem, card: &str| {
-            it.card_id == card || (card == a.card_id && !open.contains(&it.card_id))
-        };
+        let waits_in =
+            |it: &InboxItem, card: &str| it.card_id == card || (card == a.card_id && !open.contains(&it.card_id));
         let mut conversations = Vec::with_capacity(read.len());
         for (k, on_message, last) in read {
             let card = self.live_cards(vec![k]).pop().unwrap_or_default();

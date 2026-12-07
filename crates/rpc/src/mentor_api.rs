@@ -260,6 +260,20 @@ impl Handler for MentorApi {
         Err(denied("account_remove"))
     }
 
+    async fn new_work_get(&self) -> Result<model::NewWorkDraft, Failure> {
+        Err(denied("new_work_get"))
+    }
+    async fn new_work_save(
+        &self,
+        _request: Request,
+        _draft: model::NewWorkDraft,
+    ) -> Result<model::NewWorkDraft, Failure> {
+        Err(denied("new_work_save"))
+    }
+    async fn new_work_start(&self, _request: Request, _base_rev: i64) -> Result<model::Chain, Failure> {
+        Err(denied("new_work_start"))
+    }
+
     async fn chain_create(&self, _request: Request, _input: NewChain) -> Result<model::Chain, Failure> {
         Err(denied("chain_create"))
     }

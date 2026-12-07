@@ -47,6 +47,7 @@ export type Model =
   | { model: 'projects' }
   /** The project the owner's views are narrowed to (`Focus`, one record, ADR-0144). */
   | { model: 'focus' }
+  | { model: 'newWorkDraft' }
   | { model: 'employees' }
   | { model: 'mentors' }
   /** Where each mentor stands, by mentor id. */
@@ -334,6 +335,8 @@ export type What =
   | 'readArchived'
   | 'readRepos'
   | 'saveDraft'
+  | 'saveNewWork'
+  | 'startNewWork'
   | 'deleteDraft';
 
 /**
@@ -351,6 +354,25 @@ export type Retry = {
  */
 export type Ask =
   | { ask: 'connect' }
+  /** Seeds a new draft from the view's project; an existing draft keeps its project. */
+  | {
+      ask: 'openNewWork';
+      project: string | null;
+    }
+  /** Edits the draft in the Rust core; the server owns its saved revision. */
+  | {
+      ask: 'writeNewWork';
+      intent: string;
+      project: string | null;
+    }
+  /** Rereads the saved copy after a conflict; unsaved words remain shown until explicitly replaced. */
+  | { ask: 'reloadNewWork' }
+  | { ask: 'startNewWork' }
+  | { ask: 'retryNewWork' }
+  | {
+      ask: 'newWorkStartedSeen';
+      chain: string;
+    }
   /** The page draws `model`: it is told the model whole, then each change to its rows and to its freshness. */
   | {
       ask: 'show';
@@ -495,6 +517,18 @@ export type Told =
       kept: Kept;
     };
 
+/** The New work composer as Rust exposes it to a rendering channel. */
+export type NewWorkComposer = {
+  draft: NewWorkDraft;
+  saving: boolean;
+  canStart: boolean;
+  starting: boolean;
+  startedChain?: string;
+  error: string;
+  canRetry: boolean;
+  canReload: boolean;
+};
+
 /** Milliseconds on the driver's clock: the session reads no clock of its own. */
 export type Millis = number;
 
@@ -558,3 +592,15 @@ export type FaultKind = 'uncaught' | 'rejection' | 'call';
  * - `held`: A subscription held in place on a firing that failed for good (docs/adr/0064): answered with retry (the firing is tried again, then the ones after it) or skip (it is given up), the text saying why. Lifting the hold any other way closes it.
  */
 export type InboxKind = 'permission' | 'question' | 'error' | 'credential' | 'login' | 'change' | 'exception' | 'held';
+
+/**
+ * The owner's unsent New work intent and project, shared by every channel. Revision zero is empty;
+ * starting consumes exactly one revision in the transaction that queues its chain.
+ */
+export type NewWorkDraft = {
+  /** Empty when no composer has opened since the last Start. */
+  id: string;
+  intent: string;
+  project?: string;
+  rev: number;
+};
