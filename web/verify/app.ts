@@ -22,6 +22,7 @@ import Shell from '../src/components/Shell.vue';
 import { apiKey } from '../src/core/api';
 import { api } from '../src/replica';
 import { signedIn } from '../src/session';
+import { dataOf } from '../src/stream';
 import { appRouter } from '../src/router';
 import { fakeServer, snapshotOf } from './fake';
 import { fakeDrafts } from './fakeDrafts';
@@ -519,6 +520,18 @@ const fake = fakeServer({
     drafts.end([draftId]);
     fake.push('eventAdded', e);
     return e;
+  },
+  cardPromptWithdraw: (id) => {
+    const history = [asEvents, ...others.map((other) => other.events), ...histories.values()].find((events) => events.some((e) => e.event.id === id));
+    const item = history?.find((e) => e.event.id === id);
+    if (!history || !item || item.event.status !== 'queued' || !item.event.cardId) {
+      throw { code: 'FAILED', message: 'the agent has read it already' };
+    }
+    const { home, cardId, text } = item.event;
+    const draft = drafts.draftSave({ id: `wd${id}`, home, cardId, text, attachments: dataOf(item).attachments ?? [] }, 0);
+    history.splice(history.indexOf(item), 1);
+    fake.push('eventDeleted', { id, home, cardId });
+    return draft;
   },
   inboxAnswer: async (itemId, option, text) => {
     const it = inbox.find((i) => i.id === itemId)!;

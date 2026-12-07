@@ -19,7 +19,7 @@ import { appRouter } from '../src/router';
 import { fakeServer, snapshotOf } from './fake';
 import { agentsSeed } from './librarySeed';
 import { wordedRead } from './employeeSeed';
-import { STOP_CHAIR, STOP_NO_CHAIR, STOP_TELLS_CHAIR, stands } from './standingSeed';
+import { STOP_CHAIR, STOP_NO_CHAIR, STOP_TELLS_CHAIR, agentStands, placed, stands } from './standingSeed';
 import { fakeFocus, GAMES, projectsSeed, STOREFRONT } from './projectsSeed';
 import type { AtWork, Chain, EmployeeRead, EmployeeRuns, Face, Run, Seat } from '../src/core/generated/types.generated';
 import '../src/theme.css';
@@ -83,6 +83,11 @@ const seats: Seat[] = [
   seat({ cardId: 'c_judge', home: 'ch_docs', chainTitle: 'Write the onboarding docs', name: 'Goal judge', label: 'Waiting', tone: 'waiting', work: '', doing: 'Waits for the Chair to accept its verdict', doingTone: 'waiting', since: iso(now - 26 * HOUR), warms: false, stop: false, stopSays: '' }),
   seat({ cardId: 'c_linh', home: 'ch_docs', chainTitle: 'Write the onboarding docs', name: 'Linh', employee: 'em_6', label: 'Waiting', tone: 'waiting', work: 'Draft the first-day page', doing: 'Waits for a permission: Edit docs/onboarding.md', doingTone: 'waiting', since: iso(now - 6 * MIN), warms: false }),
 ];
+const standing = (c: Chain) => stands(c.id, 'Running', 'running', { project: onProject[c.id] });
+const cards = seats.filter((seat) => seat.kind !== 'assistant').map((seat) => cardRecord({
+  id: seat.cardId, home: seat.home, name: seat.name, employee: seat.employee || undefined, origin: seat.kind === 'chair' ? 'chair' : 'hired',
+  status: 'running', createdAt: seat.since ?? iso(now), updatedAt: iso(now), rev: 1,
+}));
 const atWork: AtWork = { seats: params.get('empty') ? [] : seats, rev: 1 };
 
 const OUTCOMES = ['accepted', 'sent back', 'failed', 'stopped', 'open'];
@@ -112,8 +117,23 @@ const focus = fakeFocus((f) => fake.push('focusUpdated', f));
 const fake = fakeServer({
   focusSet: focus.focusSet,
   appSnapshot: async () =>
-    structuredClone(snapshotOf({ employees, chains: chains.map((c) => chainRead(c)), agents: agentsSeed(), projects: projectsSeed(now), focus: focus.focus, standings: chains.map((c) => stands(c.id, 'Running', 'running', { project: onProject[c.id] })) })),
+    structuredClone(snapshotOf({ employees, chains: chains.map((c) => chainRead(c)), agents: agentsSeed(), projects: projectsSeed(now), focus: focus.focus, standings: chains.map(standing) })),
   atWork: async () => structuredClone(atWork),
+  chainGet: async (id) => {
+    const opened = chains.find((c) => c.id === id);
+    if (!opened) throw new Error(`Chain ${id} is missing from the fixture`);
+    const held = cards.filter((card) => card.home === id);
+    const agents = seats.filter((seat) => seat.home === id).map((seat) => {
+      const stopped = held.some((card) => card.id === seat.cardId && card.status === 'stopped');
+      return agentStands(id, seat.cardId, stopped ? 'Stopped' : seat.label, stopped ? 'done' : seat.tone, seat.doing, seat.doingTone, [], {
+        asks: stopped || !seat.stop ? [] : ['message', 'stop'], work: seat.work, stopSays: seat.stopSays,
+      });
+    });
+    return { chain: chainRead(opened), standing: standing(opened), cards: held, agents: placed(opened.chairId, held, agents), edges: [],
+      decisions: [], drafts: [], helps: [], verification: { chainId: id, gates: [], judges: [], rev: 0 }, datadog: [], landings: [], workflows: [], retrospectives: [] };
+  },
+  chainEvents: () => ({ events: [], truncated: false }),
+  cardEvents: () => ({ events: [], truncated: false }),
   employeeRuns: async (id) => structuredClone(runsOf(id)),
   employeeMemory: async () => ({ memories: [], teachings: [] }),
   cardStop: async (cardId, why) => {
@@ -123,7 +143,11 @@ const fake = fakeServer({
     atWork.seats = atWork.seats.filter((x) => x.cardId !== cardId);
     atWork.rev += 1;
     setTimeout(() => fake.push('atWorkUpdated', structuredClone(atWork)));
-    return cardRecord({ id: cardId, home: s.home, name: s.name, origin: 'chair', status: 'stopped', createdAt: iso(now), updatedAt: iso(Date.now()), rev: 2 });
+    const index = cards.findIndex((card) => card.id === cardId);
+    const card = cardRecord({ ...cards[index], id: cardId, home: s.home, name: s.name, status: 'stopped', createdAt: s.since ?? iso(now), updatedAt: iso(Date.now()), rev: 2 });
+    if (index >= 0) cards[index] = card;
+    fake.push('cardUpdated', card);
+    return card;
   },
 });
 signedIn();

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, provide, ref, watch, watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useEventListener } from '@vueuse/core';
+import { useElementSize, useEventListener } from '@vueuse/core';
 import { CHORD_MS, keyAct, typingAt } from '../appKeys';
 import { backToRow, walkRows } from '../listKeys';
 import { toast } from '../act';
@@ -17,7 +17,7 @@ import { assistant } from '../assistant';
 import { said } from '../banner';
 import { ask } from '../replica';
 import { session } from '../session';
-import { assistantColumn, MAIN_MIN_PERCENT, useSinglePane } from '../panels';
+import { assistantColumn, cardDrawer, DETAILS_MIN_WIDTH, singlePane, useNarrowViewport } from '../panels';
 import AssistantPanel from './AssistantPanel.vue';
 import CommandPalette from './CommandPalette.vue';
 import KeysHelp from './KeysHelp.vue';
@@ -45,7 +45,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 // new-chain layer over them (?new=1) and the feedback lines at the bottom center. The badge counts what the server's
 // board says needs the owner, and a screen reader is told when that count rises (a live region), as the tab's title and
 // the Work badge show it.
-const single = useSinglePane();
+const single = useNarrowViewport();
 const toReview = computed(() => catalog.board?.needsYou ?? 0);
 // A chain's page is named by the chain (its title, "Chain" until it is loaded); every other page by its tab, or its title. The name is the tab's
 // title and the page's one h1, which no page draws itself (a header a page draws is a heading beneath it: pageHeading.ts).
@@ -61,6 +61,8 @@ watchEffect(() => (document.title = pageTitle(toReview.value, page.value)));
 const waits = ref('');
 watch(toReview, (n, was) => (waits.value = n > was ? `${n} now need you` : ''));
 const main = ref<HTMLElement>();
+const { width: mainWidth } = useElementSize(main);
+provide(singlePane, computed(() => single.value || (mainWidth.value > 0 && mainWidth.value < DETAILS_MIN_WIDTH + cardDrawer.minSize + 1)));
 const assistantContent = ref<HTMLElement>();
 const { open: creating, close: closeNew } = useNewChain();
 const { open: assisting, show: showAssistant } = useAssistant();
@@ -121,7 +123,7 @@ useWaitNotifications();
       <ConnectionBanner />
       <HealthBar />
       <ResizablePanelGroup direction="horizontal" :auto-save-id="single ? undefined : 'shell'" class="min-h-0 flex-1">
-        <ResizablePanel v-if="!assistantOnly" id="shell-view" :order="1" class="flex" :min-size="MAIN_MIN_PERCENT">
+        <ResizablePanel v-if="!assistantOnly" id="shell-view" :order="1" class="flex" size-unit="px" :min-size="single ? 0 : DETAILS_MIN_WIDTH">
           <main id="main" ref="main" tabindex="-1" class="flex min-h-0 min-w-0 flex-1 flex-col outline-none" :aria-busy="catalog.loaded ? undefined : true">
             <h1 v-if="page" class="sr-only">{{ page }}</h1>
             <RouterView v-if="catalog.loaded" />

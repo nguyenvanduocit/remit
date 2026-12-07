@@ -2,7 +2,7 @@
 import { computed, ref, useSlots } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useElementSize } from '@vueuse/core';
-import { cardDrawer, compactDrawer, COMPACT_BELOW, listSidebar, MAIN_MIN_PERCENT, usePaneFocus, useSinglePane } from '../panels';
+import { cardDrawer, COMPACT_BELOW, DETAILS_MIN_WIDTH, listSidebar, usePaneFocus, useSinglePane } from '../panels';
 import { Button } from '@/components/ui/button';
 import EmptyState from './EmptyState.vue';
 import PageBody from './PageBody.vue';
@@ -31,6 +31,10 @@ const route = useRoute();
 const router = useRouter();
 const showList = (list?: '1') => void router.push({ query: { ...route.query, list } });
 const slots = useSlots();
+const drawerSize = computed(() => {
+  const maxSize = Math.max(cardDrawer.minSize, Math.min(cardDrawer.maxSize, width.value - DETAILS_MIN_WIDTH - 1));
+  return { ...cardDrawer, maxSize, defaultSize: Math.min(cardDrawer.defaultSize, maxSize) };
+});
 const folded = computed(() => compact.value && props.open && !!slots.drawer);
 const pane = computed(() => {
   if (!single.value) return folded.value ? 'folded' : 'whole';
@@ -63,7 +67,7 @@ usePaneFocus(pane, root);
         </ResizablePanel>
         <ResizableHandle v-if="!single" aria-label="Resize the list" />
       </template>
-      <ResizablePanel v-if="!single || pane === 'details'" :id="`${name}-page`" :order="2" class="flex" :min-size="MAIN_MIN_PERCENT">
+      <ResizablePanel v-if="!single || pane === 'details'" :id="`${name}-page`" :order="2" class="flex" size-unit="px" :min-size="single ? 0 : DETAILS_MIN_WIDTH">
         <div class="relative flex min-w-0 flex-1 flex-col" :class="{ busy }" data-open-page>
           <div v-if="busy" class="loadbar" aria-hidden="true"><i></i></div>
           <template v-if="open">
@@ -82,7 +86,7 @@ usePaneFocus(pane, root);
       <!-- The drawer's column stays when nothing shows in it, so the widths do not jump when the first one opens. -->
       <template v-if="$slots.drawer && (!single || pane === 'drawer')">
         <ResizableHandle v-if="!single" aria-label="Resize the drawer" />
-        <ResizablePanel :id="`${name}-drawer`" :order="3" class="flex" :class="{ busy }" v-bind="single ? {} : folded ? compactDrawer : cardDrawer"><slot name="drawer" /></ResizablePanel>
+        <ResizablePanel :id="`${name}-drawer`" :order="3" class="flex" :class="{ busy }" v-bind="single ? {} : drawerSize"><slot name="drawer" /></ResizablePanel>
       </template>
     </ResizablePanelGroup>
   </section>
