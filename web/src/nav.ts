@@ -72,7 +72,14 @@ export function useAssistant() {
   const router = useRouter();
   const open = computed(() => typeof route.query.assistant === 'string');
   const conversation = computed(() => given(route.query.assistantCard));
-  const show = () => void router.push({ query: { ...route.query, assistant: '1' } });
+  const show = () => void router.push({
+    query: {
+      ...route.query,
+      assistant: '1',
+      nav: route.query.nav === '1' ? undefined : route.query.nav,
+      list: route.name === 'chain' ? undefined : route.query.list,
+    },
+  });
   const close = () => void router.replace({ query: { ...route.query, assistant: undefined, assistantCard: undefined, assistantPanel: undefined } });
   const pick = (cardId: string | undefined) => void router.replace({ query: { ...route.query, assistant: '1', assistantCard: cardId } });
   return { open, conversation, show, close, pick, toggle: () => (open.value ? close() : show()) };
