@@ -75,13 +75,15 @@ const detail = computed(() => {
       <template #standing>
         <template v-if="wait">
           <ChainStandingBadge :standing="standing" class="flex-none" data-closing>{{ state }}</ChainStandingBadge>
-          <Tip :text="`${wait.label}: ${wait.ask}`" when-clipped><span class="min-w-0 max-w-[60ch] truncate text-[12.5px] text-text2" data-wait-ask><b class="font-semibold text-text">{{ wait.label }}:</b> {{ wait.ask }}</span></Tip>
         </template>
         <ChainStandingBadge v-else-if="closing" :standing="standing" data-closing />
         <StatusChip v-else-if="!workspace || !$slots.identity" :status="chain.status" :detail="detail" />
         <Tip v-if="pausedBy" :text="pausedBy.why ? `${pausedBy.text} · ${pausedBy.why}` : pausedBy.text" when-clipped><span class="min-w-0 max-w-[60ch] truncate text-[12.5px] text-text2" data-paused-by>{{ pausedBy.text }}<template v-if="pausedBy.why"> · {{ pausedBy.why }}</template></span></Tip>
         <CheckBackChip v-if="view.chain.checkBack" :check-back="view.chain.checkBack" :waiting="chain.status === 'waiting'" />
         <StandingBadge v-if="chain.archivedAt" variant="quiet" icon="archive">Archived</StandingBadge>
+      </template>
+      <template v-if="wait" #detail>
+        <Tip :text="`${wait.label}: ${wait.ask}`" when-clipped><p class="truncate text-xs text-mut" data-wait-ask><span class="font-semibold text-text2">{{ wait.label }}</span> · {{ wait.ask }}</p></Tip>
       </template>
       <template #end><ChainActions :chain="chain" /><slot name="agent-actions" /></template>
       <template #tabs>

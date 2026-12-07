@@ -150,7 +150,7 @@ const groupMs = (events: EventRead[]) => events.reduce((s, e) => s + Math.max(0,
 
     <div v-else-if="b.type === 'message'" class="message" :class="{ 'chat-reply': speaker }">
       <div v-if="speaker && blocks[i - 1]?.type !== 'message'" class="message-author"><AgentBadge :agent="speaker.agent" :size="22" aria-hidden="true" round /><span>{{ speaker.name }}</span><time :datetime="b.event.event.createdAt">{{ hm(b.event.event.createdAt) }}</time></div>
-      <Markdown type="body" :text="b.event.event.text" :chain-tab="stream.chainTab" :writing="live && isLast(i)" />
+      <Markdown :class="{ 'reply-body': speaker }" type="body" :text="b.event.event.text" :chain-tab="stream.chainTab" :writing="live && isLast(i)" />
       <ReplyTeach v-if="!(live && isLast(i))" :event="b.event"><template #actions><CopyButton :text="b.event.event.text" label="Copy message" icon-only /></template></ReplyTeach>
     </div>
 
@@ -431,6 +431,8 @@ const groupMs = (events: EventRead[]) => events.reduce((s, e) => s + Math.max(0,
   width: fit-content;
   max-width: 100%;
   margin: 8px 0 12px;
+}
+.reply-body {
   padding: 9px 13px 11px;
   border-radius: 6px 16px 16px 16px;
   background: var(--panel);
@@ -439,7 +441,7 @@ const groupMs = (events: EventRead[]) => events.reduce((s, e) => s + Math.max(0,
   display: flex;
   align-items: baseline;
   gap: 8px;
-  margin-bottom: 3px;
+  margin-bottom: 5px;
   color: var(--text);
   font-size: var(--size-meta);
   font-weight: 650;
