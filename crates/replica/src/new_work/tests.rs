@@ -131,3 +131,51 @@ fn an_edited_blank_request_cannot_retry_a_failed_start() {
     let (_, sent) = sent(&mut calls, peer);
     assert!(sent.is_empty());
 }
+
+#[test]
+fn start_enforces_the_reading_and_unacknowledged_result_guards_shown_to_its_tab() {
+    for reading in [true, false] {
+        let mut work = NewWork::default();
+        let mut calls = Calls::new("start-guards".to_owned(), || 0.0);
+        let mut out = Out::default();
+        work.arrived(
+            NewWorkDraft {
+                id: "nw_1".to_owned(),
+                intent: "Start me".to_owned(),
+                rev: 1,
+                ..Default::default()
+            },
+            &mut out,
+        );
+        work.open(1, None, &mut out);
+        if reading {
+            work.reading = Some(0);
+        } else {
+            work.results.insert(1, "previous-chain".to_owned());
+        }
+        work.show(&mut out);
+        let shown: NewWorkComposer = out
+            .patches
+            .iter()
+            .rev()
+            .find_map(|patch| match patch {
+                Patch::Reset { slot, records } if slot.model == Model::NewWorkDraft => {
+                    Some(serde_json::from_value(records[0].record.clone()).unwrap())
+                }
+                _ => None,
+            })
+            .unwrap();
+        assert!(!shown.can_start);
+        work.start(1, &mut calls, &mut out);
+        assert!(
+            work.starting.is_none(),
+            "Start must enforce the same guard as its projection"
+        );
+        work.reading = None;
+        if !reading {
+            work.seen(1, "previous-chain", &mut out);
+        }
+        work.start(1, &mut calls, &mut out);
+        assert!(matches!(work.starting, Some(Starting::Saving { tab: 1, .. })));
+    }
+}

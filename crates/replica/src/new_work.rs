@@ -78,20 +78,25 @@ pub(crate) struct NewWork {
     shown: HashMap<Tab, Index<()>>,
 }
 impl NewWork {
+    fn can_start(&self, tab: Tab) -> bool {
+        let draft = self.typed.as_ref().unwrap_or(&self.held);
+        self.loaded
+            && self.reading.is_none()
+            && !self.results.contains_key(&tab)
+            && self.starting.is_none()
+            && self.problem.is_none()
+            && !draft.intent.trim().is_empty()
+    }
     fn show(&mut self, out: &mut Out) {
         let draft = self.typed.as_ref().unwrap_or(&self.held);
-        for (tab, index) in &mut self.shown {
+        let tabs: Vec<Tab> = self.shown.keys().copied().collect();
+        for tab in tabs {
             let state = NewWorkComposer {
                 draft: draft.clone(),
                 saving: self.problem.is_none() && (self.typed.is_some() || self.saving.is_some()),
-                can_start: self.loaded
-                    && self.reading.is_none()
-                    && !self.results.contains_key(tab)
-                    && self.starting.is_none()
-                    && self.problem.is_none()
-                    && !draft.intent.trim().is_empty(),
+                can_start: self.can_start(tab),
                 starting: self.starting.is_some(),
-                started_chain: self.results.get(tab).cloned(),
+                started_chain: self.results.get(&tab).cloned(),
                 error: self
                     .problem
                     .as_ref()
@@ -100,13 +105,15 @@ impl NewWork {
                     && self
                         .problem
                         .as_ref()
-                        .is_some_and(|p| p.retries(*tab, self.typed.as_ref())),
+                        .is_some_and(|p| p.retries(tab, self.typed.as_ref())),
                 can_reload: self.problem.is_some()
                     && self.reading.is_none()
                     && self.starting.is_none()
                     && self.saving.is_none(),
             };
-            index.reset(vec![(String::new(), (), json!(state))], &mut out.patches);
+            if let Some(index) = self.shown.get_mut(&tab) {
+                index.reset(vec![(String::new(), (), json!(state))], &mut out.patches);
+            }
         }
     }
     pub(crate) fn open(&mut self, tab: Tab, project: Option<String>, out: &mut Out) {
@@ -303,10 +310,10 @@ impl NewWork {
         self.show(out);
     }
     pub(crate) fn start(&mut self, tab: Tab, calls: &mut Calls, out: &mut Out) {
-        let draft = self.typed.as_ref().unwrap_or(&self.held);
-        if self.starting.is_some() || self.problem.is_some() || !self.loaded || draft.intent.trim().is_empty() {
+        if !self.can_start(tab) {
             return;
         }
+        let draft = self.typed.as_ref().unwrap_or(&self.held);
         self.starting = Some(Starting::Saving {
             tab,
             draft: draft.clone(),
