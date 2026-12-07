@@ -150,12 +150,12 @@ impl Drafts {
     }
 
     /// The newest input already received from this box, before its id reaches the shell.
-    pub(crate) fn message_id(&self, home: &str, card: &str) -> Option<&str> {
+    pub(crate) fn message(&self, home: &str, card: &str) -> Option<&DraftInput> {
         self.typed
             .values()
             .filter(|t| t.draft.home == home && t.draft.card_id == card)
             .max_by_key(|t| t.version)
-            .map(|t| t.draft.id.as_str())
+            .map(|t| &t.draft)
     }
 
     /// What the owner wrote in a draft (`{id: ""}` for a new one): shown at once, saved after a pause, on the copy it

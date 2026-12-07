@@ -1,5 +1,5 @@
 use super::*;
-use crate::shell::MessageTarget;
+use crate::shell::{MessageBox, MessageTarget};
 use serde_json::json;
 use wire::app::{Delivery, DraftInput};
 
@@ -18,6 +18,18 @@ fn replica() -> Replica {
 
 fn ask(core: &mut Replica, ask: Ask) -> Vec<Output> {
     core.handle(1, Input::Ask { tab: 1, ask })
+}
+
+fn send_message(ticket: u64, draft: DraftInput, target: MessageTarget) -> Ask {
+    Ask::SendMessage {
+        ticket,
+        r#box: MessageBox {
+            home: draft.home,
+            card_id: draft.card_id,
+        },
+        text: draft.text,
+        target,
+    }
 }
 
 fn kept(outputs: Vec<Output>) -> crate::shell::Kept {
@@ -57,14 +69,7 @@ fn one_send_captures_input_before_the_shell_receives_its_id_and_keeps_the_reques
         let _unread = ask(&mut core, Ask::Write { draft: json!(input) });
         let mut latest = input;
         latest.text = "Latest words at Enter".to_owned();
-        let sent = kept(ask(
-            &mut core,
-            Ask::SendMessage {
-                ticket: 8,
-                draft: latest,
-                target: target.clone(),
-            },
-        ));
+        let sent = kept(ask(&mut core, send_message(8, latest, target.clone())));
         assert_eq!(sent.sends.len(), 1);
         let row = &sent.sends[0];
         assert_eq!(row.row.text, "Latest words at Enter");
@@ -74,7 +79,6 @@ fn one_send_captures_input_before_the_shell_receives_its_id_and_keeps_the_reques
         assert!(!draft.id.is_empty());
         assert_eq!(row.row.drafts, vec![draft.id.clone()]);
         assert_eq!(draft.text, "Latest words at Enter");
-        assert_eq!(core.drafts.message_id("home", "card"), Some(draft.id.as_str()));
         let call = call_of(
             row.call.clone(),
             Some(&Request {
@@ -127,22 +131,8 @@ fn repeated_enter_keeps_one_pending_message_and_new_input_keeps_the_first_words(
         delivery: Delivery::Queue,
     };
     let _unread = ask(&mut core, Ask::Write { draft: json!(input) });
-    let first = kept(ask(
-        &mut core,
-        Ask::SendMessage {
-            ticket: 1,
-            draft: input.clone(),
-            target: target.clone(),
-        },
-    ));
-    let duplicate = ask(
-        &mut core,
-        Ask::SendMessage {
-            ticket: 2,
-            draft: input.clone(),
-            target: target.clone(),
-        },
-    );
+    let first = kept(ask(&mut core, send_message(1, input.clone(), target.clone())));
+    let duplicate = ask(&mut core, send_message(2, input.clone(), target.clone()));
     assert!(duplicate.iter().any(|o| matches!(o, Output::Tell { told: Told::Failed { ticket: 2, failure }, .. } if failure.code == ErrorCode::Conflict)));
     assert!(!duplicate.iter().any(|o| matches!(
         o,
@@ -156,14 +146,7 @@ fn repeated_enter_keeps_one_pending_message_and_new_input_keeps_the_first_words(
     second.id = first.sends[0].row.drafts[0].clone();
     second.text = "Second".to_owned();
     let _unread = ask(&mut core, Ask::Write { draft: json!(second) });
-    let both = kept(ask(
-        &mut core,
-        Ask::SendMessage {
-            ticket: 3,
-            draft: second,
-            target,
-        },
-    ));
+    let both = kept(ask(&mut core, send_message(3, second, target)));
     assert_eq!(both.sends.len(), 2);
     assert_eq!(both.sends[0].row.text, "First");
     assert_eq!(both.sends[0].typed[0].draft["text"], "First");
@@ -205,14 +188,174 @@ fn an_unread_saved_draft_id_is_reused_instead_of_creating_another_draft() {
     .unwrap();
     let sent = kept(ask(
         &mut core,
-        Ask::SendMessage {
-            ticket: 1,
+        send_message(
+            1,
             draft,
+            MessageTarget::Card {
+                delivery: Delivery::Queue,
+            },
+        ),
+    ));
+    assert_eq!(sent.sends.len(), 1);
+    assert_eq!(sent.sends[0].row.drafts, vec!["saved"]);
+}
+
+fn composer_box() -> MessageBox {
+    MessageBox {
+        home: "home".to_owned(),
+        card_id: "card".to_owned(),
+    }
+}
+fn attachment(id: &str) -> model::AttachmentRef {
+    model::AttachmentRef {
+        id: id.to_owned(),
+        name: format!("{id}.txt"),
+        media_type: "text/plain".to_owned(),
+    }
+}
+fn send_current(core: &mut Replica, ticket: u64, text: &str) -> crate::shell::Kept {
+    kept(ask(
+        core,
+        Ask::SendMessage {
+            ticket,
+            r#box: composer_box(),
+            text: text.to_owned(),
             target: MessageTarget::Card {
                 delivery: Delivery::Queue,
             },
         },
-    ));
+    ))
+}
+
+#[test]
+fn field_edits_keep_removed_attachments_out_of_the_sent_snapshot() {
+    let mut core = replica();
+    let _ = ask(
+        &mut core,
+        Ask::PrefillMessage {
+            r#box: composer_box(),
+            text: "Original".to_owned(),
+        },
+    );
+    let projection = ask(&mut core, Ask::Show { model: Model::Typed });
+    assert!(projection.iter().any(|o| matches!(o,
+        Output::Tell { told: Told::Model { model: Model::Typed, rows, .. }, .. }
+            if rows.iter().any(|row| row.record["text"] == "Original")
+    )));
+    for id in ["a", "a", "b"] {
+        let _ = ask(
+            &mut core,
+            Ask::AddMessageAttachment {
+                r#box: composer_box(),
+                attachment: attachment(id),
+            },
+        );
+    }
+    let _ = ask(
+        &mut core,
+        Ask::RemoveMessageAttachment {
+            r#box: composer_box(),
+            id: "a".to_owned(),
+        },
+    );
+    let _ = ask(
+        &mut core,
+        Ask::WriteMessage {
+            r#box: composer_box(),
+            text: "Changed words".to_owned(),
+        },
+    );
+    let _ = ask(
+        &mut core,
+        Ask::PrefillMessage {
+            r#box: composer_box(),
+            text: "Template must not replace words".to_owned(),
+        },
+    );
+    let sent = send_current(&mut core, 1, "Changed words");
     assert_eq!(sent.sends.len(), 1);
-    assert_eq!(sent.sends[0].row.drafts, vec!["saved"]);
+    let draft: DraftInput = serde_json::from_value(sent.sends[0].typed[0].draft.clone()).unwrap();
+    assert_eq!(draft.text, "Changed words");
+    assert_eq!(draft.attachments, vec![attachment("b")]);
+}
+
+#[test]
+fn two_removals_before_any_projection_cannot_restore_each_others_refs() {
+    let mut core = replica();
+    let _ = ask(
+        &mut core,
+        Ask::WriteMessage {
+            r#box: composer_box(),
+            text: "Message".to_owned(),
+        },
+    );
+    for id in ["a", "b"] {
+        let _ = ask(
+            &mut core,
+            Ask::AddMessageAttachment {
+                r#box: composer_box(),
+                attachment: attachment(id),
+            },
+        );
+    }
+    for id in ["a", "b"] {
+        let _ = ask(
+            &mut core,
+            Ask::RemoveMessageAttachment {
+                r#box: composer_box(),
+                id: id.to_owned(),
+            },
+        );
+    }
+    let sent = send_current(&mut core, 1, "After removing both");
+    let draft: DraftInput = serde_json::from_value(sent.sends[0].typed[0].draft.clone()).unwrap();
+    assert_eq!(draft.text, "After removing both");
+    assert!(draft.attachments.is_empty());
+}
+
+#[test]
+fn new_composer_edits_do_not_change_the_attachments_of_a_pending_send() {
+    let mut core = replica();
+    let _ = ask(
+        &mut core,
+        Ask::WriteMessage {
+            r#box: composer_box(),
+            text: "First".to_owned(),
+        },
+    );
+    let _ = ask(
+        &mut core,
+        Ask::AddMessageAttachment {
+            r#box: composer_box(),
+            attachment: attachment("a"),
+        },
+    );
+    let first = send_current(&mut core, 1, "First");
+    let _ = ask(
+        &mut core,
+        Ask::WriteMessage {
+            r#box: composer_box(),
+            text: "Second".to_owned(),
+        },
+    );
+    let _ = ask(
+        &mut core,
+        Ask::AddMessageAttachment {
+            r#box: composer_box(),
+            attachment: attachment("b"),
+        },
+    );
+    let _ = ask(
+        &mut core,
+        Ask::RemoveMessageAttachment {
+            r#box: composer_box(),
+            id: "a".to_owned(),
+        },
+    );
+    let both = send_current(&mut core, 2, "Second");
+    assert_eq!(both.sends.len(), 2);
+    assert_eq!(both.sends[0], first.sends[0]);
+    let second: DraftInput = serde_json::from_value(both.sends[1].typed[0].draft.clone()).unwrap();
+    assert_eq!(second.text, "Second");
+    assert_eq!(second.attachments, vec![attachment("b")]);
 }

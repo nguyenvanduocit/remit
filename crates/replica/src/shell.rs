@@ -4,10 +4,10 @@
 //! writes this module's TypeScript for the page (`web/src/core/generated/replica`), so it holds only shapes tsgen reads.
 
 use link::{Failure, Millis, RefusalCode};
-use model::{InboxKind, Where};
+use model::{AttachmentRef, InboxKind, Where};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use wire::app::{Delivery, DraftInput, FaultKind};
+use wire::app::{Delivery, FaultKind};
 
 /// A model's key for a row: the server's id of its record, as text (an event's number too). A model of one record
 /// holds it under the empty key.
@@ -439,10 +439,28 @@ pub enum Ask {
     Discard {
         id: Key,
     },
-    /// Captures the input and queues it in one core turn, before a shell can receive its draft id.
+    /// Updates only the field the owner changed, preserving the current attachment set in Rust.
+    WriteMessage {
+        r#box: MessageBox,
+        text: String,
+    },
+    PrefillMessage {
+        r#box: MessageBox,
+        text: String,
+    },
+    AddMessageAttachment {
+        r#box: MessageBox,
+        attachment: AttachmentRef,
+    },
+    RemoveMessageAttachment {
+        r#box: MessageBox,
+        id: Key,
+    },
+    /// Captures the textarea's text and uses the core's current attachments before queuing the message.
     SendMessage {
         ticket: Ticket,
-        draft: DraftInput,
+        r#box: MessageBox,
+        text: String,
         target: MessageTarget,
     },
     Send {
@@ -540,4 +558,12 @@ pub struct NewWorkComposer {
 pub enum MessageTarget {
     Card { delivery: Delivery },
     Assistant { r#where: Box<Where>, delivery: Delivery },
+}
+
+/// One agent's message composer, shared by every channel.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MessageBox {
+    pub home: Key,
+    pub card_id: Key,
 }

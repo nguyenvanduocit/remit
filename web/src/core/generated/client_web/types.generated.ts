@@ -276,11 +276,33 @@ export type Ask =
       ask: 'discard';
       id: Key;
     }
-  /** Captures the input and queues it in one core turn, before a shell can receive its draft id. */
+  /** Updates only the field the owner changed, preserving the current attachment set in Rust. */
+  | {
+      ask: 'writeMessage';
+      box: MessageBox;
+      text: string;
+    }
+  | {
+      ask: 'prefillMessage';
+      box: MessageBox;
+      text: string;
+    }
+  | {
+      ask: 'addMessageAttachment';
+      box: MessageBox;
+      attachment: AttachmentRef;
+    }
+  | {
+      ask: 'removeMessageAttachment';
+      box: MessageBox;
+      id: Key;
+    }
+  /** Captures the textarea's text and uses the core's current attachments before queuing the message. */
   | {
       ask: 'sendMessage';
       ticket: Ticket;
-      draft: DraftInput;
+      box: MessageBox;
+      text: string;
       target: MessageTarget;
     }
   | {
@@ -335,15 +357,10 @@ export type MessageTarget =
       delivery: Delivery;
     };
 
-/** A draft as a channel saves it: the server adds when and its revision. */
-export type DraftInput = {
-  id: string;
-  home: string;
-  text: string;
-  /** A message's attachments, put first with `attachment_put`. */
-  attachments: AttachmentRef[];
-  /** The card it is to. */
-  cardId: string;
+/** One agent's message composer, shared by every channel. */
+export type MessageBox = {
+  home: Key;
+  cardId: Key;
 };
 
 /**

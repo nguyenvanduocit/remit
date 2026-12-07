@@ -39,8 +39,10 @@ moment; a lost link is one more reason it is not current, not a reason to hide i
   (`Pending`: where it shows, its words, its drafts, its status) and gives it a request id then. With no session it is
   `waiting` ("goes out when the connection is back", and the banner counts them); with one it saves its drafts and is
   asked (`going`), `slow` after 500 ms (the only time "Sending…" shows), `sent` for 2.5 s once taken, then gone.
-- **A message captures its input atomically.** `Ask::SendMessage` carries the current input and a typed Card or
-  Assistant destination (including delivery and the Assistant's page context). The core resolves the draft id,
+- **A message captures its input atomically.** `Ask::SendMessage` carries native text, the message box and a typed Card or
+  Assistant destination (including delivery and the Assistant's page context). Text edits, prefill, attachment additions
+  and removals are field-specific asks. The core preserves the other fields and reads its current attachment set when
+  sending, so a rendering model in flight cannot restore a removed ref. It resolves the draft id,
   writes those words and enqueues the existing outbox row in one turn. A shell can send before a worker has returned
   the id of its preceding `Write`; it reads the input at the action instead of waiting for a model round trip.
   A box dispatches in order: the next message saves after its preceding send consumes the stored draft;
