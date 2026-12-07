@@ -10,7 +10,7 @@ import Tip from './Tip.vue';
 // summed it up (`turn`, TurnSummary). The turn's steps are folded into this row by the stream; opened, they unfold right
 // under it (the default slot), where the owner clicked. What failed and what was refused stand under the row, never folded.
 // A turn the server recorded no row for says how long it took.
-const props = defineProps<{ event: EventRead; ms?: number; turn?: TurnSummary; steps: number }>();
+const props = defineProps<{ event: EventRead; ms?: number; turn?: TurnSummary; steps: number; conversation?: boolean }>();
 const open = defineModel<boolean>('open', { default: false });
 
 const ended = computed(() => props.event.event.status === 'end_turn');
@@ -26,10 +26,12 @@ const preview = computed(() => {
   const said = t.touched.map((x) => (x.summary || x.name) + times(x)).join(', ');
   return t.partial && said ? `${said}, …` : said;
 });
+const brief = computed(() => props.conversation && ended.value && props.ms !== undefined && durSec(props.ms) === '0s'
+  && !props.steps && !preview.value && !props.turn?.failures.length);
 </script>
 
 <template>
-  <div class="turn-line" data-turn-end>
+  <div v-if="!brief" class="turn-line" data-turn-end>
     <button v-if="steps" type="button" class="row" :aria-expanded="open" @click="open = !open">
       <Icon :name="open ? 'chevron-down' : 'chevron-right'" :size="12" class="flex-none" />
       <span class="flex-none whitespace-nowrap">{{ headline }}</span>

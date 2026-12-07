@@ -25,10 +25,11 @@ import StandingMark from './StandingMark.vue';
 import TaskRow from './TaskRow.vue';
 import VerdictEntry from './VerdictEntry.vue';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 
 // One card's stream, folded. `live` marks the card as still working, so its newest
 // thought stays open and its newest message carries a caret.
-const props = defineProps<{ blocks: Block[]; live: boolean; compact?: boolean }>();
+const props = defineProps<{ blocks: Block[]; live: boolean; compact?: boolean; speaker?: string }>();
 
 const open = ref<Record<string, boolean>>({}); // runs of steps, turns' steps, tool groups and tool rows the owner opened
 // What the owner sent is a chat bubble (ownerSent); bootstrap prompts and lifecycle notes fold into one line. The owner's
@@ -106,9 +107,12 @@ const groupMs = (events: EventRead[]) => events.reduce((s, e) => s + Math.max(0,
   <template v-for="t in turns" :key="t.key">
   <component :is="t.turn ? 'div' : Bare" v-if="drawn(t)" :class="t.turn ? 'turn' : undefined" :data-turn="t.turn ? '' : undefined">
   <template v-for="{ b, i } in t.items" :key="b.key">
-    <ShowMore v-if="foldOf(i)?.start === i" class="my-1.5" :aria-expanded="!folded(i)" @click="open[foldOf(i)!.key] = folded(i)">
+    <component :is="speaker ? Button : ShowMore" v-if="foldOf(i)?.start === i"
+      v-bind="speaker ? { variant: 'ghost', size: 'sm', class: 'my-1 min-h-7 px-2 text-mut' } : { class: 'my-1.5' }"
+      :aria-expanded="!folded(i)" @click="open[foldOf(i)!.key] = folded(i)">
+      <Icon v-if="speaker" :name="folded(i) ? 'chevron-right' : 'chevron-down'" :size="12" />
       {{ folded(i) ? 'Show' : 'Hide' }} {{ plural(foldOf(i)!.end - i, 'step') }}<span v-if="foldOf(i)!.failed" class="text-red-text"> · {{ foldOf(i)!.failed }} failed</span>
-    </ShowMore>
+    </component>
     <template v-if="inTurnFold(i) || folded(i)" />
 
     <div v-else-if="b.type === 'prompt' && ownerSent(b.event)" class="mine" :data-by="b.event.event.by!.kind"><div class="meta">{{ actorName(b.event.event.by!, stream.nameOf) }} · {{ hm(b.event.event.createdAt) }}</div>
@@ -129,12 +133,12 @@ const groupMs = (events: EventRead[]) => events.reduce((s, e) => s + Math.max(0,
     </div>
 
     <template v-else-if="b.type === 'prompt'">
-      <AgentMessage dir="from" :who="senderName(b.event)" :label="short(b.event.event.title || b.event.event.text, compact ? 90 : 140)" :at="b.event.event.createdAt" :note="b.event.event.status === 'steered' ? 'read in this turn' : undefined">
+      <AgentMessage dir="from" :conversation="!!speaker" :who="senderName(b.event)" :label="short(b.event.event.title || b.event.event.text, compact ? 90 : 140)" :at="b.event.event.createdAt" :note="b.event.event.status === 'steered' ? 'read in this turn' : undefined">
         <Markdown class="prompt-text" :text="b.event.event.text" />
       </AgentMessage>
     </template>
 
-    <AgentMessage v-else-if="b.type === 'sent'" dir="to" :who="b.to ? nameOf(b.to) : 'Chair'" :kind="b.kind" :label="short(b.label, compact ? 90 : 140)" :at="b.event.event.createdAt" :data-sent="b.kind">
+    <AgentMessage v-else-if="b.type === 'sent'" dir="to" :conversation="!!speaker" :who="b.to ? nameOf(b.to) : 'Chair'" :kind="b.kind" :label="short(b.label, compact ? 90 : 140)" :at="b.event.event.createdAt" :data-sent="b.kind">
       <Markdown class="prompt-text" :text="b.text" />
     </AgentMessage>
 
@@ -144,6 +148,7 @@ const groupMs = (events: EventRead[]) => events.reduce((s, e) => s + Math.max(0,
     </Fold>
 
     <div v-else-if="b.type === 'message'" class="message">
+      <div v-if="speaker && blocks[i - 1]?.type !== 'message'" class="message-author"><span>{{ speaker }}</span><time :datetime="b.event.event.createdAt">{{ hm(b.event.event.createdAt) }}</time></div>
       <Markdown type="body" :text="b.event.event.text" :chain-tab="stream.chainTab" :writing="live && isLast(i)" />
       <ReplyTeach v-if="!(live && isLast(i))" :event="b.event"><template #actions><CopyButton :text="b.event.event.text" label="Copy message" icon-only /></template></ReplyTeach>
     </div>
@@ -177,7 +182,7 @@ const groupMs = (events: EventRead[]) => events.reduce((s, e) => s + Math.max(0,
       </div>
     </div>
 
-    <TurnLine v-else-if="b.type === 'turnEnd'" v-model:open="open['s' + b.key]" class="mt-1.5 mb-0.5" :event="b.event" :ms="b.ms" :turn="b.turn" :steps="stepsOf.get(b.key)?.length ?? 0">
+    <TurnLine v-else-if="b.type === 'turnEnd'" v-model:open="open['s' + b.key]" class="mt-1.5 mb-0.5" :event="b.event" :ms="b.ms" :turn="b.turn" :steps="stepsOf.get(b.key)?.length ?? 0" :conversation="!!speaker">
       <StreamBlocks :blocks="stepsOf.get(b.key) ?? []" :live="false" :compact="compact" />
     </TurnLine>
 
@@ -420,6 +425,19 @@ const groupMs = (events: EventRead[]) => events.reduce((s, e) => s + Math.max(0,
 .message {
   position: relative;
   margin: 6px 0;
+}
+.message-author {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 3px;
+  color: var(--text);
+  font-size: var(--size-meta);
+  font-weight: 650;
+}
+.message-author time {
+  color: var(--mut);
+  font-weight: 400;
 }
 /* The reply's bar (teach it, copy it) shows on the message under the pointer, or while the keyboard is on the bar, so it
    does not crowd the text it sits on. */

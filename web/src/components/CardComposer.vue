@@ -99,9 +99,9 @@ const saysId = useId();
     <Tip v-if="can('restart')" :text="down ?? `Start ${name} again`"><Button variant="outline" size="sm" class="aria-disabled:cursor-not-allowed aria-disabled:opacity-50" :aria-disabled="!!down" @click="down || act('cardRestart', [card.id], 'Restarting')">Restart</Button></Tip>
     <StopAgent v-if="!stopInHeader && agent.stopSays" :card-id="card.id" :name="name" :reason="agent.stopSays" variant="destructive" />
   </div>
-  <div v-else class="border-t border-line px-3 pt-2.5 pb-2" data-composer>
+  <div v-else class="px-3 pt-2.5 pb-2" data-composer>
     <div
-      class="rounded-xl border border-line2 bg-panel2 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] focus-within:border-blue-line focus-within:ring-3 focus-within:ring-blue-tint"
+      class="rounded-2xl border border-line3 bg-panel2 transition-colors focus-within:border-blue"
       @dragover.prevent
       @drop.prevent="onDrop"
     >
@@ -121,7 +121,7 @@ const saysId = useId();
         :aria-label="`Message ${name}`"
         :aria-describedby="agent.onSend ? saysId : undefined"
         :placeholder="can('message') ? (chair ? 'Talk to the Chair…' : `Message ${name}…`) : `Message to resume ${chair ? 'the Chair' : name}’s session…`"
-        class="max-h-48 min-h-0 resize-none rounded-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-[13px] leading-relaxed shadow-none outline-none focus-visible:outline-none focus-visible:ring-0 disabled:bg-transparent disabled:opacity-100"
+        class="max-h-48 min-h-9 resize-none rounded-none border-0 bg-transparent px-3 pt-2.5 pb-1 text-sm leading-relaxed shadow-none outline-none focus-visible:outline-none focus-visible:ring-0 disabled:bg-transparent disabled:opacity-100"
         @keydown="onComposerKey($event, () => sendAs(), () => ($event.target as HTMLElement).blur())"
         @paste="onPaste"
       />
@@ -143,7 +143,7 @@ const saysId = useId();
             <Tip v-else-if="can('steer')" text="Put this into the turn in progress: the agent reads it at its next step"><Button variant="outline" size="sm" class="rounded-full" :disabled="!!putting" data-send="steer" @click="sendAs('steer')">Steer</Button></Tip>
             <Tip v-if="can('interrupt')" text="End the turn in progress: the agent reads this next"><Button variant="outline" size="sm" class="rounded-full" :disabled="!!putting" data-send="interrupt" @click="sendAs('interrupt')">Interrupt and send</Button></Tip>
           </template>
-          <Button v-if="unsent || !can('interrupt')" size="sm" class="rounded-full pl-3" :disabled="!unsent || !!putting" data-send="default" @click="sendAs()">Send<Icon name="arrow-up" :size="13" /></Button>
+          <Button v-if="unsent || !can('interrupt')" size="sm" class="rounded-lg pl-3" :disabled="!unsent || !!putting" data-send="default" @click="sendAs()">Send<Icon name="arrow-up" :size="13" /></Button>
         </div>
       </div>
     </div>

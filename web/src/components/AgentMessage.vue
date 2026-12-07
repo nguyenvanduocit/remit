@@ -7,11 +7,11 @@ import { hm } from '../ui';
 import Fold from './Fold.vue';
 import { Badge } from '@/components/ui/badge';
 
-defineProps<{ dir: 'from' | 'to'; who: string; label: string; kind?: string; at?: string; note?: string; title?: string }>();
+defineProps<{ dir: 'from' | 'to'; who: string; label: string; kind?: string; at?: string; note?: string; title?: string; conversation?: boolean }>();
 </script>
 
 <template>
-  <Fold class="agent-msg" :data-dir="dir">
+  <Fold class="agent-msg" :class="{ conversation }" :data-dir="dir">
     <template #summary>
       <Icon class="mark" :name="dir === 'from' ? 'arrow-left' : 'arrow-right'" :size="13" />
       <span class="head">
@@ -38,6 +38,13 @@ defineProps<{ dir: 'from' | 'to'; who: string; label: string; kind?: string; at?
   border-radius: 8px;
   background: var(--violet-wash);
   font-size: 12px;
+}
+.agent-msg.conversation {
+  background: var(--panel2);
+}
+.agent-msg.conversation .mark,
+.agent-msg.conversation .who {
+  color: var(--blue-text);
 }
 /* The arrow, then who it is with (and the time at the right) over what it is about, in the column under the name. */
 .agent-msg :deep(summary) {
