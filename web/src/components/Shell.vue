@@ -17,7 +17,7 @@ import { assistant } from '../assistant';
 import { said } from '../banner';
 import { ask } from '../replica';
 import { session } from '../session';
-import { assistantColumn, DETAILS_MIN_WIDTH, listSidebar, singlePane, useNarrowViewport, usePaneFocus, workspaceNavigation } from '../panels';
+import { assistantColumn, DETAILS_MIN_WIDTH, listSidebar, singlePane, useNarrowViewport, workspaceNavigation } from '../panels';
 import AssistantPanel from './AssistantPanel.vue';
 import CommandPalette from './CommandPalette.vue';
 import KeysHelp from './KeysHelp.vue';
@@ -77,7 +77,15 @@ const navigatorOnly = computed(() => single.value && (route.query.nav === '1' ||
 const navigatorVisible = computed(() => single.value ? navigatorOnly.value : !compactViewport.value || route.query.nav !== '0');
 const navigationLabel = computed(() => single.value ? 'Open workspace navigation' : compactViewport.value ? `${navigatorVisible.value ? 'Hide' : 'Show'} workspace navigation` : undefined);
 const activePane = computed(() => navigatorOnly.value ? 'navigator' : assistantOnly.value ? 'assistant' : 'view');
-usePaneFocus(activePane, frame);
+watch(activePane, (pane) => {
+  requestAnimationFrame(() => {
+    if (activePane.value !== pane) return;
+    const focused = document.activeElement;
+    if (focused && focused !== document.body && focused.getClientRects().length) return;
+    const target = pane === 'navigator' ? '#workspace-navigation [data-pane-focus]' : 'h1[data-pane-focus]';
+    frame.value?.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
+  });
+}, { flush: 'post' });
 provide(singlePane, computed(() => single.value
   || (mainWidth.value > 0 && mainWidth.value < DETAILS_MIN_WIDTH + listSidebar.minSize + 1)));
 const breadcrumb = computed(() => {
@@ -98,7 +106,7 @@ const reload = () => location.reload();
 // for what newly needs him, once he has turned them on (notify.ts).
 const router = useRouter();
 const showNavigator = () => void router.push({ query: { ...route.query, nav: '1' } });
-const closeNavigator = () => void router.replace({ query: { ...route.query, nav: undefined, list: undefined } });
+const closeNavigator = () => void router.replace({ query: { ...route.query, nav: undefined, list: route.name === 'chain' ? undefined : route.query.list } });
 const toggleNavigator = () => single.value ? showNavigator() : void router.replace({ query: { ...route.query, nav: navigatorVisible.value ? '0' : undefined } });
 const onChain = computed(() => route.name === 'chain');
 async function showAgent() {
