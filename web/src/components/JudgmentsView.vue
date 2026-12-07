@@ -61,7 +61,7 @@ const fixed = (n: number | undefined, digits: number) => (n === undefined ? '–
             <TableBody>
               <TableRow v-for="m in q.mistakes" :key="m.id" data-mistake>
                 <TableCell class="pl-0 whitespace-normal [overflow-wrap:anywhere]">
-                  <RouterLink v-if="to(m)" class="text-blue-text hover:underline" :to="to(m)!">{{ m.text }}</RouterLink><span v-else>{{ m.text }}</span><span class="text-mut"> · {{ m.sure }}</span>
+                  <RouterLink v-if="to(m)" class="text-blue-text underline underline-offset-2" :to="to(m)!">{{ m.text }}</RouterLink><span v-else>{{ m.text }}</span><span class="text-mut"> · {{ m.sure }}</span>
                 </TableCell>
                 <TableCell :class="num" class="pr-0 align-top whitespace-nowrap text-mut"><Ago :at="m.at" /></TableCell>
               </TableRow>

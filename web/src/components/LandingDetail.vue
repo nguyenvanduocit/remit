@@ -57,7 +57,7 @@ const failed = (s?: string) => s === 'failed';
           <span v-if="landing.revertedAt" class="text-mut">· <Ago :at="landing.revertedAt" /></span>
         </p>
         <p class="m-0 mt-1.5 text-[12.5px] text-text2" data-revert>
-          The revert: <RouterLink v-if="revert" class="text-blue-text hover:underline" :to="linkTo(revert)">{{ revert.version.title }}</RouterLink><span v-else class="mono">{{ reverted.revert }}</span>
+          The revert: <RouterLink v-if="revert" class="text-blue-text underline underline-offset-2" :to="linkTo(revert)">{{ revert.version.title }}</RouterLink><span v-else class="mono">{{ reverted.revert }}</span>
         </p>
       </Callout>
       <Callout v-else-if="taking?.reverts" tone="note" icon="repeat" data-taking-back>
@@ -67,7 +67,7 @@ const failed = (s?: string) => s === 'failed';
           <span v-if="taking.reverts.why" class="min-w-0 [overflow-wrap:anywhere]">{{ taking.reverts.why }}</span>
         </p>
         <p class="m-0 mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12.5px] text-text2" data-revert>
-          The revert: <RouterLink class="text-blue-text hover:underline" :to="linkTo(taking)">{{ taking.version.title }}</RouterLink><LandingBadge :landing="taking" />
+          The revert: <RouterLink class="text-blue-text underline underline-offset-2" :to="linkTo(taking)">{{ taking.version.title }}</RouterLink><LandingBadge :landing="taking" />
         </p>
       </Callout>
       <Markdown v-if="version.description" :text="version.description" type="quiet" data-description />

@@ -90,8 +90,8 @@ const onEsc = (e: KeyboardEvent) => {
         <PageSection title="Who sent it" id="feedback-from" data-about>
           <KeyValues>
             <dt>From</dt>
-            <dd data-from><RouterLink v-if="chainOf(item)" :to="chainOf(item)!" class="text-blue-text hover:underline">{{ item.name }}</RouterLink><template v-else>{{ item.name }}</template> · {{ item.agent }} on {{ modelEffort(item.model, item.effort) }}</dd>
-            <template v-if="chainOf(item)"><dt>Chain</dt><dd><RouterLink :to="chainOf(item)!" class="text-blue-text hover:underline" data-chain>{{ chainTitle(item) }}</RouterLink></dd></template>
+            <dd data-from><RouterLink v-if="chainOf(item)" :to="chainOf(item)!" class="text-blue-text underline underline-offset-2">{{ item.name }}</RouterLink><template v-else>{{ item.name }}</template> · {{ item.agent }} on {{ modelEffort(item.model, item.effort) }}</dd>
+            <template v-if="chainOf(item)"><dt>Chain</dt><dd><RouterLink :to="chainOf(item)!" class="text-blue-text underline underline-offset-2" data-chain>{{ chainTitle(item) }}</RouterLink></dd></template>
             <dt>Sent</dt><dd data-sent><Ago :at="item.createdAt" /></dd>
             <dt>Read</dt><dd data-read><template v-if="item.readAt"><Ago :at="item.readAt" /></template><template v-else>Just now</template></dd>
           </KeyValues>

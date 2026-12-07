@@ -10,5 +10,5 @@ const items = computed(() => props.names.map((name) => ({ name, page: props.to(n
 
 <template>
   <span v-if="!names.length">none</span>
-  <span v-else class="mono"><template v-for="(n, i) in items" :key="n.name"><RouterLink v-if="n.page" class="text-blue-text hover:underline" :to="n.page">{{ n.name }}</RouterLink><template v-else>{{ n.name }}</template><template v-if="i < items.length - 1">, </template></template></span>
+  <span v-else class="mono"><template v-for="(n, i) in items" :key="n.name"><RouterLink v-if="n.page" class="text-blue-text underline underline-offset-2" :to="n.page">{{ n.name }}</RouterLink><template v-else>{{ n.name }}</template><template v-if="i < items.length - 1">, </template></template></span>
 </template>

@@ -75,7 +75,7 @@ const why = computed(() => (standing.value.why && !rest.value.includes(standing.
             <dt>Directory</dt><dd class="mono">{{ chain.workdir }}</dd>
             <dt>Agents</dt><dd>{{ agents }}</dd>
             <template v-if="view.datadog.length">
-              <dt>Datadog</dt><dd data-datadog>See this chain's <template v-for="(l, i) in view.datadog" :key="l.label"><template v-if="i"> · </template><a class="text-blue-text hover:underline" :href="l.url" target="_blank" rel="noopener" :aria-label="`This chain's ${l.label} in Datadog (opens in a new tab)`">{{ l.label }}</a></template></dd>
+              <dt>Datadog</dt><dd data-datadog>See this chain's <template v-for="(l, i) in view.datadog" :key="l.label"><template v-if="i"> · </template><a class="text-blue-text underline underline-offset-2" :href="l.url" target="_blank" rel="noopener" :aria-label="`This chain's ${l.label} in Datadog (opens in a new tab)`">{{ l.label }}</a></template></dd>
             </template>
           </KeyValues>
         </PageSection>

@@ -81,7 +81,7 @@ const objectiveLink = (keyResult?: string) => ({ name: 'objectives', params: { i
           </PageSection>
           <PageSection v-if="refines || refinedBy(kr.id).length" title="Refinement" :count="refinedBy(kr.id).length" id="kr-refinement" data-refinement>
             <template v-if="!kr.check" #aside>met when every key result refining it is</template>
-            <p v-if="refines" class="mt-0 mb-2 text-xs text-mut" data-refines>refines <RouterLink class="text-blue-text hover:underline" :to="objectiveLink(refines.id)">{{ refines.text }}</RouterLink></p>
+            <p v-if="refines" class="mt-0 mb-2 text-xs text-mut" data-refines>refines <RouterLink class="text-blue-text underline underline-offset-2" :to="objectiveLink(refines.id)">{{ refines.text }}</RouterLink></p>
             <ul v-if="refinedBy(kr.id).length" class="m-0 flex list-none flex-col gap-2 p-0">
               <li v-for="k in refinedBy(kr.id)" :key="k.id" class="flex min-w-0 items-center gap-2" :data-child="k.id">
                 <RouterLink class="min-h-6 min-w-0 flex-1 truncate leading-6 text-blue-text hover:underline" :to="objectiveLink(k.id)">{{ k.text }}</RouterLink>

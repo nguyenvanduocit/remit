@@ -88,7 +88,7 @@ const hires = computed(() => {
                   <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span class="mono text-mut">{{ i + 1 }}</span>
                     <AgentBadge :agent="s.agent" :size="20" /><b>{{ s.name }}</b>
-                    <span v-if="s.hired.name.toLowerCase() !== s.name.toLowerCase()" class="text-mut">· <RouterLink v-if="s.hired.page" class="text-blue-text hover:underline" :to="s.hired.page">{{ s.hired.name }}</RouterLink><template v-else>{{ s.hired.name }}</template></span>
+                    <span v-if="s.hired.name.toLowerCase() !== s.name.toLowerCase()" class="text-mut">· <RouterLink v-if="s.hired.page" class="text-blue-text underline underline-offset-2" :to="s.hired.page">{{ s.hired.name }}</RouterLink><template v-else>{{ s.hired.name }}</template></span>
                     <span v-if="s.model || s.effort" class="text-mut">on {{ modelEffort(s.model || 'the Chair\'s model', s.effort) }}</span>
                   </div>
                   <Markdown type="quiet" :text="s.brief" />
