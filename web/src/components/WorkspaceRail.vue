@@ -8,6 +8,7 @@ import Icon from './Icon.vue';
 import Tip from './Tip.vue';
 import { Button } from '@/components/ui/button';
 
+defineProps<{ inline?: boolean }>();
 const route = useRoute();
 const { open: assisting, toggle: toggleAssistant } = useAssistant();
 const area = computed(() => route.meta.area ?? 'work');
@@ -15,19 +16,20 @@ const counts = computed(() => ({ work: catalog.board?.needsYou ?? 0, results: fe
 </script>
 
 <template>
-  <nav class="rail flex min-h-0 flex-col items-center gap-2 border-r border-line bg-bg2 py-2" aria-label="Areas">
-    <RouterLink :to="{ name: 'board', query: { list: '1' } }" class="brand flex h-10 w-10 shrink-0 items-center justify-center rounded-lg font-semibold text-blue-text" aria-label="Remit home">R</RouterLink>
+  <nav class="flex items-center bg-bg2" :class="inline ? 'flex-wrap gap-1 border-b border-line px-2 py-1' : 'rail min-h-0 flex-col gap-2 border-r border-line py-2'" aria-label="Areas">
+    <RouterLink v-if="!inline" :to="{ name: 'board', query: { list: '1' } }" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg font-semibold text-blue-text" aria-label="Remit home">R</RouterLink>
     <Tip v-for="entry in areas" :key="entry.id" :text="entry.label">
-      <RouterLink :to="{ name: entry.first, query: entry.id === 'work' ? { list: '1' } : {} }"
-        class="area relative flex size-10 shrink-0 items-center justify-center rounded-md text-text2 hover:bg-panel3"
+      <RouterLink :to="{ name: entry.first, query: { list: entry.id === 'work' ? '1' : undefined, nav: inline ? '1' : undefined } }"
+        class="area relative flex shrink-0 items-center justify-center rounded-md text-text2 hover:bg-panel3"
+        :class="inline ? 'min-h-9 px-2 text-xs' : 'size-10'"
         :aria-current="area === entry.id ? 'page' : undefined"
         :aria-label="counts[entry.id] ? `${entry.label}, ${counts[entry.id]} ${entry.id === 'work' ? 'need you' : 'unread'}` : entry.label"
         :data-area="entry.id">
-        <Icon :name="entry.icon" :size="18" />
+        <span v-if="inline">{{ entry.label }}</span><Icon v-else :name="entry.icon" :size="18" />
         <span v-if="counts[entry.id]" class="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-orange" />
       </RouterLink>
     </Tip>
-    <Button variant="ghost" size="icon" class="mt-auto min-h-10 w-10" :aria-pressed="assisting" aria-label="Assistant" @click="toggleAssistant()"><Icon name="spark" :size="18" /></Button>
+    <Button v-if="!inline" variant="ghost" size="icon" class="mt-auto min-h-10 w-10" :aria-pressed="assisting" aria-label="Assistant" @click="toggleAssistant()"><Icon name="spark" :size="18" /></Button>
   </nav>
 
 </template>

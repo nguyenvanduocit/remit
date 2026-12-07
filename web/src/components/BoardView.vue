@@ -4,7 +4,7 @@ import { useEventListener, useResizeObserver } from '@vueuse/core';
 import { useRoute } from 'vue-router';
 import { useBoard } from '../board';
 import { defaultTab, useNewChain } from '../nav';
-import { projectOf, standingOf } from '../catalog';
+import { catalog, projectOf, standingOf } from '../catalog';
 import { session } from '../session';
 import BoardColumn from './BoardColumn.vue';
 import ChainStandingBadge from './ChainStandingBadge.vue';
@@ -15,6 +15,7 @@ import SearchBox from './SearchBox.vue';
 import Tip from './Tip.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 // Every chain on one calm board, laid out by the server (catalog.board): what waits for you (in the order you should look:
 // what blocks an agent first, longest wait first; each card says how soon, why and since when),
@@ -31,6 +32,15 @@ const { show: startWork } = useNewChain();
 const route = useRoute();
 const allWork = computed(() => route.query.list === '1');
 const rows = computed(() => columns.value.flatMap((col) => col.chains));
+const agentsByWork = computed(() => {
+  const names = new Map<string, Set<string>>();
+  for (const seat of catalog.atWork?.seats ?? []) {
+    if (seat.kind === 'assistant') continue;
+    if (!names.has(seat.home)) names.set(seat.home, new Set());
+    names.get(seat.home)!.add(seat.name);
+  }
+  return names;
+});
 
 const strip = ref<HTMLElement>();
 const first = ref(0);
@@ -71,17 +81,35 @@ function goTo(i: number) {
       </template>
     </PageTabs>
     <div v-if="allWork" class="min-h-0 flex-1 overflow-auto px-pane py-4 max-[640px]:px-pane-narrow" data-work-list>
-      <ul class="mx-auto max-w-[1040px] divide-y divide-line rounded-lg border border-line bg-panel" aria-label="All work">
-        <li v-for="chain in rows" :key="chain.id">
-          <RouterLink class="grid gap-x-4 gap-y-1 px-4 py-3 text-text no-underline hover:bg-panel2 md:grid-cols-[minmax(0,2fr)_minmax(110px,1fr)_minmax(0,1fr)_max-content] md:items-center" :to="{ name: 'chain', params: { id: chain.id, tab: defaultTab }, query: { q: query || undefined } }">
-            <strong class="min-w-0 font-semibold [overflow-wrap:anywhere]">{{ chain.title }}</strong>
-            <ChainStandingBadge class="justify-self-start" :standing="standingOf(chain.id)" />
-            <span class="truncate text-xs text-mut">{{ projectOf(standingOf(chain.id).project)?.name }}</span>
-            <Ago :at="chain.updatedAt" class="text-xs text-mut" />
-          </RouterLink>
-        </li>
-        <li v-if="!rows.length" class="p-4 text-sm text-mut">{{ query ? 'No work matches this search.' : 'No work in this workspace yet.' }}</li>
-      </ul>
+      <div class="mx-auto max-w-[1160px]">
+        <Table v-if="rows.length" class="table-fixed">
+          <TableCaption class="sr-only">All work</TableCaption>
+          <TableHeader>
+            <TableRow class="border-line hover:bg-transparent">
+              <TableHead scope="col" class="w-[60%] @min-[42rem]:w-[46%]">Work</TableHead>
+              <TableHead scope="col" class="w-[40%] @min-[42rem]:w-[22%]">Status</TableHead>
+              <TableHead scope="col" class="hidden w-[20%] @min-[42rem]:table-cell">Agents at work</TableHead>
+              <TableHead scope="col" class="hidden w-[12%] @min-[42rem]:table-cell">Updated</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow v-for="chain in rows" :key="chain.id" class="border-line hover:bg-panel2">
+              <TableCell class="py-3 whitespace-normal [overflow-wrap:anywhere]">
+                <RouterLink class="inline-block min-h-6 rounded-sm font-semibold text-text hover:underline" :to="{ name: 'chain', params: { id: chain.id, tab: defaultTab }, query: { q: query || undefined } }">{{ chain.title }}</RouterLink>
+                <div class="text-xs text-mut">{{ projectOf(standingOf(chain.id).project)?.name }}</div>
+                <div class="text-xs text-mut @min-[42rem]:hidden">{{ [...(agentsByWork.get(chain.id) ?? [])].join(', ') }}</div>
+              </TableCell>
+              <TableCell>
+                <ChainStandingBadge class="max-w-full" :standing="standingOf(chain.id)" />
+                <Ago :at="chain.updatedAt" class="block text-xs text-mut @min-[42rem]:hidden" />
+              </TableCell>
+              <TableCell class="hidden text-xs whitespace-normal text-text2 [overflow-wrap:anywhere] @min-[42rem]:table-cell">{{ [...(agentsByWork.get(chain.id) ?? [])].join(', ') || '—' }}</TableCell>
+              <TableCell class="hidden text-xs text-mut @min-[42rem]:table-cell"><Ago :at="chain.updatedAt" /></TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+        <p v-else class="py-8 text-center text-sm text-mut" role="status">{{ query ? 'No work matches this search.' : 'No work in this workspace yet.' }}</p>
+      </div>
       <div class="mx-auto mt-3 flex max-w-[1040px] flex-wrap gap-2">
         <Button v-for="column in columns.filter((col) => col.hidden > 0)" :key="column.key" variant="outline" size="sm" @click="more(column.key)">More {{ column.label.toLowerCase() }}</Button>
       </div>

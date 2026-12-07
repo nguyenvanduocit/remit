@@ -112,7 +112,7 @@ const detail = computed(() => {
         </template>
       </ResizablePanel>
       <ResizableHandle v-if="$slots.context && !contextOnly" aria-label="Resize work context" />
-      <ResizablePanel v-if="$slots.context" :order="2" class="flex min-w-0" :class="{ 'basis-full!': contextOnly }" size-unit="px" :default-size="300" :min-size="280" :max-size="360">
+      <ResizablePanel v-if="$slots.context" :order="2" class="flex min-w-0" :class="{ 'basis-full!': contextOnly }" size-unit="px" :default-size="286" :min-size="280" :max-size="360">
         <slot name="context" />
       </ResizablePanel>
     </ResizablePanelGroup>

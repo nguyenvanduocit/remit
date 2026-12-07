@@ -73,7 +73,7 @@ const { width: workspaceWidth } = useElementSize(workspace);
 const { open: creating, close: closeNew } = useNewChain();
 const { open: assisting, show: showAssistant, toggle: toggleAssistant } = useAssistant();
 const { compact: compactViewport, open: contextShown, toggle: toggleContext } = useWorkContext();
-const assistantPane = { ...assistantColumn, defaultSize: 300, minSize: 280, maxSize: 360 };
+const assistantPane = { ...assistantColumn, defaultSize: 286, minSize: 280, maxSize: 360 };
 // The splitter resolves its pixel constraints when the second pane registers. The navigator's initial layout must be measured first.
 const showsAssistant = computed(() => assisting.value && !!assistant.view && (compactViewport.value || workspaceWidth.value > DETAILS_MIN_WIDTH + assistantPane.minSize));
 const assistantOnly = computed(() => compactViewport.value && showsAssistant.value);
@@ -161,9 +161,9 @@ useWaitNotifications();
     <div v-else ref="frame" class="workspace-grid h-full">
       <!-- Out of sight until the keyboard reaches it; its target takes the focus without joining the tab order. -->
       <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:border focus:border-line focus:bg-panel focus:px-3 focus:py-1.5 focus:text-text" @click.prevent="navigatorOnly ? frame?.querySelector<HTMLElement>('[data-pane-focus]')?.focus() : assistantOnly ? assistantContent?.focus() : main?.focus()">Skip to content</a>
-      <WorkspaceRail />
+      <WorkspaceRail v-if="!single" />
       <ResizablePanelGroup class="workspace-main min-h-0 min-w-0" direction="horizontal">
-        <ResizablePanel v-show="navigatorVisible" id="workspace-list" :order="1" class="flex" :class="{ 'basis-full!': navigatorOnly }" size-unit="px" :default-size="compactViewport ? 240 : 264" :min-size="240" :max-size="320">
+        <ResizablePanel v-show="navigatorVisible" id="workspace-list" :order="1" class="flex" :class="{ 'basis-full!': navigatorOnly }" size-unit="px" :default-size="compactViewport ? 212 : 236" :min-size="196" :max-size="320">
           <WorkspaceNavigation :narrow="single" @close="closeNavigator" />
         </ResizablePanel>
         <ResizableHandle v-if="navigatorVisible && !single" aria-label="Resize workspace navigation" />
@@ -213,7 +213,10 @@ useWaitNotifications();
   grid-template: "rail main" minmax(0, 1fr) / 56px minmax(0, 1fr);
 }
 .workspace-main { grid-area: main; }
-@media (width < 900px) {
+@media (900px <= width < 1280px) {
   .workspace-grid { grid-template-columns: 48px minmax(0, 1fr); }
+}
+@media (width < 900px) {
+  .workspace-grid { grid-template: "main" minmax(0, 1fr) / minmax(0, 1fr); }
 }
 </style>

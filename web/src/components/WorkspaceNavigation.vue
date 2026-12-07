@@ -12,6 +12,7 @@ import ChainStandingBadge from './ChainStandingBadge.vue';
 import Icon from './Icon.vue';
 import ProjectFilter from './ProjectFilter.vue';
 import SearchBox from './SearchBox.vue';
+import WorkspaceRail from './WorkspaceRail.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
@@ -48,6 +49,7 @@ function chainLink(id: string) {
       <ProjectFilter workspace />
       <Button v-if="narrow" variant="ghost" size="icon-sm" aria-label="Close workspace navigation" data-pane-focus @click="$emit('close')"><Icon name="x" /></Button>
     </header>
+    <WorkspaceRail v-if="narrow" inline />
     <div class="grid gap-2 border-b border-line p-3">
       <SearchBox v-if="area === 'work'" v-model="query" placeholder="Find work…" label="Find work" />
       <nav v-if="area === 'work'" aria-label="Work views" class="flex flex-wrap gap-1">
