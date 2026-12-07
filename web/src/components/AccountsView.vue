@@ -34,7 +34,8 @@ const api = useApi();
 const act = useAct();
 const accounts = computed(() => catalog.health?.accounts ?? []);
 const account = computed(() => accounts.value.find((a) => a.id === route.params.accountId) ?? accounts.value[0]);
-// The sign-in that waits for the owner: an open login item.
+// The sign-ins that wait for the owner: open login items, an account added or one to sign in again. Whether one runs is the
+// server's: Add account while one runs gives back its item, and Sign in is refused.
 const signingIn = computed(() => catalog.inbox.filter((i) => i.kind === 'login' && i.status === 'open'));
 // The page of the plugin the open account comes from, when the server lists that plugin.
 const pluginPage = computed(() => (catalog.extensions.some((e) => e.id === account.value?.plugin) ? { name: 'extensions', params: { extensionId: account.value?.plugin } } : undefined));
@@ -44,7 +45,7 @@ const pluginPage = computed(() => (catalog.extensions.some((e) => e.id === accou
   <ListPage name="accounts" :open="!!account" :title="account && accountLabel(account)" empty="Reading the accounts…">
     <template #tabs><PageTabs group="integrations" /></template>
     <template #head>
-      <Button class="w-full" variant="outline" size="sm" data-new :disabled="signingIn.length > 0" @click="act('accountAdd', [], 'Open the sign-in link below')"><Icon name="plus" :size="12" /> Add account</Button>
+      <Button class="w-full" variant="outline" size="sm" data-new @click="act('accountAdd', [], 'Open the sign-in link below')"><Icon name="plus" :size="12" /> Add account</Button>
     </template>
     <template #list>
       <NavRow v-for="a in accounts" :key="a.id" :on="account?.id === a.id" :to="{ name: 'accounts', params: { accountId: a.id } }" :description="accountState(a)" :data-account-id="a.id" :data-out="a.ok ? undefined : ''">

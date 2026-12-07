@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { attempt, messageOf } from '../act';
 import { useApi } from '../core/api';
 import type { InboxItem } from '../core/generated/types.generated';
@@ -10,7 +10,12 @@ import { Input } from '@/components/ui/input';
 // code goes to the server in the call that sends it and nowhere else (not the address, storage, a log or an error
 // message), and the box is emptied the moment it is sent, whether or not the server takes it. The item closes by itself
 // when the sign-in ends.
-const props = defineProps<{ item: InboxItem }>();
+// focus: the owner has just started this sign-in from the item, whose Sign in it replaces: the link takes his focus.
+const props = defineProps<{ item: InboxItem; focus?: boolean }>();
+const field = ref<HTMLElement | null>(null);
+onMounted(() => {
+  if (props.focus) field.value?.querySelector<HTMLElement>('a, input')?.focus();
+});
 const api = useApi();
 const code = ref('');
 const sending = ref(false);
@@ -37,7 +42,7 @@ async function send() {
 </script>
 
 <template>
-  <div class="mt-2">
+  <div ref="field" class="mt-2">
     <Button v-if="item.link" as="a" size="sm" variant="outline" :href="item.link" target="_blank" rel="noopener noreferrer">Open the sign-in page</Button>
     <div class="mt-2 flex items-center gap-1.5">
       <Input v-model="code" type="password" autocomplete="off" size="sm" class="flex-1" placeholder="Code from the sign-in page" aria-label="Code from the sign-in page" :disabled="sending" @keydown.enter.prevent="send" />

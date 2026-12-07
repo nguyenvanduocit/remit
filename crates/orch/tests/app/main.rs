@@ -20,6 +20,7 @@ mod shipping_folder;
 mod shipping_land;
 mod shipping_release;
 mod shipping_round;
+mod signin_tests;
 mod source_tests;
 mod tests;
 mod watchdog_tests;

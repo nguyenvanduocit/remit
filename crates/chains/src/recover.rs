@@ -53,6 +53,8 @@ impl Core {
     pub async fn recover(&self) -> Result<()> {
         // `new` is not async, so the first step of a start reads the accounts (accounts.rs)
         self.load_accounts().await;
+        // no sign-in runs yet: an open sign-in item is one the previous process left
+        self.repair_sign_ins().await;
         self.settle_requests().await?;
         for c in self.store.read(|r| r.cleanups()).await? {
             if let Err(err) = self.clean_up(&c).await {

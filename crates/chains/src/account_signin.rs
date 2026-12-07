@@ -5,11 +5,22 @@
 //! runs on the server's machine the process finishes by itself and the field is never used. When it ends signed in, the
 //! server asks whose login it is and keeps the account by that address; a login that did not finish leaves nothing behind.
 //! Signing the same address in again replaces its account, which is how one whose login ran out is signed in anew.
+//!
+//! A login account whose login ended (`FailureCategory::SignedOut`, found by a probe) gets one item that asks the owner to
+//! sign it in again (`ask_sign_in_again`). It runs no sign-in by itself: it waits with a Sign in option, which starts one
+//! when the owner presses it (`start_sign_in_again`), and it stays open, its option back, if that sign-in ends unfinished.
+//! It closes when the account is signed in, answers a probe again, or is removed.
+//!
+//! A sign-in runs in this process only (`Shared::signing`), its item in the store: a server that stopped without ending
+//! one leaves its item open with a link no process serves. `repair_sign_ins` mends such an item at start and whenever a
+//! probe asks again: one that asks to sign an account in again gets its Sign in back, one that added an account is
+//! withdrawn and its config dir removed. Whether a sign-in runs is the server's to say: Add account returns the item of
+//! the one that runs, and Sign in refuses while one does.
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use model::{Account, Actor, DEFAULT_ACCOUNT, InboxItem, InboxKind, InboxStatus};
+use model::{Account, AccountKind, Actor, DEFAULT_ACCOUNT, InboxItem, InboxKind, InboxOption, InboxStatus};
 use tokio_util::sync::CancellationToken;
 
 use crate::chain_core::Core;
@@ -88,20 +99,194 @@ pub struct AccountLogin {
 }
 
 /// What the owner reads under a login item: what to do with its link, and what to give back.
-const LOGIN_DETAIL: &str = "Open the sign-in page, sign in to the Claude account to add, and type the code the page shows into the field of this item. \
+const LOGIN_DETAIL: &str = "Open the sign-in page, sign in to the Claude account, and type the code the page shows into the field of this item. \
 If your browser runs on the server's machine, signing in finishes by itself. The code goes to the sign-in and nowhere else: no agent sees it.";
+
+/// The option of an item that asks to sign an account in again: pressed, it starts the sign-in.
+pub const SIGN_IN_OPTION: &str = "sign_in";
+
+fn sign_in_option() -> InboxOption {
+    InboxOption {
+        id: SIGN_IN_OPTION.to_owned(),
+        name: "Sign in".to_owned(),
+        kind: "allow_once".to_owned(),
+    }
+}
+
+/// Whether it is an open sign-in item of account. Of an account that exists it is the one that asks to sign it in again:
+/// an Add account item names the new account its sign-in makes, which exists only once that sign-in ended.
+fn signs_in(it: &InboxItem, account: &str) -> bool {
+    it.kind == InboxKind::Login && it.status == InboxStatus::Open && it.account == account
+}
 
 impl Core {
     /// AddAccount is the owner pressing Add account: it starts adding an account and returns the inbox item that holds
     /// the link of its sign-in.
     pub async fn add_account(self: &Arc<Self>, req: Request) -> Result<InboxItem> {
-        self.act(req, "AddAccount", |o| async move { o.sign_in_new_account().await })
-            .await
+        self.act(req, "AddAccount", |o| async move {
+            o.sign_in_new_account("Add a Claude account".to_owned(), LOGIN_DETAIL.to_owned())
+                .await
+        })
+        .await
     }
 
-    /// Makes a config dir for a new account and starts its sign-in there. One sign-in runs at a time: while it is open,
-    /// asking again returns its item.
-    async fn sign_in_new_account(self: &Arc<Self>) -> Result<InboxItem> {
+    /// Asks the owner to sign in again the login account whose turn the provider refused as signed out (f): Claude Code
+    /// could not renew it (its refresh token was refused, `invalid_grant`), and only a sign-in mends that, which only he
+    /// can do (ADR-0087). One item per account, open until the account is mended: a probe that fails again while it is
+    /// open asks nothing more. A plugin's account takes a new credential and the machine's own login is signed in on the
+    /// machine: neither is asked.
+    pub(crate) async fn ask_sign_in_again(&self, account: &str, f: &wire::runtime::Failure) {
+        self.repair_sign_ins().await;
+        let Some(a) = self.account_by_id(account).filter(|a| a.kind() == AccountKind::Login) else {
+            return;
+        };
+        let assistant = match self.the_assistant() {
+            Ok(a) => a,
+            Err(e) => {
+                tracing::warn!(account, err = %e, "ask the owner to sign an account in again");
+                return;
+            }
+        };
+        let item = InboxItem {
+            id: new_id("i_"),
+            home: assistant.id,
+            card_id: assistant.card_id,
+            kind: InboxKind::Login,
+            title: format!("Sign {} in again", a.label()),
+            detail: format!(
+                "Agents no longer run on it: {}. Press Sign in to start signing it in.",
+                f.title
+            ),
+            options: vec![sign_in_option()],
+            status: InboxStatus::Open,
+            created_at: self.now(),
+            account: account.to_owned(),
+            ..InboxItem::default()
+        };
+        let id = account.to_owned();
+        let put = self
+            .store
+            .update(move |tx| -> Result<Option<InboxItem>> {
+                if tx.open_inbox()?.iter().any(|it| signs_in(it, &id)) {
+                    return Ok(None);
+                }
+                Ok(Some(tx.put_inbox(item)?))
+            })
+            .await;
+        match put {
+            Ok(Some(item)) => self.notify.inbox_updated(&item),
+            Ok(None) => {}
+            Err(e) => tracing::warn!(account, err = %e, "ask the owner to sign an account in again"),
+        }
+    }
+
+    /// Mends the open sign-in items whose sign-in no longer runs, left by a server that stopped without ending it: one
+    /// of an account that exists waits for Sign in again, one that added an account is withdrawn and its config dir
+    /// removed. Which it is, is read from the stored accounts in the same transaction, never from the accounts in use, which
+    /// a store that could not be read at start leaves at the default alone: a read that fails mends nothing and removes
+    /// nothing. Under `account_mu`, which every start of a sign-in holds, so none is caught between its item and its run.
+    pub async fn repair_sign_ins(&self) {
+        let _accounts = self.account_mu.lock().await;
+        let running: Vec<String> = self.shared().signing.values().map(|r| r.item.clone()).collect();
+        let now = self.now();
+        let repaired = self
+            .store
+            .update(move |tx| -> Result<Vec<InboxItem>> {
+                let mut repaired = Vec::new();
+                let accounts: Vec<String> = tx.accounts()?.into_iter().map(|a| a.id).collect();
+                for mut it in tx.open_inbox()? {
+                    let waits = it.link.is_empty() && !it.options.is_empty();
+                    if it.kind != InboxKind::Login || waits || running.contains(&it.id) {
+                        continue;
+                    }
+                    it.link.clear();
+                    if accounts.contains(&it.account) {
+                        it.options = vec![sign_in_option()];
+                        it.detail =
+                            "The sign-in ended when the server stopped. Press Sign in to start it again.".to_owned();
+                    } else {
+                        it.status = InboxStatus::Cancelled;
+                        it.answered_at = Some(now);
+                        it.detail =
+                            "The sign-in ended when the server stopped. Press Add account to try again.".to_owned();
+                    }
+                    repaired.push(tx.put_inbox(it)?);
+                }
+                Ok(repaired)
+            })
+            .await;
+        let repaired = match repaired {
+            Ok(repaired) => repaired,
+            Err(e) => {
+                tracing::warn!(err = %e, "mend the sign-in items a stopped server left");
+                return;
+            }
+        };
+        for it in &repaired {
+            if it.status == InboxStatus::Cancelled
+                && let Some(dirs) = &self.cfg.accounts
+            {
+                self.discard(dirs.as_ref(), &it.account).await;
+            }
+            self.notify.inbox_updated(it);
+        }
+    }
+
+    /// Closes the item that asks to sign account in again, saying why: it answers again, or it is gone.
+    pub(crate) async fn close_sign_in_again(&self, account: &str, why: &str) {
+        let (id, why, now) = (account.to_owned(), why.to_owned(), self.now());
+        let closed = self
+            .store
+            .update(move |tx| -> Result<Vec<InboxItem>> {
+                let mut closed = Vec::new();
+                for it in tx.open_inbox()? {
+                    if signs_in(&it, &id) {
+                        closed.push(tx.put_inbox(InboxItem {
+                            status: InboxStatus::Cancelled,
+                            answer: why.clone(),
+                            answered_at: Some(now),
+                            ..it
+                        })?);
+                    }
+                }
+                Ok(closed)
+            })
+            .await;
+        match closed {
+            Ok(closed) => closed.iter().for_each(|it| self.notify.inbox_updated(it)),
+            Err(e) => tracing::warn!(account, err = %e, "close the item that asks to sign an account in again"),
+        }
+    }
+
+    /// The owner pressing Sign in on the item that asks to sign an account in again: it starts the sign-in, whose link
+    /// and field the item then holds. One sign-in runs at a time.
+    pub async fn start_sign_in_again(self: &Arc<Self>, item_id: &str, by: &Actor) -> Result<()> {
+        crate::owner_acts::for_owner(crate::owner_acts::ACT_SIGN_IN_CODE, by)?;
+        let _accounts = self.account_mu.lock().await;
+        if !self.shared().signing.is_empty() {
+            return Err(Error::refused("a sign-in is running: finish it, or let it end, first"));
+        }
+        let wanted = item_id.to_owned();
+        let mut item = self.store.read(move |r| r.inbox_item(&wanted)).await?;
+        if !signs_in(&item, &item.account) || self.account_by_id(&item.account).is_none() {
+            return Err(Error::refused(format!(
+                "item {item_id} does not ask to sign an account in"
+            )));
+        }
+        let Some(dirs) = self.cfg.accounts.clone() else {
+            return Err(Error::refused("this server has no way to sign an account in"));
+        };
+        let id = new_id("a_");
+        let login = self.start_sign_in(dirs.as_ref(), &id).await?;
+        item.link = login.url();
+        item.options.clear();
+        item.detail = LOGIN_DETAIL.to_owned();
+        self.run_sign_in(dirs, id, item, login).await.map(drop)
+    }
+
+    /// Makes a config dir for a new account and starts its sign-in there, in an item of title and detail. One sign-in runs
+    /// at a time: while it is open, asking again returns its item.
+    async fn sign_in_new_account(self: &Arc<Self>, title: String, detail: String) -> Result<InboxItem> {
         let _accounts = self.account_mu.lock().await;
         let running = self.shared().signing.values().next().map(|r| r.item.clone());
         if let Some(item) = running {
@@ -118,14 +303,26 @@ impl Core {
             home: assistant.id,
             card_id: assistant.card_id,
             kind: InboxKind::Login,
-            title: "Add a Claude account".to_owned(),
-            detail: LOGIN_DETAIL.to_owned(),
+            title,
+            detail,
             status: InboxStatus::Open,
             created_at: self.now(),
             account: id.clone(),
             link: login.url(),
             ..InboxItem::default()
         };
+        self.run_sign_in(dirs, id, item, login).await
+    }
+
+    /// Stores item, which holds the link of the sign-in of the new account id, and waits for that sign-in to end in the
+    /// background (`finish_sign_in`); the caller holds `account_mu`.
+    async fn run_sign_in(
+        self: &Arc<Self>,
+        dirs: Arc<dyn AccountDirs>,
+        id: String,
+        item: InboxItem,
+        login: Arc<dyn Login>,
+    ) -> Result<InboxItem> {
         let item = match self.store.update(move |tx| tx.put_inbox(item)).await {
             Ok(item) => item,
             Err(e) => {
@@ -209,26 +406,39 @@ impl Core {
         if failure.is_some() {
             self.discard(dirs, id).await;
         }
-        self.shared().signing.remove(id);
         let wanted = item_id.to_owned();
         let mut item = match self.store.read(move |r| r.inbox_item(&wanted)).await {
             Ok(item) => item,
             Err(e) => {
+                self.shared().signing.remove(id);
                 tracing::error!(account = id, item = item_id, err = %e, "close the sign-in item");
                 return;
             }
         };
-        item.status = InboxStatus::Answered;
-        item.answered_at = Some(self.now());
         match (&failure, &kept) {
+            // the account still needs it: the item waits for the owner to start another
+            (Some(why), _) if item.account != id => {
+                item.link.clear();
+                item.options = vec![sign_in_option()];
+                item.detail = format!("The sign-in did not finish ({why}). Press Sign in to start it again.");
+            }
             (Some(why), _) => {
                 item.status = InboxStatus::Cancelled;
+                item.answered_at = Some(self.now());
                 item.detail = format!("The sign-in did not finish ({why}). Press Add account to try again.");
             }
-            (None, Some(a)) => item.answer = format!("signed in as {}", a.email),
-            (None, None) => {}
+            (None, kept) => {
+                item.status = InboxStatus::Answered;
+                item.answered_at = Some(self.now());
+                if let Some(a) = kept {
+                    item.answer = format!("signed in as {}", a.email);
+                }
+            }
         }
-        let item = match self.store.update(move |tx| tx.put_inbox(item)).await {
+        // the sign-in counts as running until its item is closed: a repair meanwhile would take it for one left behind
+        let closed = self.store.update(move |tx| tx.put_inbox(item)).await;
+        self.shared().signing.remove(id);
+        let item = match closed {
             Ok(item) => item,
             Err(e) => {
                 tracing::error!(account = id, item = item_id, err = %e, "close the sign-in item");
@@ -289,8 +499,8 @@ impl Core {
             Err(store::Error::NotFound) => return Err(Error::refused(format!("no item {item_id}"))),
             Err(e) => return Err(e.into()),
         };
-        let running = self.shared().signing.get(&item.account).cloned();
-        let Some(running) = running.filter(|r| r.item == item_id) else {
+        let running = self.shared().signing.values().find(|r| r.item == item.id).cloned();
+        let Some(running) = running else {
             return Err(Error::refused(
                 "this sign-in is no longer waiting for a code: ask the Assistant to sign the account in again",
             ));

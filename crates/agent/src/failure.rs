@@ -20,9 +20,8 @@ pub(crate) fn claude_failure(kind: &str) -> Option<FailureCategory> {
     match kind {
         "rate_limit" | "billing_error" | "account_on_hold" => Some(FailureCategory::Limit),
         "overloaded" | "server_error" => Some(FailureCategory::Service),
-        "authentication_failed" | "oauth_org_not_allowed" | "verification_required" | "cloud_credential_error" => {
-            Some(FailureCategory::Access)
-        }
+        "authentication_failed" => Some(FailureCategory::SignedOut),
+        "oauth_org_not_allowed" | "verification_required" | "cloud_credential_error" => Some(FailureCategory::Access),
         _ => None,
     }
 }

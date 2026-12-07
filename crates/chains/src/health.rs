@@ -498,8 +498,10 @@ impl Core {
         }
     }
 
-    /// Runs one probe on the account's fastest model and records whether it answered. What waited for an account
-    /// starts at once (kick) rather than at the next Tick. A probe cut short (stop) decides nothing.
+    /// Runs one probe on the account's fastest model and records whether it answered; a login it finds signed out has the
+    /// owner asked to sign it in again (`ask_sign_in_again`), and one that answers no longer asks (`close_sign_in_again`).
+    /// What waited for an account starts at once (kick) rather than at the next Tick. A probe cut short (stop) decides
+    /// nothing.
     pub async fn probe_account(&self, stop: &CancellationToken, account: &str) {
         let model = self.probe_model();
         let answered = tokio::select! {
@@ -507,7 +509,10 @@ impl Core {
             r = self.probe(account, &model) => r,
         };
         match answered {
-            Ok(()) => self.account_up(account),
+            Ok(()) => {
+                self.account_up(account);
+                self.close_sign_in_again(account, "the account answers again").await;
+            }
             Err(err) => {
                 let f = match err {
                     agent::Error::Failure(f) => f,
@@ -519,6 +524,9 @@ impl Core {
                 };
                 tracing::error!(account, err = %f, "agent health check failed");
                 self.probe_failed(account, &f);
+                if f.category == FailureCategory::SignedOut {
+                    self.ask_sign_in_again(account, &f).await;
+                }
             }
         }
         self.kick();
