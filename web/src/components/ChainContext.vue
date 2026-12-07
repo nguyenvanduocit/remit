@@ -24,7 +24,7 @@ const panels = [
 </script>
 
 <template>
-  <aside id="chain-context" class="flex min-h-0 min-w-0 flex-col border-l border-line bg-panel" aria-label="Work context" @keydown.esc.stop="$emit('close')">
+  <aside id="chain-context" class="flex min-h-0 min-w-0 flex-col border-l border-line bg-bg2" aria-label="Work context" @keydown.esc.stop="$emit('close')">
     <header class="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-2.5">
       <h2 class="text-panel-title font-semibold">Work context</h2>
       <Button variant="ghost" size="icon-sm" aria-label="Close work context" data-pane-focus @click="$emit('close')"><Icon name="x" :size="14" /></Button>
