@@ -32,7 +32,7 @@ const pickWindow = (v: unknown) => {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" class="w-44">
-        <DropdownMenuLabel class="text-xs text-mut">Time range</DropdownMenuLabel>
+        <DropdownMenuLabel inset class="text-xs text-mut">Time range</DropdownMenuLabel>
         <DropdownMenuRadioGroup :model-value="span.range" @update:model-value="pickRange">
           <DropdownMenuRadioItem v-for="r in span.ranges" :key="r.key" :value="r.key" :disabled="!r.fits" :data-range-choice="r.key">{{ r.label }}</DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
@@ -45,7 +45,7 @@ const pickWindow = (v: unknown) => {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" class="w-48">
-        <DropdownMenuLabel class="text-xs text-mut">Compare each window with the one before</DropdownMenuLabel>
+        <DropdownMenuLabel inset class="text-xs text-mut">Compare each window with the one before</DropdownMenuLabel>
         <DropdownMenuRadioGroup :model-value="span.window" @update:model-value="pickWindow">
           <DropdownMenuRadioItem v-for="w in span.windows" :key="w.key" :value="w.key" :disabled="!w.fits" :data-window-choice="w.key">{{ w.label }}</DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>

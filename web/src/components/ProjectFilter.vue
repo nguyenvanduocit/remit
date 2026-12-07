@@ -32,7 +32,7 @@ const pick = (v: unknown) => (project.value = v === '*' ? '' : String(v));
       </Button>
     </DropdownMenuTrigger>
     <DropdownMenuContent align="end" class="w-72">
-      <DropdownMenuLabel>Project</DropdownMenuLabel>
+      <DropdownMenuLabel inset>Project</DropdownMenuLabel>
       <DropdownMenuRadioGroup :model-value="project || '*'" @update:model-value="pick">
         <DropdownMenuRadioItem value="*">All projects<Badge v-if="needing.length" size="count" variant="needs" class="ml-auto" :aria-label="`${needing.length} need you`">{{ needing.length }}</Badge></DropdownMenuRadioItem>
         <DropdownMenuSeparator />

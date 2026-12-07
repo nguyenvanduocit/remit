@@ -143,10 +143,10 @@ watch(
             <DropdownMenuRadioGroup :model-value="status" @update:model-value="setStatus">
               <DropdownMenuRadioItem value="all">All statuses</DropdownMenuRadioItem>
               <DropdownMenuSeparator />
-              <DropdownMenuLabel>Objective</DropdownMenuLabel>
+              <DropdownMenuLabel inset>Objective</DropdownMenuLabel>
               <DropdownMenuRadioItem v-for="s in OBJECTIVE_STATES" :key="s" :value="s">{{ LOOK[s].label }}</DropdownMenuRadioItem>
               <DropdownMenuSeparator />
-              <DropdownMenuLabel>Key result</DropdownMenuLabel>
+              <DropdownMenuLabel inset>Key result</DropdownMenuLabel>
               <DropdownMenuRadioItem v-for="s in KEY_RESULT_STATES" :key="s" :value="s">{{ LOOK[s].label }}</DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
           </DropdownMenuContent>

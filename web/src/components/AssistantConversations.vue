@@ -41,7 +41,7 @@ async function open() {
       </Button>
     </DropdownMenuTrigger>
     <DropdownMenuContent align="start" class="w-80">
-      <DropdownMenuLabel>Conversations</DropdownMenuLabel>
+      <DropdownMenuLabel inset>Conversations</DropdownMenuLabel>
       <DropdownMenuRadioGroup :model-value="shown.card.id" @update:model-value="pick(String($event))">
         <DropdownMenuRadioItem v-for="c in view.conversations" :key="c.card.id" :value="c.card.id" :data-conversation="c.card.id">
           <span class="min-w-0 truncate">{{ nameOf(c) }}</span>

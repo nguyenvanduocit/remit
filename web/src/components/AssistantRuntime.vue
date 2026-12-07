@@ -57,7 +57,7 @@ async function change(field: 'model' | 'effort', value: unknown) {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" class="min-w-36">
-        <DropdownMenuLabel>{{ field.label }}</DropdownMenuLabel>
+        <DropdownMenuLabel inset>{{ field.label }}</DropdownMenuLabel>
         <DropdownMenuRadioGroup :model-value="card[field.key]" @update:model-value="change(field.key, $event)">
           <DropdownMenuRadioItem v-if="field.key === 'effort'" value="">{{ field.defaultLabel }}</DropdownMenuRadioItem>
           <DropdownMenuRadioItem v-for="choice in options[field.choices]" :key="choice" :value="choice">{{ choice }}</DropdownMenuRadioItem>
