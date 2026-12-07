@@ -82,7 +82,7 @@ if (traceEvent) {
   traceEvent.firings[0] = { ...traceEvent.firings[0], subscriptionId: 'sub_trace', title: 'Start the export investigation', action: 'start', chainId: 'ch_9f2c1e', outcome: 'Started the export investigation' };
 }
 const feedback = params.get('quiet') ? [] : feedbackSeed(now);
-if (traceEvent && feedback.length) feedback[0] = { ...feedback[0], home: 'ch_9f2c1e', cardId: 'ch_9f2c1e-chair' };
+if (traceEvent && feedback.length) feedback[0] = { ...feedback[0], home: 'ch_9f2c1e', cardId: 'ch_9f2c1e-eng' };
 const chains: Chain[] = [
   ...(traceEvent ? [chain('ch_9f2c1e', 'Verify the export with a real file', 'done', 600, { eventId: traceEvent.id, origin: 'event' })] : []),
   chain('busy', 'Backfill missing zone groups', 'running', 600),
