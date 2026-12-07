@@ -16,10 +16,11 @@ crate-type = ["cdylib", "rlib"]
 [features]
 # A server half of the link in the module itself, answering from a seed the page or the test hands it: vitest and the
 # verify pages run the real core with no WebTransport. The browser build leaves it out.
-fake = []
+fake = ["dep:model"]
 
 [dependencies]
 link = { path = "../link" }
+model = { path = "../model", optional = true }
 replica = { path = "../replica" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"

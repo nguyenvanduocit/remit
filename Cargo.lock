@@ -1356,6 +1356,7 @@ dependencies = [
  "futures-core",
  "js-sys",
  "link",
+ "model",
  "replica",
  "serde",
  "serde-wasm-bindgen",

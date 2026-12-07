@@ -23,7 +23,7 @@ use crate::shell::{Feed, Wire, now};
 #[serde(rename_all = "camelCase")]
 enum Answered {
     Ok(Value),
-    Err(Failure),
+    Err(Value),
 }
 
 /// What the server does with the next session a client opens.
@@ -207,9 +207,25 @@ fn read_answer(method: &str, value: &JsValue) -> Result<Payload, Failure> {
         .ok()
         .and_then(|s| s.as_string())
         .ok_or_else(|| failed("the answer is not JSON".to_owned()))?;
-    match serde_json::from_str(&text).map_err(|e| failed(format!("the answer: {e}")))? {
+    decode_answer(method, &text)
+}
+
+fn decode_answer(method: &str, text: &str) -> Result<Payload, Failure> {
+    match serde_json::from_str(text).map_err(|e| failed(format!("the answer: {e}")))? {
         Answered::Ok(value) => link::encode_answer(wire::app::read_answer(method, value)),
-        Answered::Err(failure) => Err(failure),
+        Answered::Err(mut value) => {
+            // Reuse the link failure's header; only its contract detail changes representation in fixtures.
+            let detail = value.get_mut("detail").filter(|d| d.is_object()).map(Value::take);
+            let failure: Failure = serde_json::from_value(value).map_err(|e| failed(format!("the failure: {e}")))?;
+            match detail {
+                Some(detail) => {
+                    let detail: model::FailureDetail =
+                        serde_json::from_value(detail).map_err(|e| failed(format!("the failure detail: {e}")))?;
+                    Err(failure.with_detail(&detail))
+                }
+                None => Err(failure),
+            }
+        }
     }
 }
 
@@ -323,5 +339,35 @@ impl Wire for FakeWire {
                 credential: "fake".to_owned(),
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use model::{Draft, FailureDetail};
+    use serde_json::json;
+
+    #[test]
+    fn fixture_conflicts_carry_the_same_typed_detail_as_the_real_server() {
+        let detail = FailureDetail::DraftConflict {
+            current: Draft {
+                id: "draft".to_owned(),
+                home: "home".to_owned(),
+                card_id: "card".to_owned(),
+                text: "Other page".to_owned(),
+                rev: 2,
+                ..Default::default()
+            },
+        };
+        let expected = Failure::new(ErrorCode::Conflict, "draft changed").with_detail(&detail);
+        for value in [
+            json!({ "err": { "code":"CONFLICT", "message":"draft changed", "detail": detail } }),
+            json!({ "err": expected }),
+        ] {
+            let failure = decode_answer("draft_save", &value.to_string()).unwrap_err();
+            assert_eq!(failure, expected);
+            assert_eq!(failure.detail_as::<FailureDetail>(), Some(detail.clone()));
+        }
     }
 }
