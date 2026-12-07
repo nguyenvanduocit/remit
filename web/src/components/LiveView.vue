@@ -82,10 +82,10 @@ const unseenFrom = computed(() => [...new Set(opened.events.slice(opened.events.
             <OutcomeLine v-if="it.type === 'outcome'" :decision="it.decision" />
             <RetrospectiveCard v-else-if="it.type === 'retro'" :read="it.retrospective" />
             <article v-else class="min-w-0 [contain:content]" :data-run="it.run.cardId">
-              <header class="flex items-center gap-2 text-xs">
-                <button type="button" class="flex min-h-7 min-w-0 items-center gap-2 rounded-md text-left focus-visible:-outline-offset-2" :aria-label="`Open ${nameOf(it.run.cardId)}`" @click="pick(it.run.cardId)">
-                  <AgentBadge :agent="cards.get(it.run.cardId)?.origin === 'chair' ? 'chair' : cards.get(it.run.cardId)?.agent ?? '?'" :size="22" />
-                  <b class="truncate text-[12.5px]">{{ nameOf(it.run.cardId) }}</b>
+              <header class="flex items-center gap-2">
+                <button type="button" class="flex min-w-0 items-center gap-2 rounded-md text-left focus-visible:-outline-offset-2" :aria-label="`Open ${nameOf(it.run.cardId)}`" @click="pick(it.run.cardId)">
+                  <AgentBadge :agent="cards.get(it.run.cardId)?.origin === 'chair' ? 'chair' : cards.get(it.run.cardId)?.agent ?? '?'" :size="30" aria-hidden="true" round />
+                  <span class="truncate text-meta font-medium">{{ nameOf(it.run.cardId) }}</span>
                   <AgentStandingBadge v-if="needs(it.run.cardId)" :agent="needs(it.run.cardId)!" />
                   <StatusChip v-else-if="isLive(it.run.cardId, i)" :status="cards.get(it.run.cardId)!.status" />
                 </button>

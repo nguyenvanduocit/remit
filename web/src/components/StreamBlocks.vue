@@ -147,7 +147,11 @@ const groupMs = (events: EventRead[]) => events.reduce((s, e) => s + Math.max(0,
     </Fold>
 
     <div v-else-if="b.type === 'message'" class="message">
-      <div v-if="speaker && blocks[i - 1]?.type !== 'message'" class="message-author"><AgentBadge :agent="speaker.agent" :size="22" aria-hidden="true" round /><span>{{ speaker.name }}</span><time :datetime="b.event.event.createdAt">{{ hm(b.event.event.createdAt) }}</time></div>
+      <div v-if="speaker && blocks[i - 1]?.type !== 'message'" class="message-author mb-[5px] flex items-center gap-2">
+        <AgentBadge :agent="speaker.agent" :size="30" aria-hidden="true" round />
+        <span class="text-meta font-medium">{{ speaker.name }}</span>
+        <time class="flex-none text-[11px] text-mut tabular-nums" :datetime="b.event.event.createdAt">{{ hm(b.event.event.createdAt) }}</time>
+      </div>
       <Markdown class="reply-body" type="body" :text="b.event.event.text" :chain-tab="stream.chainTab" :writing="live && isLast(i)" />
       <ReplyTeach v-if="!(live && isLast(i))" :event="b.event"><template #actions><CopyButton :text="b.event.event.text" label="Copy message" icon-only /></template></ReplyTeach>
     </div>
@@ -431,19 +435,6 @@ const groupMs = (events: EventRead[]) => events.reduce((s, e) => s + Math.max(0,
   padding: 9px 13px 11px;
   border-radius: 6px 16px 16px 16px;
   background: var(--panel);
-}
-.message-author {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin-bottom: 5px;
-  color: var(--text);
-  font-size: var(--size-meta);
-  font-weight: 650;
-}
-.message-author time {
-  color: var(--mut);
-  font-weight: 400;
 }
 /* The reply's bar (teach it, copy it) shows on the message under the pointer, or while the keyboard is on the bar, so it
    does not crowd the text it sits on. */
