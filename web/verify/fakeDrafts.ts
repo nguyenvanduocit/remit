@@ -3,7 +3,7 @@
 // to its other tabs (over a BroadcastChannel), as the server pushes it to every connection. It does what the server
 // does with a draft: a save made on the revision stored changes its words at its next one, a save made on a copy another
 // tab has saved over since (or a tab's first in a composer that holds a draft) is refused CONFLICT with the
-// draft as it is, a sent or deleted draft is ended and a save of it after is refused.
+// draft as it is, and a successful blank save ends the current revision like a send or explicit discard.
 import type { Draft, DraftGone, DraftInput } from '../src/core/generated/types.generated';
 import { draftRecord } from './records';
 
@@ -23,8 +23,10 @@ export function fakeDrafts(key: string, push: Push, seed: Draft[] = []) {
   };
   const end = (ids: string[]) => {
     const all = rows();
-    for (const r of all) if (ids.includes(r.id) && !r.ended) (r.ended = true), tell({ gone: { id: r.id, home: r.home } });
+    const ended = all.filter((r) => ids.includes(r.id) && !r.ended);
+    for (const r of ended) r.ended = true;
     keep(all);
+    for (const r of ended) tell({ gone: { id: r.id, home: r.home } });
   };
   return {
     // The chain's live drafts, oldest first: what its view carries.
@@ -43,8 +45,10 @@ export function fakeDrafts(key: string, push: Push, seed: Draft[] = []) {
         throw { code: 'CONFLICT', message: 'the draft changed on another page since this one read it: nothing was saved', detail: { kind: 'draft_conflict', current } };
       }
       const saved: Draft = held ? { ...held, text: d.text, attachments: d.attachments, rev: held.rev + 1, updatedAt: asked.updatedAt } : asked;
-      keep([...all.filter((r) => r.id !== saved.id), saved]);
-      tell({ draft: saved });
+      const blank = !saved.text.trim() && !saved.attachments.length;
+      keep([...all.filter((r) => r.id !== saved.id), blank ? { ...saved, ended: true } : saved]);
+      if (blank) tell({ gone: { id: saved.id, home: saved.home } });
+      else tell({ draft: saved });
       return saved;
     },
     draftDelete: (id: string) => (end([id]), {}),
