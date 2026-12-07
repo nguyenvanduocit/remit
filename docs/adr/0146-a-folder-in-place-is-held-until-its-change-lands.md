@@ -35,7 +35,10 @@ Option 3.
   and saying the folder is free once that change lands; the Chair subscribes and tries again.
 - **Where a version is measured from.** The chain's open checkpoint until a version of its own landed; after that the
   folder's newest landed version, whichever chain landed it (`checkpoint::measured_from`), so a chain that lands again
-  does not carry another chain's approved change in its diff.
+  does not carry another chain's approved change in its diff. In a folder that is a Git repository, what its branch
+  committed since that base (another session, the user) is folded into it: a path the version holds exactly as the
+  branch's HEAD does is not the chain's change (`checkpoint::on_branch`, `Shadow::fold`, under `refs/bases/`). Without
+  it, a chain on the shared checkout carried every commit made on master meanwhile, and its rails gate fired on them.
 
 ## Consequences
 

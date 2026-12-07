@@ -6,6 +6,7 @@
 use std::path::Path;
 
 use crate::checkpoint::{Checkpoint, Refusal, Restore, differing, parse_log, plan_restore, shadow_name};
+use crate::folder_repo::{Edit, edits, parse_ls_tree};
 use chains::git::{path_str, repo_command, stderr_of};
 
 /// How many paths one `git restore` is given: the command line has a limit.
@@ -42,6 +43,11 @@ impl Shadow {
     /// git with args over the folder, and what it printed on its output. Commits are Remit's, made with no hook and no
     /// signature; a path is a path, never a pathspec pattern.
     async fn git(&self, args: &[&str]) -> Result<String, String> {
+        self.git_with(args, &[]).await
+    }
+
+    /// git as `git` runs it, with env set besides (an index file of its own, a commit's date).
+    async fn git_with(&self, args: &[&str], env: &[(&str, &str)]) -> Result<String, String> {
         let mut all = vec![
             "--git-dir",
             &self.git_dir,
@@ -58,7 +64,9 @@ impl Shadow {
             "core.quotepath=false",
         ];
         all.extend_from_slice(args);
-        let out = repo_command(&self.dir, "git", &all)
+        let mut cmd = repo_command(&self.dir, "git", &all);
+        cmd.envs(env.iter().copied());
+        let out = cmd
             .output()
             .await
             .map_err(|err| format!("git {}: {err}", args.join(" ")))?;
@@ -162,6 +170,54 @@ impl Shadow {
             out.push('\0');
         }
         Ok(out)
+    }
+
+    /// The checkpoint that is base with paths as checkpoint to holds them: a version's base with the commits made on the
+    /// folder's branch since folded in (`checkpoint::on_branch`). It is built in an index of its own, named for this fold so
+    /// two verdicts recorded at once do not share it and the folder's checkpoints are not touched, dated as base is so the
+    /// same fold gives the same commit, and kept under `refs/bases/` so the reviewers' diff can read it as long as the
+    /// shadow lives.
+    pub async fn fold(&self, base: &str, to: &str, paths: &[String]) -> Result<String, String> {
+        let edits = edits(paths, &parse_ls_tree(&self.entries(to, paths).await?));
+        let index = format!("{}/remit-fold-{}", self.git_dir, chains::chain_core::new_id("index-"));
+        let built = self.fold_in(base, &edits, &index).await;
+        tokio::fs::remove_file(&index).await.ok();
+        let commit = built?;
+        self.git(&["update-ref", &format!("refs/bases/{commit}"), &commit]).await?;
+        Ok(commit)
+    }
+
+    async fn fold_in(&self, base: &str, edits: &[Edit], index: &str) -> Result<String, String> {
+        let idx = [("GIT_INDEX_FILE", index)];
+        self.git_with(&["read-tree", base], &idx).await?;
+        let mut puts: Vec<String> = Vec::new();
+        let mut removes: Vec<&str> = Vec::new();
+        for e in edits {
+            match e {
+                Edit::Put { path, mode, object } => puts.push(format!("{mode},{object},{path}")),
+                Edit::Remove { path } => removes.push(path),
+            }
+        }
+        for chunk in puts.chunks(PATHS_PER_RESTORE) {
+            let mut args = vec!["update-index", "--add"];
+            for p in chunk {
+                args.extend(["--cacheinfo", p.as_str()]);
+            }
+            self.git_with(&args, &idx).await?;
+        }
+        for chunk in removes.chunks(PATHS_PER_RESTORE) {
+            let mut args = vec!["update-index", "--force-remove", "--"];
+            args.extend_from_slice(chunk);
+            self.git_with(&args, &idx).await?;
+        }
+        let tree = self.git_with(&["write-tree"], &idx).await?;
+        let date = self.git(&["log", "-1", "--format=%cI", base]).await?;
+        let dated = [("GIT_AUTHOR_DATE", date.as_str()), ("GIT_COMMITTER_DATE", date.as_str())];
+        self.git_with(
+            &["commit-tree", &tree, "-p", base, "-m", "base: commits on the folder's branch"],
+            &dated,
+        )
+        .await
     }
 
     /// Writes the object of a checkpoint into the object store of the repository at repo, under the same id.

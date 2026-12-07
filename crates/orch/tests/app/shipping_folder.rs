@@ -239,6 +239,40 @@ async fn a_version_of_a_git_folder_lands_as_a_commit_on_its_branch() {
     assert!(!f.join("hook-ran").exists(), "no hook runs");
 }
 
+// A commit made on the folder's branch after the chain opened it (another session, the user) is not the chain's change:
+// the version holds only what the chain wrote, its verdict covers that same change, and it lands.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_commit_on_the_folders_branch_is_not_the_chains_change() {
+    let t = notes().await;
+    let f = t.folder.as_path();
+    std::fs::write(f.join("old.txt"), "old\n").unwrap();
+    sh(f, &["init", "-q", "-b", "main"]);
+    sh(f, &["config", "user.name", "Owner"]);
+    sh(f, &["config", "user.email", "owner@example.com"]);
+    sh(f, &["add", "-A"]);
+    sh(f, &["commit", "-q", "-m", "start"]);
+
+    t.r.o.shipping.open_repo(&t.chair, &s(f)).await.unwrap();
+    // another session commits on the branch while the chain works
+    std::fs::write(f.join("old.txt"), "old, edited by someone else\n").unwrap();
+    std::fs::write(f.join("theirs.txt"), "theirs\n").unwrap();
+    sh(f, &["add", "old.txt", "theirs.txt"]);
+    sh(f, &["commit", "-q", "-m", "someone else's work"]);
+    std::fs::write(f.join("plan.txt"), "two\n").unwrap();
+    t.r.o.shipping.land(&t.chair, Notes::landing_input()).await.unwrap();
+    let judging = t.landing(|l| l.state == LandingState::Judging).await;
+    assert_eq!(
+        judging.version.paths,
+        vec!["plan.txt".to_owned()],
+        "only the chain's own file"
+    );
+
+    t.approve().await;
+    t.landing(|l| l.id == judging.id && l.state == LandingState::Landed)
+        .await;
+    assert_eq!(sh(f, &["show", "--name-only", "--format=", "HEAD"]), "plan.txt");
+}
+
 fn opened_checkpoint(rw: &model::RepoWork) -> String {
     match &rw.place {
         model::WorkPlace::Folder { opened, .. } => opened.clone(),

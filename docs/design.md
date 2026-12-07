@@ -430,7 +430,8 @@ and the README of each crate below it.
    (`checkpoint::holds`, ADR-0146: a land running, a newest version not yet `landed`, or none): `open_repo`, `land` and
    `restore_checkpoint` refuse a folder another chain holds, naming the chain, and a chain that only watches what it
    landed holds nothing. A version is measured from the chain's open checkpoint until one of its own landed, then from the
-   folder's newest landed version, whichever chain landed it. `open_repo` also refuses the machine's root and the owner's
+   folder's newest landed version, whichever chain landed it, with what the folder's own Git branch committed since folded
+   in, so only what the chain wrote is its change. `open_repo` also refuses the machine's root and the owner's
    home. The user may keep editing it; the edits fall into
    the next checkpoint's diff. `restore_checkpoint` (the Chair's tool, and the Assistant's for the owner) writes the folder
    back to a checkpoint and takes a checkpoint of the result; it refuses, naming the file and writing nothing, when a file

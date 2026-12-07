@@ -2,7 +2,7 @@
 //! fit to open, what a checkpoint is called, where a version of its change is measured from, and what a restore writes
 //! or refuses. The git that takes and reads checkpoints is `shadow.rs`.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use model::{Chain, ChainStatus, Landing, LandingState, RepoWork, WorkPlace};
@@ -122,6 +122,18 @@ pub fn measured_from<'a>(chain_id: &str, rw: &'a RepoWork, landings: &'a [Landin
             WorkPlace::Worktree(_) => None,
         })
         .unwrap_or_default()
+}
+
+/// The paths among paths, those a version changes from its base, that the folder's own branch already holds as the
+/// version does: same mode and object at `to` (the version's checkpoint) and at the branch's HEAD, or absent from both
+/// (each from `parse_ls_tree`). They are commits made on the folder's branch after the base was taken (another session,
+/// the user), not the chain's work, and are folded into its base (`Shadow::fold`). Pure.
+pub fn on_branch(
+    paths: &[String],
+    to: &BTreeMap<String, (String, String)>,
+    head: &BTreeMap<String, (String, String)>,
+) -> Vec<String> {
+    paths.iter().filter(|p| to.get(*p) == head.get(*p)).cloned().collect()
 }
 
 /// The files `git diff --name-status -z` lists (`M\0path\0`, `A\0path\0`, `D\0path\0`), as a restore sees them: the

@@ -109,6 +109,22 @@ impl FolderRepo {
         Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned())
     }
 
+    /// What the branch's HEAD holds of paths, as `git ls-tree -z` prints it: a path it lacks is not listed, and a
+    /// repository with no commit yet holds none.
+    pub async fn entries(&self, paths: &[String]) -> Result<String, String> {
+        let Ok(head) = self.git(&["rev-parse", "-q", "--verify", "HEAD^{commit}"], None).await else {
+            return Ok(String::new());
+        };
+        let mut out = String::new();
+        for chunk in paths.chunks(PATHS_PER_CALL) {
+            let mut args = vec!["ls-tree", "-z", head.as_str(), "--"];
+            args.extend(chunk.iter().map(String::as_str));
+            out.push_str(&self.git(&args, None).await?);
+            out.push('\0');
+        }
+        Ok(out)
+    }
+
     /// Commits landing l on the branch the folder is on (or its detached HEAD): HEAD's tree with l's paths as checkpoint
     /// `l.version.from` of shadow holds them, and l's message. Gives the commit, or none when HEAD already holds them so.
     /// The user's index then shows those paths as the new HEAD has them.
@@ -214,4 +230,3 @@ impl FolderRepo {
         ))
     }
 }
-

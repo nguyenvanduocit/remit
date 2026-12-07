@@ -12,8 +12,8 @@ use model::{
 use serde::Deserialize;
 
 use crate::Shipping;
-use crate::checkpoint::{Restore, held_by, measured_from, pick, unfit_folder};
-use crate::folder_repo::FolderRepo;
+use crate::checkpoint::{Restore, held_by, measured_from, on_branch, pick, unfit_folder};
+use crate::folder_repo::{FolderRepo, parse_ls_tree};
 use crate::gate::RAILS_FILE;
 use crate::land::{Found, change_gates, last_element, path_rules};
 use crate::shadow::{Restored, Shadow};
@@ -144,8 +144,7 @@ impl Shipping {
         let from = shadow
             .checkpoint(&format!("land: {}", first_line(&s.title, 100)))
             .await?;
-        let landings = self.folder_landings(rw).await?;
-        let forked = measured_from(&chain.id, rw, &landings).to_owned();
+        let forked = self.base_of(&chain.id, rw, &shadow, &from).await?;
         let change = shadow.patch_id(&forked, &from).await?;
         if change.is_empty() {
             return Err(format!(
@@ -210,17 +209,35 @@ impl Shipping {
                 if unsaved.len() > 1 { " and others" } else { "" }
             ));
         }
-        let landings = self.folder_landings(rw).await?;
-        let forked = measured_from(chain_id, rw, &landings);
         let head = shadow.head().await?;
-        let change = shadow.patch_id(forked, &head).await?;
+        let forked = self.base_of(chain_id, rw, &shadow, &head).await?;
+        let change = shadow.patch_id(&forked, &head).await?;
         if change.is_empty() {
             return Err(format!(
                 "the folder changes nothing beyond its last approved checkpoint ({})",
-                short(forked)
+                short(&forked)
             ));
         }
         Ok(change)
+    }
+
+    /// Where the change of the folder rw, up to checkpoint to, is measured from: `measured_from`, with what the folder's own
+    /// branch committed since folded in (`checkpoint::on_branch`), so a commit another session or the user made there is
+    /// not counted as the chain's work. A folder that is not the top of a Git repository has no branch to fold.
+    async fn base_of(&self, chain_id: &str, rw: &RepoWork, shadow: &Shadow, to: &str) -> Result<String, String> {
+        let landings = self.folder_landings(rw).await?;
+        let base = measured_from(chain_id, rw, &landings).to_owned();
+        let Some(repo) = FolderRepo::at(rw.dir()).await else {
+            return Ok(base);
+        };
+        let paths = shadow.changed_paths(&base, to).await?;
+        let at_to = parse_ls_tree(&shadow.entries(to, &paths).await?);
+        let at_head = parse_ls_tree(&repo.entries(&paths).await?);
+        let committed = on_branch(&paths, &at_to, &at_head);
+        if committed.is_empty() {
+            return Ok(base);
+        }
+        shadow.fold(&base, to, &committed).await
     }
 
     /// Writes the folder the chain works in place in back to a checkpoint of it, on the word of by (the Chair, or the
