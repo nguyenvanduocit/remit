@@ -53,11 +53,19 @@ impl Core {
                     }
                     d.updated_at = now;
                     d.rev = 0;
-                    tx.put_draft(&d).map(Ok)
+                    let saved = tx.put_draft(&d)?;
+                    if saved.text.trim().is_empty() && saved.attachments.is_empty() {
+                        tx.end_drafts(std::slice::from_ref(&saved), now)?;
+                    }
+                    Ok(Ok(saved))
                 })
                 .await?
                 .map_err(|current| Error::DraftMoved(Box::new(current)))?;
-            self.notify.draft_updated(&saved);
+            if saved.text.trim().is_empty() && saved.attachments.is_empty() {
+                self.notify.draft_deleted(&saved);
+            } else {
+                self.notify.draft_updated(&saved);
+            }
             Ok(saved)
         })
         .await
@@ -136,7 +144,7 @@ fn draft_not_yours(id: &str) -> Error {
     Error::refused(format!("draft {id} is not yours"))
 }
 
-/// Refuses a draft with no id, nothing written, and one that does not say which agent it is to.
+/// Refuses a draft with no id or recipient. A blank save clears only the revision it was typed over.
 fn check_draft(d: &Draft) -> Result<()> {
     let refuse = |why: &str| Err(Error::refused(why));
     if d.id.is_empty() {
@@ -144,9 +152,6 @@ fn check_draft(d: &Draft) -> Result<()> {
     }
     if d.home.is_empty() {
         return refuse("a draft is in a chain, or for the Assistant");
-    }
-    if d.text.trim().is_empty() && d.attachments.is_empty() {
-        return refuse("a draft holds words or attachments: delete it instead");
     }
     if d.card_id.is_empty() {
         return refuse("a message is to an agent");

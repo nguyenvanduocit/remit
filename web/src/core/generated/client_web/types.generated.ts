@@ -182,6 +182,8 @@ export type KeptSend = {
 export type KeptDraft = {
   draft: unknown;
   baseRev: number;
+  /** Explicit removals awaiting save acknowledgement, retained when a conflict merges another page's additions. */
+  removedAttachments: Key[];
 };
 
 /**

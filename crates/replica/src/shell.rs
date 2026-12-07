@@ -173,6 +173,9 @@ pub struct KeptSend {
 pub struct KeptDraft {
     pub draft: Value,
     pub base_rev: i64,
+    /// Explicit removals awaiting save acknowledgement, retained when a conflict merges another page's additions.
+    #[serde(default)]
+    pub removed_attachments: Vec<Key>,
 }
 
 /// A row of a model: a record, as the server's JSON for its type, under its key.

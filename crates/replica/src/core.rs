@@ -1031,13 +1031,21 @@ impl Replica {
 
     fn edit_message(&mut self, box_: &crate::shell::MessageBox, edit: impl FnOnce(&mut wire::app::DraftInput) -> bool) {
         let mut draft = self.message_draft(box_);
-        if edit(&mut draft)
-            && let Err(failure) = self.keep_message(draft)
-        {
-            self.out.notice(Notice::CouldNot {
+        let before = draft.attachments.clone();
+        if !edit(&mut draft) {
+            return;
+        }
+        let removed = before
+            .into_iter()
+            .filter(|a| !draft.attachments.iter().any(|kept| kept.id == a.id))
+            .map(|a| a.id)
+            .collect::<Vec<_>>();
+        match self.keep_message(draft) {
+            Ok(id) => self.drafts.removed(&id, removed),
+            Err(failure) => self.out.notice(Notice::CouldNot {
                 what: What::SaveDraft,
                 failure,
-            });
+            }),
         }
     }
 
@@ -1304,6 +1312,7 @@ impl Replica {
         };
         self.drafts
             .save_answered(&mut self.calls, &mut homes, saving, result, &mut self.out);
+        self.outbox.keep_again();
     }
 
     fn chain_opened(&mut self, tab: Tab, opened: Opened) {

@@ -62,6 +62,7 @@ struct Typed {
     version: u64,
     /// The revision of the server's copy the words were typed over (0: none), which their save is made on.
     base_rev: i64,
+    removed: HashMap<Key, u64>,
 }
 
 /// A draft's save under way: which writing of which draft, the send waiting for it, and whether it deletes a draft
@@ -72,6 +73,7 @@ pub(crate) struct Saving {
     version: u64,
     send: Option<u64>,
     deleted: bool,
+    removed: HashMap<Key, u64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -175,7 +177,9 @@ impl Drafts {
         };
         let base_rev = self.typed.get(&id).map_or_else(|| homes.rev(&id), |t| t.base_rev);
         let (draft, json) = with_id(draft, json, &id);
-        self.hold(calls.now, draft, json, base_rev, out);
+        let mut removed = self.typed.get(&id).map(|t| t.removed.clone()).unwrap_or_default();
+        removed.retain(|id, _| !draft.attachments.iter().any(|a| &a.id == id));
+        self.hold(calls.now, draft, json, base_rev, removed, out);
         Ok(id)
     }
 
@@ -184,6 +188,7 @@ impl Drafts {
         self.typed.get(id).map(|t| KeptDraft {
             draft: t.json.clone(),
             base_rev: t.base_rev,
+            removed_attachments: t.removed.keys().cloned().collect(),
         })
     }
 
@@ -197,11 +202,32 @@ impl Drafts {
         }
         // A kept draft this build cannot read is dropped: its send then fails, and says so, with its words in its row.
         if let Ok(draft) = read::<DraftInput>(&kept.draft) {
-            self.hold(now, draft, kept.draft, kept.base_rev, out);
+            let removed = kept
+                .removed_attachments
+                .into_iter()
+                .map(|id| (id, self.next_version.wrapping_add(1)))
+                .collect();
+            self.hold(now, draft, kept.draft, kept.base_rev, removed, out);
         }
     }
 
-    fn hold(&mut self, now: Millis, draft: DraftInput, json: Value, base_rev: i64, out: &mut Out) {
+    pub(crate) fn removed(&mut self, id: &str, attachments: impl IntoIterator<Item = Key>) {
+        if let Some(typed) = self.typed.get_mut(id) {
+            for attachment in attachments {
+                typed.removed.insert(attachment, typed.version);
+            }
+        }
+    }
+
+    fn hold(
+        &mut self,
+        now: Millis,
+        draft: DraftInput,
+        json: Value,
+        base_rev: i64,
+        removed: HashMap<Key, u64>,
+        out: &mut Out,
+    ) {
         let id = draft.id.clone();
         self.next_version = self.next_version.wrapping_add(1);
         self.shown.put(id.clone(), (), json.clone(), None, &mut out.patches);
@@ -212,6 +238,7 @@ impl Drafts {
                 json,
                 version: self.next_version,
                 base_rev,
+                removed,
             },
         );
         self.timers.insert(id, now.saturating_add(PAUSE));
@@ -356,15 +383,12 @@ impl Drafts {
             version: typed.version,
             send,
             deleted: blank,
+            removed: typed.removed.clone(),
         };
-        if blank {
-            calls.ask(client::draft_delete(request, id.to_owned()), Purpose::DraftSave(saving));
-        } else {
-            calls.ask(
-                client::draft_save(request, typed.draft.clone(), typed.base_rev),
-                Purpose::DraftSave(saving),
-            );
-        }
+        calls.ask(
+            client::draft_save(request, typed.draft.clone(), typed.base_rev),
+            Purpose::DraftSave(saving),
+        );
         None
     }
 
@@ -382,6 +406,7 @@ impl Drafts {
             version,
             send,
             deleted,
+            removed,
         } = saving;
         let id = id.as_str();
         let saved = match result {
@@ -399,6 +424,7 @@ impl Drafts {
                     // words typed while it was saved go on from what it saved
                     if let Some(newer) = self.typed.get_mut(id) {
                         newer.base_rev = stored.rev;
+                        newer.removed.retain(|id, version| removed.get(id) != Some(version));
                     }
                     true
                 }
@@ -453,7 +479,8 @@ impl Drafts {
             return;
         };
         let text = joined(&current.text, &typed.draft.text);
-        let attachments = joined_attachments(&current.attachments, &typed.draft.attachments);
+        let mut attachments = joined_attachments(&current.attachments, &typed.draft.attachments);
+        attachments.retain(|a| !typed.removed.contains_key(&a.id));
         let (mut draft, mut json) = with_id(typed.draft, typed.json, &current.id);
         draft.text.clone_from(&text);
         draft.attachments.clone_from(&attachments);
@@ -461,7 +488,7 @@ impl Drafts {
             fields.insert("text".to_owned(), Value::String(text));
             fields.insert("attachments".to_owned(), serde_json::json!(attachments));
         }
-        self.hold(now, draft, json, current.rev, out);
+        self.hold(now, draft, json, current.rev, typed.removed, out);
     }
 
     fn save_failed(
@@ -495,11 +522,11 @@ impl Drafts {
         let left = self.forget_typed(id, out);
         homes.drop(id, out);
         if let Some(left) = left
-            && !left.draft.text.trim().is_empty()
+            && (!left.draft.text.trim().is_empty() || !left.draft.attachments.is_empty())
         {
             let fresh = calls.request().id;
             let (draft, json) = with_id(left.draft, left.json, &fresh);
-            self.hold(calls.now, draft, json, 0, out);
+            self.hold(calls.now, draft, json, 0, left.removed, out);
         }
     }
 

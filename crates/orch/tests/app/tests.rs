@@ -772,3 +772,75 @@ async fn the_project_in_focus_is_kept_by_the_server_for_every_snapshot() {
         (Some("p_shop"), Some(by), "the owner: let's work on the shop")
     );
 }
+
+#[tokio::test]
+async fn a_blank_draft_save_checks_revision_before_clearing_concurrent_attachments() {
+    let r = rig();
+    let core = &r.o.core;
+    core.ensure_assistant().await.unwrap();
+    let card = core.assistant_card().await.unwrap();
+    let reference = model::AttachmentRef {
+        id: "concurrent".to_owned(),
+        media_type: "text/plain".to_owned(),
+        name: "c.txt".to_owned(),
+    };
+    core.put_attachment(
+        reference.id.clone(),
+        card.home.clone(),
+        model::Attachment {
+            name: reference.name.clone(),
+            media_type: reference.media_type.clone(),
+            data: "Qw==".to_owned(),
+        },
+    )
+    .await
+    .unwrap();
+    let original = core
+        .save_draft(
+            owner("original"),
+            model::Draft {
+                id: "clear_me".to_owned(),
+                home: card.home.clone(),
+                card_id: card.id,
+                text: "Original words".to_owned(),
+                ..Default::default()
+            },
+            0,
+        )
+        .await
+        .unwrap();
+    let mut concurrent = original.clone();
+    concurrent.attachments.push(reference.clone());
+    let concurrent = core
+        .save_draft(owner("concurrent"), concurrent, original.rev)
+        .await
+        .unwrap();
+    let mut blank = original.clone();
+    blank.text.clear();
+    let error = core
+        .save_draft(owner("stale_clear"), blank.clone(), original.rev)
+        .await
+        .unwrap_err();
+    assert!(matches!(error, orch::chains::Error::DraftMoved(ref current) if current.attachments == vec![reference]));
+    let id = original.id.clone();
+    assert_eq!(r.o.store.read(move |s| s.draft(&id)).await.unwrap(), concurrent);
+    let cleared = core.save_draft(owner("clear"), blank, concurrent.rev).await.unwrap();
+    assert!(cleared.text.is_empty() && cleared.attachments.is_empty());
+    let id = original.id.clone();
+    assert!(matches!(
+        r.o.store.read(move |s| s.draft(&id)).await,
+        Err(store::Error::NotFound)
+    ));
+    assert_eq!(
+        core.save_draft(owner("clear"), original.clone(), concurrent.rev)
+            .await
+            .unwrap(),
+        cleared,
+        "replaying a successful clear returns its original result"
+    );
+    assert!(
+        core.save_draft(owner("late"), original, cleared.rev).await.is_err(),
+        "a delayed save cannot revive the cleared draft"
+    );
+    assert!(r.told.all().iter().any(|s| s == "draft clear_me deleted"));
+}

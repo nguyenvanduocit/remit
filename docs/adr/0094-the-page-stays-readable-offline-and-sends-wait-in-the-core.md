@@ -46,7 +46,14 @@ moment; a lost link is one more reason it is not current, not a reason to hide i
   writes those words and enqueues the existing outbox row in one turn. A shell can send before a worker has returned
   the id of its preceding `Write`; it reads the input at the action instead of waiting for a model round trip.
   A box dispatches in order: the next message saves after its preceding send consumes the stored draft;
-  other agents dispatch independently. This adds no browser queue, server RPC, authentication bypass or stored shape.
+  other agents dispatch independently. This adds no browser queue, server RPC or authentication bypass.
+  Explicit attachment removals remain versioned deltas until their save is acknowledged. A conflict merges remote
+  additions while excluding those removed refs; re-adding a ref cancels its removal. An older save acknowledgement
+  clears only the deltas it saved, preserving later removals. The existing kept draft carries these deltas across
+  reload, and save answers refresh that kept image. A blank autosave uses the same revision-checked save path:
+  the server saves and ends that blank revision in one transaction, notifying deletion. A stale blank save returns
+  the current draft for rebase, preserving concurrent attachments; only explicit Discard uses unconditional deletion.
+  This changes no server schema or attachment ownership.
 - **Replayed once.** A try whose answer never came (the session went) waits for the next session and goes with the same
   request id, so the server, which answers a request id it has seen as it did the first time (`orch::request`), acts once.
   A timeout fails the row but keeps its id for Try again; only a failure the server answered gets a new id.
@@ -79,3 +86,4 @@ moment; a lost link is one more reason it is not current, not a reason to hide i
 - Every action that changes something (beyond the composer's) should be disabled with its reason while offline: a shared
   `offlineWhy` on the Button the actions use, done by the web-ui wave that restyles these screens.
 - A new message destination needs its own typed variant and the same server authorization; channel actions never lift pause/stop rails.
+- If draft-save hardening is requested, its authenticated writer check and revision boundary are the seam for payload-size and request-rate controls; this change adds neither.

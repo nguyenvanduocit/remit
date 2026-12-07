@@ -359,3 +359,225 @@ fn new_composer_edits_do_not_change_the_attachments_of_a_pending_send() {
     assert_eq!(second.text, "Second");
     assert_eq!(second.attachments, vec![attachment("b")]);
 }
+
+fn save_reply(
+    core: &mut Replica,
+    acceptor: link::Conn,
+    result: Result<model::Draft, Failure>,
+    while_saving: impl FnOnce(&mut Replica),
+) -> link::Conn {
+    core.calls.now = core.calls.now.saturating_add(crate::drafts::PAUSE);
+    core.drafts.tick(&mut core.calls, false, &mut core.out);
+    let mut pair = link::memory::Pair::new(core.calls.conn.take().unwrap(), acceptor);
+    let incoming = pair
+        .acceptor_events
+        .iter()
+        .find_map(|e| match e {
+            Event::Call { id, method, .. } if method == "draft_save" => Some(*id),
+            _ => None,
+        })
+        .expect("a draft save reaches the server");
+    while_saving(core);
+    pair.acceptor
+        .reply(incoming, result.map(|draft| link::Payload::encode(&draft).unwrap()));
+    pair.settle();
+    let (id, result) = std::mem::take(&mut pair.dialer_events)
+        .into_iter()
+        .find_map(|e| match e {
+            Event::Answer { id, result } => Some((id, result)),
+            _ => None,
+        })
+        .unwrap();
+    core.calls.conn = Some(pair.dialer);
+    let (Purpose::DraftSave(saving), _, result) = core.calls.settled(id, result).unwrap() else {
+        panic!("draft reply")
+    };
+    core.draft_answered(saving, result);
+    pair.acceptor
+}
+
+fn remove(core: &mut Replica, box_: &MessageBox, id: &str) {
+    core.ask(
+        1,
+        Ask::RemoveMessageAttachment {
+            r#box: box_.clone(),
+            id: id.to_owned(),
+        },
+    );
+}
+
+fn add(core: &mut Replica, box_: &MessageBox, id: &str) {
+    core.ask(
+        1,
+        Ask::AddMessageAttachment {
+            r#box: box_.clone(),
+            attachment: attachment(id),
+        },
+    );
+}
+
+#[test]
+fn typed_conflict_preserves_removal_and_concurrent_addition() {
+    for home in ["agent", "assistant"] {
+        for readd in [false, true] {
+            let admitted = link::memory::Pair::admitted(link::Config::default(), &[wire::app::CAPABILITY], &[]);
+            let mut core = replica();
+            core.calls.conn = Some(admitted.dialer);
+            let box_ = MessageBox {
+                home: home.to_owned(),
+                card_id: "card".to_owned(),
+            };
+            core.ask(
+                1,
+                Ask::WriteMessage {
+                    r#box: box_.clone(),
+                    text: "Fresh words".to_owned(),
+                },
+            );
+            add(&mut core, &box_, "a");
+            add(&mut core, &box_, "b");
+            remove(&mut core, &box_, "a");
+            if readd {
+                add(&mut core, &box_, "a");
+                remove(&mut core, &box_, "b");
+            } else {
+                add(&mut core, &box_, "a");
+                remove(&mut core, &box_, "a");
+            }
+            let local = core.message_draft(&box_);
+            // Reload retains the explicit delta, rather than interpreting every absent remote ref as a removal.
+            let kept = core.drafts.kept(&local.id).unwrap();
+            core.drafts.restore(
+                core.calls.now,
+                serde_json::from_value(json!(kept)).unwrap(),
+                &mut core.out,
+            );
+            let current = model::Draft {
+                id: local.id,
+                home: home.to_owned(),
+                card_id: "card".to_owned(),
+                text: "Fresh words".to_owned(),
+                attachments: vec![attachment("a"), attachment("b"), attachment("c")],
+                rev: 2,
+                ..Default::default()
+            };
+            let failure = Failure::new(ErrorCode::Conflict, "another page edited")
+                .with_detail(&model::FailureDetail::DraftConflict { current });
+            let _acceptor = save_reply(&mut core, admitted.acceptor, Err(failure), |_| {});
+            let actual = core.message_draft(&box_);
+            assert_eq!(
+                actual.attachments,
+                vec![attachment(if readd { "a" } else { "b" }), attachment("c")]
+            );
+            assert_eq!(actual.text, "Fresh words");
+        }
+    }
+}
+
+#[test]
+fn an_old_save_ack_keeps_a_newer_removal_but_releases_its_own_delta() {
+    let admitted = link::memory::Pair::admitted(link::Config::default(), &[wire::app::CAPABILITY], &[]);
+    let mut core = replica();
+    core.calls.conn = Some(admitted.dialer);
+    let box_ = composer_box();
+    core.ask(
+        1,
+        Ask::WriteMessage {
+            r#box: box_.clone(),
+            text: "Words".to_owned(),
+        },
+    );
+    add(&mut core, &box_, "a");
+    add(&mut core, &box_, "b");
+    remove(&mut core, &box_, "a");
+    let local = core.message_draft(&box_);
+    let saved = model::Draft {
+        id: local.id.clone(),
+        home: local.home,
+        card_id: local.card_id,
+        text: local.text,
+        attachments: vec![attachment("b")],
+        rev: 1,
+        ..Default::default()
+    };
+    let acceptor = save_reply(&mut core, admitted.acceptor, Ok(saved), |core| {
+        add(core, &box_, "a");
+        remove(core, &box_, "a");
+        remove(core, &box_, "b");
+        add(core, &box_, "d");
+    });
+    let delta = core.drafts.kept(&local.id).unwrap().removed_attachments;
+    assert_eq!(delta.len(), 2);
+    assert!(delta.contains(&"a".to_owned()) && delta.contains(&"b".to_owned()));
+    let saved = model::Draft {
+        id: local.id.clone(),
+        home: "home".to_owned(),
+        card_id: "card".to_owned(),
+        text: "Words".to_owned(),
+        attachments: vec![attachment("d")],
+        rev: 2,
+        ..Default::default()
+    };
+    let _acceptor = save_reply(&mut core, acceptor, Ok(saved), |core| {
+        core.ask(
+            1,
+            Ask::WriteMessage {
+                r#box: box_.clone(),
+                text: "Newer words".to_owned(),
+            },
+        );
+    });
+    assert!(core.drafts.kept(&local.id).unwrap().removed_attachments.is_empty());
+    assert_eq!(core.message_draft(&box_).text, "Newer words");
+}
+
+#[test]
+fn removing_the_last_attachment_still_saves_with_cas_before_rebasing() {
+    let admitted = link::memory::Pair::admitted(link::Config::default(), &[wire::app::CAPABILITY], &[]);
+    let mut core = replica();
+    core.calls.conn = Some(admitted.dialer);
+    let box_ = composer_box();
+    add(&mut core, &box_, "a");
+    remove(&mut core, &box_, "a");
+    let local = core.message_draft(&box_);
+    let current = model::Draft {
+        id: local.id,
+        home: local.home,
+        card_id: local.card_id,
+        attachments: vec![attachment("a"), attachment("c")],
+        rev: 2,
+        ..Default::default()
+    };
+    let failure = Failure::new(ErrorCode::Conflict, "another page added C")
+        .with_detail(&model::FailureDetail::DraftConflict { current });
+    let _acceptor = save_reply(&mut core, admitted.acceptor, Err(failure), |_| {});
+    assert_eq!(core.message_draft(&box_).attachments, vec![attachment("c")]);
+}
+
+#[test]
+fn a_new_attachment_added_while_a_blank_save_ends_the_old_draft_survives() {
+    let admitted = link::memory::Pair::admitted(link::Config::default(), &[wire::app::CAPABILITY], &[]);
+    let mut core = replica();
+    core.calls.conn = Some(admitted.dialer);
+    let box_ = composer_box();
+    add(&mut core, &box_, "a");
+    remove(&mut core, &box_, "a");
+    let blank = core.message_draft(&box_);
+    let saved = model::Draft {
+        id: blank.id.clone(),
+        home: blank.home,
+        card_id: blank.card_id,
+        rev: 1,
+        ..Default::default()
+    };
+    let acceptor = save_reply(&mut core, admitted.acceptor, Ok(saved), |core| add(core, &box_, "d"));
+    let _acceptor = save_reply(
+        &mut core,
+        acceptor,
+        Err(Failure::new(ErrorCode::Ended, "draft was cleared")),
+        |_| {},
+    );
+    let latest = core.message_draft(&box_);
+    assert_ne!(latest.id, blank.id);
+    assert_eq!(latest.attachments, vec![attachment("d")]);
+}
