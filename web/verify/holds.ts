@@ -136,7 +136,7 @@ createApp({
   render: () =>
     h(TooltipProvider, { delayDuration: 300 }, () =>
       h('div', { class: 'flex h-screen flex-col' }, [
-        h(TopBar, { toReview: 1 }),
+        h(TopBar),
         h('div', { class: 'flex min-h-0 flex-1' }, [
           ...(inbox ? [h('aside', { class: 'w-[400px] flex-none overflow-auto border-r border-line bg-bg2 p-3', 'aria-label': 'Waits for you', 'data-inbox': '' }, [h(InboxCallout, { item: heldItem })])] : []),
           h('div', { class: 'flex min-w-0 flex-1 flex-col' }, [h(RouterView)]),

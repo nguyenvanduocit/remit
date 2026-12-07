@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { useEventListener, useResizeObserver } from '@vueuse/core';
+import { useRoute } from 'vue-router';
 import { useBoard } from '../board';
-import { useNewChain } from '../nav';
+import { defaultTab, useNewChain } from '../nav';
+import { projectOf, standingOf } from '../catalog';
 import { session } from '../session';
 import BoardColumn from './BoardColumn.vue';
+import ChainStandingBadge from './ChainStandingBadge.vue';
+import Ago from './Ago.vue';
 import Icon from './Icon.vue';
 import PageTabs from './PageTabs.vue';
 import SearchBox from './SearchBox.vue';
@@ -16,7 +20,7 @@ import { Button } from '@/components/ui/button';
 // what blocks an agent first, longest wait first; each card says how soon, why and since when),
 // what runs, what waits (to check back, or on people's replies), what is queued, what is done, and last what was put away.
 // What waits for you from no chain (files a deleted chain left, the idle watchdog) is in the first column too; what the
-// Assistant asks is with that agent, not here. The search and the project in focus (ProjectFilter, in the top bar) narrow every column. A card opens its chain, with the column that holds it beside it (BoardSidebar).
+// Assistant asks is with that agent, not here. Search and project scope narrow every column. A card opens its chain beside the work navigator.
 //
 // The board shows as many whole columns as the window holds (never one cut at its edge) and snaps to a column as it scrolls;
 // at the edge where columns lie out of view, a fade and a button name them and bring the next one in. A window too narrow for
@@ -24,6 +28,9 @@ import { Button } from '@/components/ui/button';
 // is scrolled is view state of the page, kept by the browser as any scroll is, not in the URL.
 const { columns, query, more } = useBoard(() => true);
 const { show: startWork } = useNewChain();
+const route = useRoute();
+const allWork = computed(() => route.query.list === '1');
+const rows = computed(() => columns.value.flatMap((col) => col.chains));
 
 const strip = ref<HTMLElement>();
 const first = ref(0);
@@ -63,22 +70,40 @@ function goTo(i: number) {
         </Tip>
       </template>
     </PageTabs>
-    <nav ref="switcher" class="switcher gap-1 overflow-x-auto px-pane pt-2.5" aria-label="Board columns" data-switcher>
-      <Button v-for="(col, i) in columns" :key="col.key" size="sm" :variant="i === first ? 'secondary' : 'ghost'" class="flex-none" :aria-current="i === first ? 'true' : undefined" @click="goTo(i)">
-        {{ col.label }}<Badge variant="quiet" size="count">{{ col.count }}</Badge>
-      </Button>
-    </nav>
-    <div class="relative flex min-h-0 flex-1">
-      <div ref="strip" class="strip grid min-h-0 flex-1 grid-flow-col gap-gutter overflow-x-auto px-pane max-[640px]:px-pane-narrow pt-2.5 pb-3.5" data-strip>
-        <BoardColumn v-for="col in columns" :key="col.key" class="rounded-lg bg-bg2 p-2" :column="col" @more="more(col.key)" />
-      </div>
-      <div v-if="before.length" class="cue left-0" data-cue="before">
-        <Tip :text="`Out of view: ${names(before)}`"><Button variant="outline" size="icon-sm" :aria-label="`Show the column before: ${before.at(-1)?.label}`" @click="goTo(first - 1)"><Icon name="chevron-left" /></Button></Tip>
-      </div>
-      <div v-if="after.length" class="cue right-0" data-cue="after">
-        <Tip :text="`Out of view: ${names(after)}`"><Button variant="outline" size="icon-sm" :aria-label="`Show the next column: ${after[0]?.label}`" @click="goTo(first + 1)"><Icon name="chevron-right" /></Button></Tip>
+    <div v-if="allWork" class="min-h-0 flex-1 overflow-auto px-pane py-4 max-[640px]:px-pane-narrow" data-work-list>
+      <ul class="mx-auto max-w-[1040px] divide-y divide-line rounded-lg border border-line bg-panel" aria-label="All work">
+        <li v-for="chain in rows" :key="chain.id">
+          <RouterLink class="grid gap-x-4 gap-y-1 px-4 py-3 text-text no-underline hover:bg-panel2 md:grid-cols-[minmax(0,2fr)_minmax(110px,1fr)_minmax(0,1fr)_max-content] md:items-center" :to="{ name: 'chain', params: { id: chain.id, tab: defaultTab }, query: { q: query || undefined } }">
+            <strong class="min-w-0 font-semibold [overflow-wrap:anywhere]">{{ chain.title }}</strong>
+            <ChainStandingBadge class="justify-self-start" :standing="standingOf(chain.id)" />
+            <span class="truncate text-xs text-mut">{{ projectOf(standingOf(chain.id).project)?.name }}</span>
+            <Ago :at="chain.updatedAt" class="text-xs text-mut" />
+          </RouterLink>
+        </li>
+        <li v-if="!rows.length" class="p-4 text-sm text-mut">{{ query ? 'No work matches this search.' : 'No work in this workspace yet.' }}</li>
+      </ul>
+      <div class="mx-auto mt-3 flex max-w-[1040px] flex-wrap gap-2">
+        <Button v-for="column in columns.filter((col) => col.hidden > 0)" :key="column.key" variant="outline" size="sm" @click="more(column.key)">More {{ column.label.toLowerCase() }}</Button>
       </div>
     </div>
+    <template v-else>
+      <nav ref="switcher" class="switcher gap-1 overflow-x-auto px-pane pt-2.5" aria-label="Board columns" data-switcher>
+        <Button v-for="(col, i) in columns" :key="col.key" size="sm" :variant="i === first ? 'secondary' : 'ghost'" class="flex-none" :aria-current="i === first ? 'true' : undefined" @click="goTo(i)">
+          {{ col.label }}<Badge variant="quiet" size="count">{{ col.count }}</Badge>
+        </Button>
+      </nav>
+      <div class="relative flex min-h-0 flex-1">
+        <div ref="strip" class="strip grid min-h-0 flex-1 grid-flow-col gap-gutter overflow-x-auto px-pane max-[640px]:px-pane-narrow pt-2.5 pb-3.5" data-strip>
+          <BoardColumn v-for="col in columns" :key="col.key" class="rounded-lg bg-bg2 p-2" :column="col" @more="more(col.key)" />
+        </div>
+        <div v-if="before.length" class="cue left-0" data-cue="before">
+          <Tip :text="`Out of view: ${names(before)}`"><Button variant="outline" size="icon-sm" :aria-label="`Show the column before: ${before.at(-1)?.label}`" @click="goTo(first - 1)"><Icon name="chevron-left" /></Button></Tip>
+        </div>
+        <div v-if="after.length" class="cue right-0" data-cue="after">
+          <Tip :text="`Out of view: ${names(after)}`"><Button variant="outline" size="icon-sm" :aria-label="`Show the next column: ${after[0]?.label}`" @click="goTo(first + 1)"><Icon name="chevron-right" /></Button></Tip>
+        </div>
+      </div>
+    </template>
   </section>
 </template>
 

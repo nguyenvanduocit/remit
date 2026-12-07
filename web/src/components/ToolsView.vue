@@ -54,7 +54,7 @@ const waiting = computed(() => (source.value ? waitingFor(catalog.inbox, source.
         <Badge variant="quiet">{{ plural(source.tools.length, 'tool') }}</Badge>
       </span>
     </template>
-    <PageBody v-if="source">
+    <PageBody v-if="source" tabindex="0" role="region" aria-label="Tool source details">
       <!-- The cards fill the page; wide enough (two cards of a readable width), they stand two abreast, each its own height. -->
       <div class="@container">
         <PageGrid>

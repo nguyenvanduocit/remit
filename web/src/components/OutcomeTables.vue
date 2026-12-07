@@ -29,7 +29,7 @@ const usage = [
         </TabsList>
       </template>
       <TabsContent value="roles">
-        <Table class="text-[12.5px]">
+        <Table class="text-[12.5px]" tabindex="0" role="region" aria-label="Outcomes by role">
           <TableHeader>
             <TableRow><TableHead class="pl-4">Role</TableHead><TableHead :class="num">Agents</TableHead><TableHead :class="num">Failed</TableHead><TableHead :class="num">Turns</TableHead><TableHead :class="num">Accepted</TableHead><TableHead :class="num">Sent back</TableHead><TableHead :class="num">Approved</TableHead><TableHead :class="num" class="pr-4">Changes asked</TableHead></TableRow>
           </TableHeader>
@@ -42,7 +42,7 @@ const usage = [
         </Table>
       </TabsContent>
       <TabsContent value="models">
-        <Table class="text-[12.5px]">
+        <Table class="text-[12.5px]" tabindex="0" role="region" aria-label="Outcomes by model">
           <TableHeader>
             <TableRow><TableHead class="pl-4">Model</TableHead><TableHead :class="num">Agents</TableHead><TableHead :class="num">Failed</TableHead><TableHead :class="num" class="pr-4">Turns</TableHead></TableRow>
           </TableHeader>
@@ -55,7 +55,7 @@ const usage = [
         </Table>
       </TabsContent>
       <TabsContent value="kinds">
-        <Table class="text-[12.5px]">
+        <Table class="text-[12.5px]" tabindex="0" role="region" aria-label="Outcomes by kind">
           <TableHeader>
             <TableRow><TableHead class="pl-4">Kind</TableHead><TableHead :class="num">Chains</TableHead><TableHead :class="num">Goal checked</TableHead><TableHead :class="num">Passed first</TableHead><TableHead :class="num">Reviewed</TableHead><TableHead :class="num">Reworked</TableHead><TableHead :class="num">Landed</TableHead><TableHead :class="num">Taken back</TableHead><TableHead :class="num" class="pr-4">On the way</TableHead></TableRow>
           </TableHeader>
@@ -68,7 +68,7 @@ const usage = [
         </Table>
       </TabsContent>
       <TabsContent v-for="u in usage" :key="u.value" :value="u.value">
-        <Table class="text-[12.5px]">
+        <Table class="text-[12.5px]" tabindex="0" role="region" :aria-label="u.label">
           <TableHeader>
             <TableRow><TableHead class="pl-4">{{ u.head }}</TableHead><TableHead :class="num">Calls</TableHead><TableHead :class="num">Failed</TableHead><TableHead :class="num">Agents</TableHead><TableHead :class="num" class="pr-4">Chains</TableHead></TableRow>
           </TableHeader>

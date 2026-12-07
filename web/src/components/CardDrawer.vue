@@ -13,7 +13,7 @@ import AgentDrawer from './AgentDrawer.vue';
 // the drawer's own box to message the agent goes until the panel closes: one chat is live at a time, and none sits behind the other.
 // A caller's buttons for the agent go in `actions` (a mentor's Accept and Decline).
 // `readOnly`: no box to message it (a mentor whose help is not accepted).
-const props = defineProps<{ view: ChainView; card: Card; readOnly?: boolean }>();
+const props = defineProps<{ view: ChainView; card: Card; readOnly?: boolean; workspace?: boolean }>();
 const { open: assistantOpen } = useAssistant();
 const chair = computed(() => props.card.id === props.view.chain.chain.chairId);
 const decisions = computed(() => props.view.decisions.map((d) => d.decision).filter((d) => chair.value || d.cardId === props.card.id));
@@ -30,5 +30,5 @@ const events = useCardEvents(() => props.card.id);
 </script>
 
 <template>
-  <AgentDrawer :card="card" :name="agentName(card)" :chair="chair" :agent="agentOf(card.id)" :events="events" :status="opened.status" :waiting="waitingOn(card.id)" :judged="judged" :decisions="decisions" panel-key="panel" :composer="!readOnly && !assistantOpen" :earlier="hasEarlier(card.id) ? () => loadEarlier(card.id) : undefined"><template v-if="$slots.actions" #actions><slot name="actions" /></template></AgentDrawer>
+  <AgentDrawer :card="card" :name="agentName(card)" :chair="chair" :agent="agentOf(card.id)" :events="events" :status="opened.status" :waiting="waitingOn(card.id)" :judged="judged" :decisions="decisions" panel-key="panel" :workspace="workspace" :composer="!readOnly && !assistantOpen" :earlier="hasEarlier(card.id) ? () => loadEarlier(card.id) : undefined"><template v-if="$slots.actions" #actions><slot name="actions" /></template></AgentDrawer>
 </template>

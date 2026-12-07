@@ -13,6 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadio
 // Narrowing never hides what waits for him: the button counts the chains that need him outside the tab's project (in another, or in none), and each
 // project in the menu counts its own (the board's column that waits for him, each chain's project as the server names it).
 // With no project defined and none picked, nothing shows.
+defineProps<{ workspace?: boolean }>();
 const project = useProjectPick();
 const needing = computed(() => catalog.board?.columns.find((c) => c.key === 'needs')?.chains ?? []);
 const needsIn = (id: string) => needing.value.filter((c) => standingOf(c).project === id).length;
@@ -25,10 +26,10 @@ const pick = (v: unknown) => (project.value = v === '*' ? '' : String(v));
 </script>
 
 <template>
-  <DropdownMenu v-if="catalog.projects.length || project">
+  <DropdownMenu v-if="workspace || catalog.projects.length || project">
     <DropdownMenuTrigger as-child>
-      <Button class="flex-none" :variant="project ? 'secondary' : 'outline'" size="sm" :aria-label="[`Project: ${project ? name : 'all'}`, needsElsewhere ? `${needsElsewhere} need you outside it` : ''].filter(Boolean).join(', ')" data-project-filter>
-        <Icon name="project" :size="13" /><span v-if="project" class="max-w-32 truncate">{{ name }}</span><Badge v-if="needsElsewhere" size="count" variant="needs" data-needs-elsewhere>{{ needsElsewhere }}</Badge>
+      <Button class="min-w-0" :class="workspace ? 'h-12 flex-1 justify-between px-2 text-left' : 'flex-none'" :variant="workspace ? 'ghost' : project ? 'secondary' : 'outline'" size="sm" :aria-label="[`Project: ${project ? name : 'all'}`, needsElsewhere ? `${needsElsewhere} need you outside it` : ''].filter(Boolean).join(', ')" data-project-filter>
+        <template v-if="workspace"><span class="grid min-w-0 gap-0.5"><strong>Remit</strong><span class="truncate text-xs font-normal text-mut">{{ project ? name : 'All projects' }}</span></span><Icon name="chevron-down" :size="12" /></template><template v-else><Icon name="project" :size="13" /><span v-if="project" class="max-w-32 truncate">{{ name }}</span></template><Badge v-if="needsElsewhere" size="count" variant="needs" data-needs-elsewhere>{{ needsElsewhere }}</Badge>
       </Button>
     </DropdownMenuTrigger>
     <DropdownMenuContent align="end" class="w-72">

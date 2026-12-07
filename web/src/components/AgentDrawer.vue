@@ -45,6 +45,7 @@ const props = withDefaults(
     panelKey: string;
     deliver?: Deliver;
     composer?: boolean;
+    workspace?: boolean;
     earlier?: () => void;
     decisionsNew?: number;
     status?: Freshness; // how current its stream is
@@ -95,34 +96,36 @@ watch(() => props.card.id, () => void follow(), { immediate: true });
 </script>
 
 <template>
-  <aside class="flex min-h-0 min-w-0 flex-1 flex-col bg-bg2" :aria-label="name">
-    <CardHeader v-model:tab="tab" :card="card" :chair="chair" :agent="agent" :decided="chair || decisions.length > 0 || !!$slots.decisions" :decisions-new="decisionsNew" @context="goToContext" @needs="goToWaiting"><template v-if="$slots.title" #title><slot name="title" /></template><template #actions><slot name="actions" /></template></CardHeader>
+  <component :is="workspace ? 'section' : 'aside'" class="flex min-h-0 min-w-0 flex-1 flex-col" :class="workspace ? 'bg-bg' : 'bg-panel'" :aria-label="workspace ? `${name} workspace` : name">
+    <CardHeader v-if="!workspace" v-model:tab="tab" :card="card" :chair="chair" :agent="agent" :decided="chair || decisions.length > 0 || !!$slots.decisions" :decisions-new="decisionsNew" @context="goToContext" @needs="goToWaiting"><template v-if="$slots.title" #title><slot name="title" /></template><template #actions><slot name="actions" /></template></CardHeader>
     <ModelStatus v-if="status && tab === 'activity'" :status="status" />
     <div class="relative flex min-h-0 flex-1 flex-col">
-      <div ref="body" class="flex-1 overflow-auto px-pane py-4 max-[640px]:px-pane-narrow [contain:content]" @scroll="onScroll">
-        <template v-if="tab === 'decisions'"><slot name="decisions"><CardDecisions :decisions="decisions" /></slot></template>
-        <CardActivity v-if="tab === 'activity'" :key="card.id" :card="card" :chair="chair" :events="events" :agent="agent" :waiting="waiting" :judged="judged" :earlier="earlier" />
-        <PendingSends v-if="tab === 'activity' && composer" class="mt-3" :pending="pending" />
-        <template v-if="tab === 'plan'">
-          <AgentPlan v-if="card.plan?.length" :plan="card.plan" :title="card.deliverable" />
-          <EmptyState v-else>No plan yet.</EmptyState>
-        </template>
-        <template v-if="tab === 'session'">
-          <CardSession :card="card" />
-          <ContextDetails v-model:reveal="revealContext" class="mt-4" :card="card" />
-          <CardTelemetry :card="card" />
-        </template>
-        <template v-if="tab === 'memory'">
-          <AgentMemory v-if="agent.remembers" :card-id="card.id" :name="name" :view-key="`${panelKey}Memory`" :employee="card.employee" />
-          <EmptyState v-else>{{ name }} keeps no memory: it is no employee's.</EmptyState>
-        </template>
-        <div v-if="questions.length" ref="questionList" class="mt-3 grid gap-2">
-          <details v-for="item in questions" :key="item.id" class="min-w-0 rounded-md bg-panel">
-            <summary class="cursor-pointer rounded-md px-3 py-2 text-sm font-semibold text-text">
-              <span class="inline-block max-w-[90%] truncate align-middle">{{ item.title }}</span>
-            </summary>
-            <InboxCallout :item="item" />
-          </details>
+      <div ref="body" class="min-h-0 flex-1 overflow-auto px-pane py-4 max-[640px]:px-pane-narrow [contain:content]" @scroll="onScroll">
+        <div :class="workspace ? 'mx-auto w-full max-w-[800px] py-2 md:py-4' : undefined">
+          <template v-if="tab === 'decisions'"><slot name="decisions"><CardDecisions :decisions="decisions" /></slot></template>
+          <CardActivity v-if="tab === 'activity'" :key="card.id" :card="card" :chair="chair" :events="events" :agent="agent" :waiting="waiting" :judged="judged" :earlier="earlier" />
+          <PendingSends v-if="tab === 'activity' && composer" class="mt-3" :pending="pending" />
+          <template v-if="tab === 'plan'">
+            <AgentPlan v-if="card.plan?.length" :plan="card.plan" :title="card.deliverable" />
+            <EmptyState v-else>No plan yet.</EmptyState>
+          </template>
+          <template v-if="tab === 'session'">
+            <CardSession :card="card" />
+            <ContextDetails v-model:reveal="revealContext" class="mt-4" :card="card" />
+            <CardTelemetry :card="card" />
+          </template>
+          <template v-if="tab === 'memory'">
+            <AgentMemory v-if="agent.remembers" :card-id="card.id" :name="name" :view-key="`${panelKey}Memory`" :employee="card.employee" />
+            <EmptyState v-else>{{ name }} keeps no memory: it is no employee's.</EmptyState>
+          </template>
+          <div v-if="questions.length" ref="questionList" class="mt-3 grid gap-2">
+            <details v-for="item in questions" :key="item.id" class="min-w-0 rounded-md bg-panel">
+              <summary class="cursor-pointer rounded-md px-3 py-2 text-sm font-semibold text-text">
+                <span class="inline-block max-w-[90%] truncate align-middle">{{ item.title }}</span>
+              </summary>
+              <InboxCallout :item="item" />
+            </details>
+          </div>
         </div>
       </div>
       <JumpToLatest v-if="tab === 'activity' && !stuck" class="absolute right-4 bottom-3" :unseen="unseen" @click="follow" />
@@ -130,8 +133,10 @@ watch(() => props.card.id, () => void follow(), { immediate: true });
     <div v-if="otherRequests.length" ref="pinned" class="flex max-h-[45%] flex-none flex-col gap-2 overflow-auto border-t border-line px-3 py-2.5" data-pinned-asks>
       <InboxCallout v-for="item in otherRequests" :key="item.id" :item="item" />
     </div>
-    <CardComposer v-if="composer" :card="card" :name="name" :chair="chair" :agent="agent" :deliver="deliver" @sent="follow">
-      <template v-if="$slots.composerOptions" #options><slot name="composerOptions" /></template>
-    </CardComposer>
-  </aside>
+    <div v-if="composer" class="shrink-0" :class="workspace ? 'mx-auto w-full max-w-[824px] pb-2' : undefined">
+      <CardComposer :card="card" :name="name" :chair="chair" :agent="agent" :deliver="deliver" :stop-in-header="workspace" @sent="follow">
+        <template v-if="$slots.composerOptions" #options><slot name="composerOptions" /></template>
+      </CardComposer>
+    </div>
+  </component>
 </template>

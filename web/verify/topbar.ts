@@ -50,7 +50,7 @@ fakeServer({ appSnapshot: () => snapshotOf({ chains: chains.map((c) => chainRead
 
 const router = createRouter({ history: createMemoryHistory(), routes: blankRoutes });
 await router.push(params.get('at') ?? '/board');
-createApp({ render: () => h(TooltipProvider, { delayDuration: 300 }, () => h(TopBar, { toReview: idle ? 0 : 2 })) })
+createApp({ render: () => h(TooltipProvider, { delayDuration: 300 }, () => h(TopBar)) })
   .use(router)
   .provide(apiKey, api)
   .mount('#app');

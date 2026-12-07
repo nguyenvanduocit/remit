@@ -9,7 +9,15 @@ import { carryLayers } from './nav';
 // and what the agents say about it; Signals is what Remit hears and what it does about it (the signals, the subscriptions to
 // them, an event signal's rules among them, and the events that came in, whichever way); Crew is who works and what they are made of (the employees, the mentors, how their lineages fare in duels, the playbooks, the agents, the skills);
 // Integrations is what Remit reaches out through and what reaches in (the tools, the plugins, the Claude accounts, the keys of the outside agents that start chains).
-export type Area = 'work' | 'results' | 'signals' | 'crew' | 'integrations';
+export const areas = [
+  { id: 'work', label: 'Work', icon: 'list', first: 'board' },
+  { id: 'results', label: 'Results', icon: 'chart', first: 'outcomes' },
+  { id: 'signals', label: 'Signals', icon: 'signal', first: 'signals' },
+  { id: 'crew', label: 'Crew', icon: 'crew', first: 'employees' },
+  { id: 'integrations', label: 'Integrations', icon: 'source', first: 'tools' },
+] as const;
+
+export type Area = (typeof areas)[number]['id'];
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -25,7 +33,7 @@ declare module 'vue-router' {
 }
 
 export const routes: RouteRecordRaw[] = [
-  { path: '/', redirect: { name: 'board' } },
+  { path: '/', redirect: { name: 'board', query: { list: '1' } } },
   { path: '/board', name: 'board', meta: { area: 'work', tab: 'Board' }, component: () => import('./components/BoardView.vue') },
   { path: '/at-work', name: 'atWork', meta: { area: 'work', tab: 'At work' }, component: () => import('./components/AtWorkView.vue') },
   { path: '/queues', name: 'queues', meta: { area: 'work', tab: 'Merge queues' }, component: () => import('./components/QueuesView.vue') },

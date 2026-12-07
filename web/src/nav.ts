@@ -1,7 +1,7 @@
 // View state that lives in the address, so reload, back and shared links land on the same screen.
 import { computed, watch, type ComputedRef, type WritableComputedRef } from 'vue';
 import { useRoute, useRouter, type LocationQuery, type RouteLocationNormalizedGeneric, type RouteLocationRaw } from 'vue-router';
-import { useSinglePane } from './panels';
+import { useMediaQuery } from '@vueuse/core';
 import { listedChain } from './catalog';
 import { projectIn } from './focus';
 import type { Where } from './core/generated/types.generated';
@@ -42,13 +42,13 @@ export function useSettle(param: string, first: () => string | undefined): void 
 export function useSelected(): WritableComputedRef<string> {
   const route = useRoute();
   const router = useRouter();
-  const single = useSinglePane();
   return computed({
     get: () => (typeof route.query.card === 'string' ? route.query.card : 'chair'),
     set: (id) => {
-      const location = { query: { ...route.query, card: id === 'chair' && !single.value ? undefined : id, panel: undefined } };
-      if (single.value) void router.push(location);
-      else void router.replace(location);
+      void router.push({
+        params: { ...route.params, tab: 'live' },
+        query: { ...route.query, card: id, panel: undefined, context: route.query.context === '0' ? '0' : undefined, workview: undefined, list: undefined },
+      });
     },
   });
 }
@@ -70,12 +70,25 @@ export function useNewChain() {
 export function useAssistant() {
   const route = useRoute();
   const router = useRouter();
-  const open = computed(() => route.query.assistant !== undefined);
+  const open = computed(() => typeof route.query.assistant === 'string');
   const conversation = computed(() => given(route.query.assistantCard));
   const show = () => void router.push({ query: { ...route.query, assistant: '1' } });
   const close = () => void router.replace({ query: { ...route.query, assistant: undefined, assistantCard: undefined, assistantPanel: undefined } });
   const pick = (cardId: string | undefined) => void router.replace({ query: { ...route.query, assistant: '1', assistantCard: cardId } });
   return { open, conversation, show, close, pick, toggle: () => (open.value ? close() : show()) };
+}
+
+// The work context and Assistant share the right pane on desktop and replace the workspace below it.
+export function useWorkContext() {
+  const route = useRoute();
+  const router = useRouter();
+  const compact = useMediaQuery('(width < 1280px)');
+  const { open: assisting } = useAssistant();
+  const open = computed(() => route.name === 'chain' && !assisting.value && (route.query.context === '1' || (!compact.value && route.query.context !== '0')));
+  const only = computed(() => open.value && compact.value);
+  const show = () => void router.push({ query: { ...route.query, assistant: undefined, assistantCard: undefined, assistantPanel: undefined, context: '1' } });
+  const close = () => void router.replace({ query: { ...route.query, context: '0' } });
+  return { compact, open, only, close, toggle: () => open.value ? close() : show() };
 }
 
 // The layers that stay open over every view (the query keys that open them, and that say what they show).
@@ -88,9 +101,10 @@ const PROJECT = 'project';
 // undefined to go as asked.
 type At = Pick<RouteLocationNormalizedGeneric, 'path' | 'query' | 'hash'>;
 export function carryLayers(to: At, from: At): RouteLocationRaw | undefined {
-  const keys = to.path === from.path ? [PROJECT] : [...LAYERS, PROJECT];
+  const keys = to.path === from.path || from.query.nav === '1' || (from.path.startsWith('/chains/') && from.query.list === '1') ? [PROJECT] : [...LAYERS, PROJECT];
   const carried: LocationQuery = {};
   for (const key of keys) if (from.query[key] !== undefined && to.query[key] === undefined) carried[key] = from.query[key];
+  if (to.path !== from.path && from.query.nav === '0' && to.query.nav === undefined) carried.nav = '0';
   if (!Object.keys(carried).length) return undefined;
   return { path: to.path, query: { ...to.query, ...carried }, hash: to.hash };
 }

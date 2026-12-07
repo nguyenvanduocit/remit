@@ -239,7 +239,7 @@ const fake = fakeServer({
 const router = createRouter({ history: createMemoryHistory(), routes });
 Object.assign(window, { router });
 await router.push({ name: params.get('tab') === 'subscriptions' ? 'subscriptions' : 'signals' });
-createApp({ render: () => h(TooltipProvider, { delayDuration: 300 }, () => h('div', { class: 'flex h-screen flex-col' }, [h(TopBar, { toReview: 0 }), h('main', { id: 'main', class: 'flex min-h-0 flex-1 flex-col' }, [h(RouterView)]), h(Toaster)])) })
+createApp({ render: () => h(TooltipProvider, { delayDuration: 300 }, () => h('div', { class: 'flex h-screen flex-col' }, [h(TopBar), h('main', { id: 'main', class: 'flex min-h-0 flex-1 flex-col' }, [h(RouterView)]), h(Toaster)])) })
   .use(router)
   .provide(apiKey, api)
   .mount('#app');

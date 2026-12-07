@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, useTemplateRef } from 'vue';
 import { useRoute } from 'vue-router';
 import { catalog } from '../catalog';
 import { routes, type Area } from '../router';
 import { Badge } from '@/components/ui/badge';
+import { workspaceNavigation } from '../panels';
 
 // The pages one top-bar entry stands for, as a strip of links: the routes of that area that carry a `tab` (router.ts), in
 // their order; a page under one of them (`under`) marks its link. They are navigation, not tabs of one page: each a link to its page (middle-click and Ctrl-click work, the open one
@@ -13,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 // failed firing (SignalBoard.held).
 const props = defineProps<{ group: Area }>();
 const route = useRoute();
+const hasNavigator = inject(workspaceNavigation, false);
 const pages = routes.filter((r) => r.meta?.area === props.group && r.meta.tab).map((r) => ({ name: String(r.name), label: String(r.meta?.tab) }));
 const waiting = computed<Partial<Record<string, number>>>(() => ({ subscriptions: catalog.signals?.held }));
 const current = computed(() => route.meta.under ?? String(route.name));
@@ -41,8 +43,8 @@ let focusHandedOn = false;
 </script>
 
 <template>
-  <div ref="root" class="flex flex-wrap items-center gap-x-4 border-b border-line bg-bg2 px-pane max-[640px]:px-pane-narrow">
-    <nav class="flex h-10 min-w-0 max-w-full items-stretch gap-4 overflow-x-auto" aria-label="Pages">
+  <div v-if="!hasNavigator || $slots.end" ref="root" class="flex flex-wrap items-center gap-x-4 border-b border-line bg-bg2 px-pane max-[640px]:px-pane-narrow">
+    <nav v-if="!hasNavigator" class="flex h-10 min-w-0 max-w-full items-stretch gap-4 overflow-x-auto" aria-label="Pages">
       <RouterLink
         v-for="p in pages"
         :key="p.name"

@@ -1,0 +1,38 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { useRoute } from 'vue-router';
+import { catalog, feedbackUnread } from '../catalog';
+import { useAssistant } from '../nav';
+import { areas } from '../router';
+import Icon from './Icon.vue';
+import Tip from './Tip.vue';
+import { Button } from '@/components/ui/button';
+
+const route = useRoute();
+const { open: assisting, toggle: toggleAssistant } = useAssistant();
+const area = computed(() => route.meta.area ?? 'work');
+const counts = computed(() => ({ work: catalog.board?.needsYou ?? 0, results: feedbackUnread.value, signals: 0, crew: 0, integrations: 0 }));
+</script>
+
+<template>
+  <nav class="rail flex min-h-0 flex-col items-center gap-2 border-r border-line bg-bg2 py-2" aria-label="Areas">
+    <RouterLink :to="{ name: 'board', query: { list: '1' } }" class="brand flex h-10 w-10 shrink-0 items-center justify-center rounded-lg font-semibold text-blue-text" aria-label="Remit home">R</RouterLink>
+    <Tip v-for="entry in areas" :key="entry.id" :text="entry.label">
+      <RouterLink :to="{ name: entry.first, query: entry.id === 'work' ? { list: '1' } : {} }"
+        class="area relative flex size-10 shrink-0 items-center justify-center rounded-md text-text2 hover:bg-panel3"
+        :aria-current="area === entry.id ? 'page' : undefined"
+        :aria-label="counts[entry.id] ? `${entry.label}, ${counts[entry.id]} ${entry.id === 'work' ? 'need you' : 'unread'}` : entry.label"
+        :data-area="entry.id">
+        <Icon :name="entry.icon" :size="18" />
+        <span v-if="counts[entry.id]" class="absolute top-0.5 right-0.5 size-1.5 rounded-full bg-orange" />
+      </RouterLink>
+    </Tip>
+    <Button variant="ghost" size="icon" class="mt-auto min-h-10 w-10" :aria-pressed="assisting" aria-label="Assistant" @click="toggleAssistant()"><Icon name="spark" :size="18" /></Button>
+  </nav>
+
+</template>
+
+<style scoped>
+.rail { grid-area: rail; }
+.area[aria-current='page'] { color: var(--text); background: var(--panel3); }
+</style>

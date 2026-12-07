@@ -11,7 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { onComposerKey } from '../composerKeys';
 import { cardOf } from '../openChain';
 import { agentName } from '../ui';
-import ReasonDialog from './ReasonDialog.vue';
+import StopAgent from './StopAgent.vue';
 import { session } from '../session';
 import Icon from './Icon.vue';
 import Tip from './Tip.vue';
@@ -27,7 +27,7 @@ import Spinner from './Spinner.vue';
 // Claude Code spawned runs inside its parent's process and takes no message of its own: it says to talk to the parent, and
 // keeps its Stop.
 type Deliver = (draftId: string, delivery: Delivery) => Call;
-const props = defineProps<{ card: Card; name: string; chair: boolean; agent: AgentStanding; deliver?: Deliver }>();
+const props = defineProps<{ card: Card; name: string; chair: boolean; agent: AgentStanding; deliver?: Deliver; stopInHeader?: boolean }>();
 const emit = defineEmits<{ sent: [] }>();
 const deliver: Deliver = (draftId, delivery) => (props.deliver ? props.deliver(draftId, delivery) : { method: 'card_prompt', args: { draftId, delivery } });
 const act = useAct();
@@ -89,15 +89,6 @@ function sendAs(how: Delivery = props.agent.sendDelivery ?? 'queue') {
 // With the link down a message still goes (when it is back); what acts on the agent now cannot, and says why.
 const down = computed(() => session.blocked);
 const saysId = useId();
-// Stop shows when the server lets the owner stop the agent, and asks first, with what a stop does in the server's words
-// (`agent.stopSays`, empty when he may not) and a why (the same question as a seat's Stop on the At work page).
-const confirmStop = ref(false);
-const stopping = ref(false);
-async function stop(why: string) {
-  stopping.value = true;
-  if (await act('cardStop', [props.card.id, why], 'Agent stopped')) confirmStop.value = false;
-  stopping.value = false;
-}
 </script>
 
 <template>
@@ -106,7 +97,7 @@ async function stop(why: string) {
     <span v-else-if="can('restart')" class="text-xs text-mut">{{ name }} has no session to resume.</span>
     <span v-else class="text-xs text-mut">{{ name }} takes no more messages.</span>
     <Tip v-if="can('restart')" :text="down ?? `Start ${name} again`"><Button variant="outline" size="sm" class="aria-disabled:cursor-not-allowed aria-disabled:opacity-50" :aria-disabled="!!down" @click="down || act('cardRestart', [card.id], 'Restarting')">Restart</Button></Tip>
-    <Tip v-if="agent.stopSays" :text="down ?? agent.stopSays"><Button variant="destructive" size="sm" class="aria-disabled:cursor-not-allowed aria-disabled:opacity-50" :aria-disabled="!!down" @click="down || (confirmStop = true)">Stop agent…</Button></Tip>
+    <StopAgent v-if="!stopInHeader && agent.stopSays" :card-id="card.id" :name="name" :reason="agent.stopSays" variant="destructive" />
   </div>
   <div v-else class="border-t border-line px-3 pt-2.5 pb-2" data-composer>
     <div
@@ -140,9 +131,7 @@ async function stop(why: string) {
           <Button variant="ghost" size="icon-sm" class="text-mut" aria-label="Attach files" data-attach @click="picker?.click()"><Icon name="paperclip" :size="14" /></Button>
         </Tip>
         <slot name="options" />
-        <Tip v-if="agent.stopSays" :text="down ?? agent.stopSays">
-          <Button variant="ghost" size="sm" class="text-mut hover:bg-red-tint hover:text-red-text aria-disabled:cursor-not-allowed aria-disabled:opacity-50 dark:hover:bg-red-tint" :aria-disabled="!!down" :data-down="!!down || undefined" @click="down || (confirmStop = true)"><Icon name="stop" :size="12" />Stop agent…</Button>
-        </Tip>
+        <StopAgent v-if="!stopInHeader && agent.stopSays" :card-id="card.id" :name="name" :reason="agent.stopSays" variant="ghost" />
         <!-- In the button row, which is always there, so the words coming and going with a turn never move the page. -->
         <span v-if="agent.onSend" :id="saysId" class="flex min-w-0 flex-auto items-center gap-1.5 px-1 text-[11.5px] text-mut" :title="agent.onSend" data-on-send><Icon class="flex-none" name="clock" :size="12" /><span class="truncate">{{ agent.onSend }}</span></span>
         <div class="ml-auto flex flex-wrap justify-end gap-1.5" data-sends>
@@ -159,7 +148,6 @@ async function stop(why: string) {
       </div>
     </div>
   </div>
-  <ReasonDialog v-model:open="confirmStop" :title="`Stop ${name}?`" :description="agent.stopSays" verb="Stop agent" busy="Stopping…" :running="stopping" @confirm="stop" />
 </template>
 
 <style scoped>

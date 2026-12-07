@@ -353,6 +353,7 @@ function moveChain(id: string, status: 'paused' | 'running', why: string) {
   const before = chains[index];
   const action = status === 'paused' ? 'pause' : 'resume';
   if (!offered(before).asks.includes(action)) throw new Error(`Chain ${id} cannot ${action}`);
+  calls.push(status === 'paused' ? { chainPause: id, why } : { chainResume: id, why });
   const chain = { ...before, status, rev: before.rev + 1 };
   chains[index] = chain;
   const standingIndex = standings.findIndex((st) => st.chainId === id);
