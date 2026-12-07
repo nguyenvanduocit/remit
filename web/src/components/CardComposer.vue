@@ -101,7 +101,7 @@ const saysId = useId();
   </div>
   <div v-else class="px-3 pt-2.5 pb-2" data-composer>
     <div
-      class="rounded-2xl border border-line3 bg-panel2 transition-colors focus-within:border-blue"
+      class="rounded-[20px] border border-line3 bg-panel2 transition-colors focus-within:border-blue"
       @dragover.prevent
       @drop.prevent="onDrop"
     >

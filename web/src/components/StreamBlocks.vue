@@ -9,6 +9,7 @@ import Markdown from './Markdown.vue';
 import type { EventRead } from '../core/generated/types.generated';
 import Tip from './Tip.vue';
 import AgentMessage from './AgentMessage.vue';
+import AgentBadge from './AgentBadge.vue';
 import BlockView from './BlockView.vue';
 import ReplyTeach from './ReplyTeach.vue';
 import TurnLine from './TurnLine.vue';
@@ -29,7 +30,7 @@ import { Button } from '@/components/ui/button';
 
 // One card's stream, folded. `live` marks the card as still working, so its newest
 // thought stays open and its newest message carries a caret.
-const props = defineProps<{ blocks: Block[]; live: boolean; compact?: boolean; speaker?: string }>();
+const props = defineProps<{ blocks: Block[]; live: boolean; compact?: boolean; speaker?: { name: string; agent: string } }>();
 
 const open = ref<Record<string, boolean>>({}); // runs of steps, turns' steps, tool groups and tool rows the owner opened
 // What the owner sent is a chat bubble (ownerSent); bootstrap prompts and lifecycle notes fold into one line. The owner's
@@ -147,8 +148,8 @@ const groupMs = (events: EventRead[]) => events.reduce((s, e) => s + Math.max(0,
       <Markdown type="quiet" class="mt-1" :text="b.event.event.text" :writing="live && isLast(i)" />
     </Fold>
 
-    <div v-else-if="b.type === 'message'" class="message">
-      <div v-if="speaker && blocks[i - 1]?.type !== 'message'" class="message-author"><span>{{ speaker }}</span><time :datetime="b.event.event.createdAt">{{ hm(b.event.event.createdAt) }}</time></div>
+    <div v-else-if="b.type === 'message'" class="message" :class="{ 'chat-reply': speaker }">
+      <div v-if="speaker && blocks[i - 1]?.type !== 'message'" class="message-author"><AgentBadge :agent="speaker.agent" :size="22" aria-hidden="true" round /><span>{{ speaker.name }}</span><time :datetime="b.event.event.createdAt">{{ hm(b.event.event.createdAt) }}</time></div>
       <Markdown type="body" :text="b.event.event.text" :chain-tab="stream.chainTab" :writing="live && isLast(i)" />
       <ReplyTeach v-if="!(live && isLast(i))" :event="b.event"><template #actions><CopyButton :text="b.event.event.text" label="Copy message" icon-only /></template></ReplyTeach>
     </div>
@@ -425,6 +426,14 @@ const groupMs = (events: EventRead[]) => events.reduce((s, e) => s + Math.max(0,
 .message {
   position: relative;
   margin: 6px 0;
+}
+.chat-reply {
+  width: fit-content;
+  max-width: 100%;
+  margin: 8px 0 12px;
+  padding: 9px 13px 11px;
+  border-radius: 6px 16px 16px 16px;
+  background: var(--panel);
 }
 .message-author {
   display: flex;

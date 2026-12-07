@@ -37,7 +37,7 @@ const failure = computed(() => props.waiting.some((i) => i.kind === 'error'));
 <template>
   <Callout v-if="!chair && card.why" tone="note" class="mb-2.5"><template #title>Why this agent is here</template><Markdown type="quiet" :text="card.why" /></Callout>
   <ShowMore v-if="older || earlier" class="mb-2.5" @click="showOlder">{{ older ? `Show older (${older})` : 'Show older activity' }}</ShowMore>
-  <StreamBlocks :blocks="shown" :live="busy" :speaker="agentName(card)" />
+  <StreamBlocks :blocks="shown" :live="busy" :speaker="{ name: agentName(card), agent: card.agent }" />
   <div v-if="(busy || card.status === 'starting') && !feedShowsIt && !endsOnAsk" class="typing" :class="doingText(agent.doingTone) || 'text-mut'"><LiveDot :live="agent.doingTone === 'busy'" />{{ agent.doing }}</div>
   <EmptyState v-if="!shown.length">No activity yet: what the agent does shows here as it works.</EmptyState>
   <Callout v-if="card.error && !failure" tone="error" class="mt-3">

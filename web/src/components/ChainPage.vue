@@ -3,6 +3,7 @@ import { computed, ref, watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { standingOf } from '../catalog';
 import { defaultTab } from '../nav';
+import { workspaceContext } from '../panels';
 import { actorName } from '../stream';
 import { useStream } from '../streamContext';
 import { clockAt } from '../ui';
@@ -112,7 +113,7 @@ const detail = computed(() => {
         </template>
       </ResizablePanel>
       <ResizableHandle v-if="$slots.context && !contextOnly" aria-label="Resize work context" />
-      <ResizablePanel v-if="$slots.context" :order="2" class="flex min-w-0" :class="{ 'basis-full!': contextOnly }" size-unit="px" :default-size="286" :min-size="280" :max-size="360">
+      <ResizablePanel v-if="$slots.context" :order="2" class="flex min-w-0" :class="{ 'basis-full!': contextOnly }" v-bind="contextOnly ? {} : workspaceContext">
         <slot name="context" />
       </ResizablePanel>
     </ResizablePanelGroup>

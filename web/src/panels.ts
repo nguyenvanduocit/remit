@@ -5,6 +5,7 @@ export const useNarrowViewport = () => useMediaQuery('(width < 900px)');
 export const singlePane = Symbol() as InjectionKey<Ref<boolean>>;
 export const useSinglePane = () => inject(singlePane, useNarrowViewport, true);
 export const workspaceNavigation: InjectionKey<true> = Symbol('workspaceNavigation');
+export const workspaceContext = { sizeUnit: 'px', defaultSize: 320, minSize: 280, maxSize: 360 } as const;
 
 // Move focus when changing panes removes the control that opened the next one.
 export function usePaneFocus(pane: Ref<string>, root: Ref<HTMLElement | null | undefined>) {

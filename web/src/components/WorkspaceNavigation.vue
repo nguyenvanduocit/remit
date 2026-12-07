@@ -77,11 +77,11 @@ function chainLink(id: string) {
         <ul class="grid grid-cols-[minmax(0,1fr)] gap-1.5" aria-label="Chains">
           <li v-for="chain in work" :key="chain.id" class="min-w-0">
             <RouterLink class="work-link" :to="chainLink(chain.id)" :aria-current="route.params.id === chain.id && route.name === 'chain' ? 'page' : undefined">
+              <strong class="line-clamp-2 text-sm font-semibold [overflow-wrap:anywhere]">{{ chain.title }}</strong>
               <span class="flex items-center justify-between gap-1">
                 <ChainStandingBadge :standing="standingOf(chain.id)" />
                 <Ago class="shrink-0 text-xs text-mut" :at="chain.updatedAt" />
               </span>
-              <strong class="truncate text-sm font-semibold">{{ chain.title }}</strong>
               <span v-if="standingOf(chain.id).project" class="truncate text-xs text-mut">{{ projectOf(standingOf(chain.id).project)?.name }}</span>
               <span v-if="activeSeats.get(chain.id)?.doing" class="truncate text-xs text-mut" :title="activeSeats.get(chain.id)?.doing">{{ activeSeats.get(chain.id)?.name }} · {{ activeSeats.get(chain.id)?.doing }}</span>
             </RouterLink>

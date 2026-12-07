@@ -17,7 +17,7 @@ import { assistant } from '../assistant';
 import { said } from '../banner';
 import { ask } from '../replica';
 import { session } from '../session';
-import { assistantColumn, DETAILS_MIN_WIDTH, listSidebar, singlePane, useNarrowViewport, workspaceNavigation } from '../panels';
+import { DETAILS_MIN_WIDTH, listSidebar, singlePane, useNarrowViewport, workspaceContext, workspaceNavigation } from '../panels';
 import AssistantPanel from './AssistantPanel.vue';
 import CommandPalette from './CommandPalette.vue';
 import KeysHelp from './KeysHelp.vue';
@@ -73,9 +73,8 @@ const { width: workspaceWidth } = useElementSize(workspace);
 const { open: creating, close: closeNew } = useNewChain();
 const { open: assisting, show: showAssistant, toggle: toggleAssistant } = useAssistant();
 const { compact: compactViewport, open: contextShown, toggle: toggleContext } = useWorkContext();
-const assistantPane = { ...assistantColumn, defaultSize: 286, minSize: 280, maxSize: 360 };
 // The splitter resolves its pixel constraints when the second pane registers. The navigator's initial layout must be measured first.
-const showsAssistant = computed(() => assisting.value && !!assistant.view && (compactViewport.value || workspaceWidth.value > DETAILS_MIN_WIDTH + assistantPane.minSize));
+const showsAssistant = computed(() => assisting.value && !!assistant.view && (compactViewport.value || workspaceWidth.value > DETAILS_MIN_WIDTH + workspaceContext.minSize));
 const assistantOnly = computed(() => compactViewport.value && showsAssistant.value);
 const navigatorOnly = computed(() => single.value && (route.query.nav === '1' || (route.name === 'chain' && route.query.list === '1')));
 const navigatorVisible = computed(() => single.value ? navigatorOnly.value : !compactViewport.value || route.query.nav !== '0');
@@ -163,7 +162,7 @@ useWaitNotifications();
       <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:border focus:border-line focus:bg-panel focus:px-3 focus:py-1.5 focus:text-text" @click.prevent="navigatorOnly ? frame?.querySelector<HTMLElement>('[data-pane-focus]')?.focus() : assistantOnly ? assistantContent?.focus() : main?.focus()">Skip to content</a>
       <WorkspaceRail v-if="!single" />
       <ResizablePanelGroup class="workspace-main min-h-0 min-w-0" direction="horizontal">
-        <ResizablePanel v-show="navigatorVisible" id="workspace-list" :order="1" class="flex" :class="{ 'basis-full!': navigatorOnly }" size-unit="px" :default-size="compactViewport ? 212 : 236" :min-size="196" :max-size="320">
+        <ResizablePanel v-show="navigatorVisible" id="workspace-list" :order="1" class="flex" :class="{ 'basis-full!': navigatorOnly }" size-unit="px" :default-size="compactViewport ? 264 : 320" :min-size="220" :max-size="352">
           <WorkspaceNavigation :narrow="single" @close="closeNavigator" />
         </ResizablePanel>
         <ResizableHandle v-if="navigatorVisible && !single" aria-label="Resize workspace navigation" />
@@ -183,7 +182,7 @@ useWaitNotifications();
               </ResizablePanel>
               <template v-if="showsAssistant">
                 <ResizableHandle v-if="!assistantOnly" aria-label="Resize the Assistant" />
-                <ResizablePanel id="shell-assistant" :order="2" class="flex" :class="{ 'basis-full!': assistantOnly }" v-bind="assistantOnly ? {} : assistantPane">
+                <ResizablePanel id="shell-assistant" :order="2" class="flex" :class="{ 'basis-full!': assistantOnly }" v-bind="assistantOnly ? {} : workspaceContext">
                   <main v-if="assistantOnly" id="main" ref="assistantContent" tabindex="-1" class="flex min-w-0 flex-1" aria-label="Assistant"><AssistantPanel :view="assistant.view!" /></main>
                   <AssistantPanel v-else :view="assistant.view!" />
                 </ResizablePanel>

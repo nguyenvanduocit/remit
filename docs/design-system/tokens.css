@@ -5,7 +5,7 @@
 :root{
   color-scheme:dark; /* the browser's own parts (scrollbars, form controls, autofill) draw dark with it */
   /* surfaces, lines and text, darkest to lightest */
-  --bg:#252931; --bg2:#20242b; --panel:#2b3039; --panel2:#303640; --panel3:#3c4555; --line:#404755; --line2:#505a6c;
+  --bg:#262a31; --bg2:#20242a; --panel:#323740; --panel2:#363c48; --panel3:#3c4555; --line:#414854; --line2:#505a6c;
   --line3:#8590a4; /* the edge of a field the owner types into: 3:1 on every surface one sits on (WCAG 1.4.11) */
   --rule:#383e49; /* the faint dashed rules between rows */
   --text:#edf0f5; --text2:#ccd3df; --mut:#bbc4d2; --faint:#b2bccb;
