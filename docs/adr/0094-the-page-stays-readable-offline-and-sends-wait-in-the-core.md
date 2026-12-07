@@ -39,6 +39,11 @@ moment; a lost link is one more reason it is not current, not a reason to hide i
   (`Pending`: where it shows, its words, its drafts, its status) and gives it a request id then. With no session it is
   `waiting` ("goes out when the connection is back", and the banner counts them); with one it saves its drafts and is
   asked (`going`), `slow` after 500 ms (the only time "Sending…" shows), `sent` for 2.5 s once taken, then gone.
+- **A message captures its input atomically.** `Ask::SendMessage` carries the current input and a typed Card or
+  Assistant destination (including delivery and the Assistant's page context). The core resolves the draft id,
+  writes those words and enqueues the existing outbox row in one turn. A shell can send before a worker has returned
+  the id of its preceding `Write`; it reads the input at the action instead of waiting for a model round trip.
+  This adds no browser queue, server RPC, authentication bypass or stored shape.
 - **Replayed once.** A try whose answer never came (the session went) waits for the next session and goes with the same
   request id, so the server, which answers a request id it has seen as it did the first time (`orch::request`), acts once.
   A timeout fails the row but keeps its id for Try again; only a failure the server answered gets a new id.
@@ -70,3 +75,4 @@ moment; a lost link is one more reason it is not current, not a reason to hide i
 - Sends should outlive a closed tab: keep them in `localStorage`, one entry per tab that a page loaded later adopts.
 - Every action that changes something (beyond the composer's) should be disabled with its reason while offline: a shared
   `offlineWhy` on the Button the actions use, done by the web-ui wave that restyles these screens.
+- A new message destination needs its own typed variant and the same server authorization; channel actions never lift pause/stop rails.

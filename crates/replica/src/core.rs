@@ -370,7 +370,13 @@ impl Replica {
             Ask::ReadArchived => page.archived.read_next(&mut self.calls),
             Ask::OpenRepo { repo } => page.repo.open_one(&mut self.calls, repo, &mut self.out),
             Ask::OpenRepos { open } => page.repos.open_every(&mut self.calls, open, &mut self.out),
-            Ask::Write { draft } => {
+            Ask::Write { mut draft } => {
+                if let Some(id) = draft.get("id").and_then(Value::as_str)
+                    && self.outbox.contains_draft(id)
+                    && let Some(fields) = draft.as_object_mut()
+                {
+                    fields.insert("id".to_owned(), Value::String(String::new()));
+                }
                 let homes = Homes {
                     chains: &mut self.held,
                     assistant: &mut self.assistant,
@@ -388,6 +394,12 @@ impl Replica {
                     assistant: &mut self.assistant,
                 };
                 self.drafts.discard(&mut self.calls, &mut homes, &id, &mut self.out);
+            }
+            Ask::SendMessage { ticket, draft, target } => {
+                let asker = Asker { tab, ticket };
+                if let Err(failure) = self.send_message(asker, draft, target) {
+                    self.answer(asker, Err(failure));
+                }
             }
             Ask::Send {
                 ticket,
@@ -935,6 +947,108 @@ impl Replica {
         }
     }
 
+    fn saved_message_id(&self, home: &str, card: &str) -> Option<Key> {
+        use crate::models::{Owner, Slot};
+        let slot = if self.assistant.home() == Some(home) {
+            Slot {
+                owner: Owner::Every,
+                model: Model::AssistantDrafts,
+            }
+        } else {
+            Slot {
+                owner: Owner::Chain(home.to_owned()),
+                model: Model::ChainDrafts,
+            }
+        };
+        self.models.rows(&slot).find_map(|(_, record)| {
+            read::<model::Draft>(record)
+                .ok()
+                .filter(|d| d.home == home && d.card_id == card)
+                .map(|d| d.id)
+        })
+    }
+
+    fn send_message(
+        &mut self,
+        asker: Asker,
+        mut draft: wire::app::DraftInput,
+        target: crate::shell::MessageTarget,
+    ) -> Result<(), Failure> {
+        let text = draft.text.trim();
+        if text.is_empty() && draft.attachments.is_empty() {
+            return Err(Failure::new(
+                ErrorCode::InvalidArgument,
+                "a message needs words or an attachment",
+            ));
+        }
+        let text = if text.is_empty() {
+            match draft.attachments.len() {
+                1 => "An attachment".to_owned(),
+                n => format!("{n} attachments"),
+            }
+        } else {
+            text.to_owned()
+        };
+        let at = format!("{}:{}", draft.home, draft.card_id);
+        if draft.id.is_empty() || self.outbox.contains_draft(&draft.id) {
+            if let Some(id) = self
+                .drafts
+                .message_id(&draft.home, &draft.card_id)
+                .map(str::to_owned)
+                .or_else(|| self.saved_message_id(&draft.home, &draft.card_id))
+            {
+                draft.id = id;
+            } else if self.outbox.contains_input(&at, &text) {
+                return Err(Failure::new(
+                    ErrorCode::Conflict,
+                    "this message is already in the outbox",
+                ));
+            }
+        }
+        if self.outbox.contains_draft(&draft.id) {
+            return Err(Failure::new(
+                ErrorCode::Conflict,
+                "this message is already in the outbox",
+            ));
+        }
+        let homes = Homes {
+            chains: &mut self.held,
+            assistant: &mut self.assistant,
+        };
+        let id = self
+            .drafts
+            .write(&mut self.calls, &homes, serde_json::json!(draft), &mut self.out)?;
+        // The outbox assigns its request once; call_of replaces this envelope when it sends or retries.
+        let request = Request { id: String::new() };
+        let call = match target {
+            crate::shell::MessageTarget::Card { delivery } => Call::card_prompt {
+                request,
+                draft_id: id.clone(),
+                delivery,
+            },
+            crate::shell::MessageTarget::Assistant { r#where, delivery } => Call::assistant_prompt {
+                request,
+                draft_id: id.clone(),
+                r#where: *r#where,
+                delivery,
+            },
+        };
+        let call = serde_json::to_value(call)
+            .map_err(|e| Failure::new(ErrorCode::InternalError, format!("encode message call: {e}")))?;
+        self.outbox.add(
+            &mut self.calls,
+            Asked {
+                asker,
+                ids: vec![id],
+                call,
+                at,
+                text,
+            },
+            &mut self.out,
+        );
+        Ok(())
+    }
+
     /// An outbox send whose drafts' saves are answered: asked of the server with its request, or, when what was typed
     /// is not saved, held to wait for the session (none now) or failed.
     fn send_ready(&mut self, ready: Ready) {
@@ -1306,3 +1420,6 @@ impl Replica {
         outputs
     }
 }
+
+#[cfg(test)]
+mod messages_tests;

@@ -4,10 +4,10 @@
 //! writes this module's TypeScript for the page (`web/src/core/generated/replica`), so it holds only shapes tsgen reads.
 
 use link::{Failure, Millis, RefusalCode};
-use model::InboxKind;
+use model::{InboxKind, Where};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use wire::app::FaultKind;
+use wire::app::{Delivery, DraftInput, FaultKind};
 
 /// A model's key for a row: the server's id of its record, as text (an event's number too). A model of one record
 /// holds it under the empty key.
@@ -438,6 +438,12 @@ pub enum Ask {
     Discard {
         id: Key,
     },
+    /// Captures the input and queues it in one core turn, before a shell can receive its draft id.
+    SendMessage {
+        ticket: Ticket,
+        draft: DraftInput,
+        target: MessageTarget,
+    },
     Send {
         ticket: Ticket,
         ids: Vec<Key>,
@@ -525,4 +531,12 @@ pub struct NewWorkComposer {
     pub error: String,
     pub can_retry: bool,
     pub can_reload: bool,
+}
+
+/// The conversation a message addresses; its delivery and Assistant context are captured with the input.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "target", rename_all = "camelCase")]
+pub enum MessageTarget {
+    Card { delivery: Delivery },
+    Assistant { r#where: Box<Where>, delivery: Delivery },
 }

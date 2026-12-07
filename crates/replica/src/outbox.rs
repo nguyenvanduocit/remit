@@ -77,6 +77,15 @@ impl Outbox {
         self.entries.values().any(|e| e.status != PendingStatus::Sent)
     }
 
+    pub(crate) fn contains_draft(&self, id: &str) -> bool {
+        self.entries.values().any(|e| e.ids.iter().any(|d| d == id))
+    }
+
+    /// An unchanged input repeated before its pending row reaches the rendering channel.
+    pub(crate) fn contains_input(&self, at: &str, text: &str) -> bool {
+        self.entries.values().any(|e| e.at == at && e.text == text)
+    }
+
     /// How many sends wait for the link.
     pub(crate) fn waiting(&self) -> usize {
         self.entries

@@ -30,6 +30,6 @@ mod tally;
 pub use crate::core::{Options, Replica};
 pub use crate::io::{Input, Output, Tab};
 pub use crate::shell::{
-    Ask, Banner, BannerAction, BannerTone, Change, Freshness, Kept, KeptDraft, KeptSend, Key, Model, Notice, Pending,
-    PendingStatus, Phase, Retry, Row, StaleReason, State, Ticket, Told, What,
+    Ask, Banner, BannerAction, BannerTone, Change, Freshness, Kept, KeptDraft, KeptSend, Key, MessageTarget, Model,
+    Notice, Pending, PendingStatus, Phase, Retry, Row, StaleReason, State, Ticket, Told, What,
 };

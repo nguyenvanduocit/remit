@@ -275,6 +275,13 @@ export type Ask =
       ask: 'discard';
       id: Key;
     }
+  /** Captures the input and queues it in one core turn, before a shell can receive its draft id. */
+  | {
+      ask: 'sendMessage';
+      ticket: Ticket;
+      draft: DraftInput;
+      target: MessageTarget;
+    }
   | {
       ask: 'send';
       ticket: Ticket;
@@ -315,9 +322,74 @@ export type Ask =
       at: string;
     };
 
+/** The conversation a message addresses; its delivery and Assistant context are captured with the input. */
+export type MessageTarget =
+  | {
+      target: 'card';
+      delivery: Delivery;
+    }
+  | {
+      target: 'assistant';
+      where: Where;
+      delivery: Delivery;
+    };
+
+/** A draft as a channel saves it: the server adds when and its revision. */
+export type DraftInput = {
+  id: string;
+  home: string;
+  text: string;
+  /** A message's attachments, put first with `attachment_put`. */
+  attachments: AttachmentRef[];
+  /** The card it is to. */
+  cardId: string;
+};
+
+/**
+ * How a message the owner sends meets a turn in progress (ADR-0080): `queue` is read after it (or now when none runs),
+ * `steer` goes into it (queued when it ended meanwhile), `interrupt` ends it and is read next.
+ */
+export type Delivery = 'queue' | 'steer' | 'interrupt';
+
 /**
  * - `uncaught`: An error the page's code threw and nothing caught (`window.onerror`).
  * - `rejection`: A promise rejected with nothing to handle it (`unhandledrejection`).
  * - `call`: A call to the server that failed for a reason other than the link being down.
  */
 export type FaultKind = 'uncaught' | 'rejection' | 'call';
+
+/** An attachment a message holds: the id of its stored bytes and its display metadata. */
+export type AttachmentRef = {
+  id: string;
+  mediaType: string;
+  name: string;
+};
+
+/**
+ * Where the owner is in a channel as he writes to the Assistant, as the channel names it: a page, and on a chain's page
+ * the chain, its tab and the agent open there; on the Playbooks page the playbook open, and likewise on the other pages
+ * that show one of a list. His prompt event stores it, and the Assistant reads it ahead of his words, so "this one"
+ * means what he is looking at.
+ */
+export type Where = {
+  page: string;
+  chainId?: string;
+  tab?: string;
+  cardId?: string;
+  playbookId?: string;
+  agentId?: string;
+  skillName?: string;
+  file?: string;
+  sourceId?: string;
+  eventId?: string;
+  entry?: string;
+  clientKeyId?: string;
+  accountId?: string;
+  extensionId?: string;
+  feedbackId?: string;
+  objectiveId?: string;
+  /** The project open on the Projects page, or the one the board or the Objectives tab is narrowed to. */
+  projectId?: string;
+  employeeId?: string;
+  mentorId?: string;
+};

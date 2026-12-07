@@ -149,6 +149,15 @@ impl Drafts {
         self.timers.values().min().copied()
     }
 
+    /// The newest input already received from this box, before its id reaches the shell.
+    pub(crate) fn message_id(&self, home: &str, card: &str) -> Option<&str> {
+        self.typed
+            .values()
+            .filter(|t| t.draft.home == home && t.draft.card_id == card)
+            .max_by_key(|t| t.version)
+            .map(|t| t.draft.id.as_str())
+    }
+
     /// What the owner wrote in a draft (`{id: ""}` for a new one): shown at once, saved after a pause, on the copy it
     /// was typed over: the one its earlier words were, else the server's the page holds.
     pub(crate) fn write(
@@ -157,7 +166,7 @@ impl Drafts {
         homes: &Homes<'_>,
         json: Value,
         out: &mut Out,
-    ) -> Result<(), Failure> {
+    ) -> Result<Key, Failure> {
         let draft: DraftInput = read(&json)?;
         let id = if draft.id.is_empty() {
             calls.request().id
@@ -167,7 +176,7 @@ impl Drafts {
         let base_rev = self.typed.get(&id).map_or_else(|| homes.rev(&id), |t| t.base_rev);
         let (draft, json) = with_id(draft, json, &id);
         self.hold(calls.now, draft, json, base_rev, out);
-        Ok(())
+        Ok(id)
     }
 
     /// What was typed in a draft that the server does not have yet, to keep across a reload.
