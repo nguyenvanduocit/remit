@@ -120,7 +120,7 @@ const ceilingText = (e: Employee) =>
     </div>
     <ResizablePanelGroup v-else :key="pane" class="min-h-0 flex-1" direction="horizontal" :auto-save-id="single ? undefined : 'employees'">
       <ResizablePanel v-if="pane !== 'details'" id="employees-tree" :order="1" :default-size="55" :min-size="30" class="flex">
-        <div class="flex min-w-0 flex-1 flex-col" tabindex="-1" aria-label="Employee list" data-pane-focus>
+        <section class="flex min-w-0 flex-1 flex-col" tabindex="-1" aria-label="Employee list" data-pane-focus>
           <PageBody feed>
             <Outline :rows="rows" label="Who answers to whom">
               <TreeRow v-for="r in rows" :key="r.employee.employee.id" :level="r.level" :picked="r.employee.employee.id === openId" :line="r.employee.employee.scope ?? ''" :data-employee="r.employee.employee.id" @click="go(r.employee.employee.id)">
@@ -146,7 +146,7 @@ const ceilingText = (e: Employee) =>
             </Outline>
             <EmptyState v-if="!rows.length">{{ query.trim() ? 'No employee matches the search.' : 'Every employee is retired.' }}</EmptyState>
           </PageBody>
-        </div>
+        </section>
       </ResizablePanel>
       <ResizableHandle v-if="!single" aria-label="Resize the employee list" />
       <ResizablePanel v-if="pane !== 'list'" id="employees-open" :order="2" :default-size="45" :min-size="30" class="flex">

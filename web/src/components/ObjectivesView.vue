@@ -182,7 +182,7 @@ watch(
     </EmptyPage>
     <ResizablePanelGroup v-else :key="pane" class="min-h-0 flex-1" direction="horizontal" :auto-save-id="single ? undefined : 'objectives'">
       <ResizablePanel v-if="pane !== 'details'" id="objectives-tree" :order="1" :default-size="62" :min-size="35" class="flex">
-        <div class="flex min-w-0 flex-1 flex-col px-4 pt-5 pb-3.5" tabindex="-1" aria-label="Objective list" data-pane-focus>
+        <section class="flex min-w-0 flex-1 flex-col px-4 pt-5 pb-3.5" tabindex="-1" aria-label="Objective list" data-pane-focus>
           <!-- Where the list is narrow (the details open beside it) the Owner column goes, so Status stays whole; the details say who answers. -->
           <div class="@container min-h-0 flex-1 overflow-auto rounded-lg border border-line bg-panel" data-scroll>
             <div class="relative">
@@ -238,7 +238,7 @@ watch(
             </div>
             <EmptyState v-if="rows.length === 0" class="px-4 py-6" data-none>No objective matches what you searched or filtered for.</EmptyState>
           </div>
-        </div>
+        </section>
       </ResizablePanel>
       <ResizableHandle v-if="!single" aria-label="Resize the details" />
       <ResizablePanel v-if="pane !== 'list'" id="objectives-detail" :order="2" :default-size="38" :min-size="25" class="flex flex-col">
