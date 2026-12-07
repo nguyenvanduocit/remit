@@ -438,14 +438,6 @@ export type Ask =
       target: MessageTarget;
     }
   | {
-      ask: 'send';
-      ticket: Ticket;
-      ids: Key[];
-      call: unknown;
-      at: Key;
-      text: string;
-    }
-  | {
       ask: 'resend';
       id: Key;
     }
