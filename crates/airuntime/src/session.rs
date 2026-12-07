@@ -1,6 +1,6 @@
-//! One session the runtime holds for the core, known by the core's session id. It is its launcher session's handler:
-//! what the session does is written as numbered entries, which one sender gives the core in order, one call at a time,
-//! until the core has them.
+//! One session the runtime holds for the core, known by the core's session id. Through the handler it gives its launcher
+//! session, what the session does is written as numbered entries, which one sender gives the core in order, one call at
+//! a time, until the core has them.
 
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
@@ -44,8 +44,6 @@ async fn started_within<T>(
 }
 
 pub(crate) struct Session<L> {
-    /// Itself, for the callbacks of its launcher session, which outlive the runtime's map of sessions.
-    me: Weak<Session<L>>,
     r: Arc<Runtime<L>>,
     pub(crate) id: String,
     /// Cancelled when the session is closed while it opens: the open gives up.
@@ -92,8 +90,7 @@ struct Opened {
 impl<L: Link> Session<L> {
     pub(crate) fn new(r: Arc<Runtime<L>>, id: String) -> Arc<Self> {
         let opening = r.life.child_token();
-        Arc::new_cyclic(|me| Self {
-            me: me.clone(),
+        Arc::new(Self {
             r,
             id,
             opening,
@@ -125,7 +122,10 @@ impl<L: Link> Session<L> {
     /// opened is closed now.
     pub(crate) async fn open(self: Arc<Self>, spec: agent::Spec) {
         let card = spec.card_id.clone();
-        let handler: Arc<dyn agent::Handler> = self.clone();
+        let handler: Arc<dyn agent::Handler> = Arc::new(AgentHandler {
+            s: Arc::downgrade(&self),
+            agent_id: String::new(),
+        });
         let start = started_within(SESSION_OPEN_WAIT, self.r.cfg.launcher.start(spec, handler));
         let started = tokio::select! {
             started = start => started,
@@ -443,143 +443,150 @@ impl<L: Link> Session<L> {
             asked.ok().map(|t| t.text).filter(|t| !t.is_empty())
         })
     }
-}
-
-/// The handler of one subagent of a session: it writes the same entries, naming the subagent. A subagent has no process
-/// of its own: its parent's says what it loaded, whether it works and when it exits, so those callbacks never come here
-/// and write nothing.
-struct Subagent<L> {
-    s: Arc<Session<L>>,
-    id: String,
-}
-
-impl<L: Link> agent::Handler for Subagent<L> {
-    fn on_update(&self, u: Update) {
-        self.s.update(self.id.clone(), u);
-    }
-    fn on_permission(&self, req: PermissionRequest) -> BoxFuture<'_, PermissionAnswer> {
-        self.s.on_permission(req)
-    }
-    fn on_init(&self, _init: model::SessionInit) {}
-    fn on_task(&self, t: Task) {
-        self.s.task(self.id.clone(), t);
-    }
-    fn on_working(&self, _working: bool) {}
-    fn on_exit(&self, _err: Option<agent::Exit>) {}
-    fn on_subagent(&self, agent_id: &str) -> Option<Arc<dyn agent::Handler>> {
-        Some(Arc::new(Subagent {
-            s: Arc::clone(&self.s),
-            id: agent_id.to_owned(),
-        }))
-    }
-    fn on_moment(&self, m: Moment) -> BoxFuture<'_, Option<String>> {
-        self.s.moment(self.id.clone(), m)
-    }
-}
-
-impl<L: Link> agent::Handler for Session<L> {
-    fn on_update(&self, u: Update) {
-        self.update(String::new(), u);
-    }
 
     /// Asks the core (again on every connection until it acks the ask) and waits for its answer, a call of its own. A
     /// wait the agent gives up on (this future dropped) is withdrawn.
-    fn on_permission(&self, req: PermissionRequest) -> BoxFuture<'_, PermissionAnswer> {
-        Box::pin(async move {
-            let id = new_id();
-            let (tx, rx) = oneshot::channel();
-            self.state().asks.insert(id.clone(), tx);
-            let mut withdraw = Withdraw {
-                s: self,
-                id: id.clone(),
-                answered: false,
-            };
-            // The entries the agent wrote before it asked: the core asks after them.
-            let after_seq = self.state().seq;
-            let request = convert::permission_request(req);
-            while let Some(conn) = self.r.connection().await {
-                let ask = to_core::client::permission_asked(self.id.clone(), id.clone(), request.clone(), after_seq);
-                if conn.link.call(ask).await.is_ok() || !self.r.pause(&conn).await {
-                    break;
-                }
+    async fn permission(&self, req: PermissionRequest) -> PermissionAnswer {
+        let id = new_id();
+        let (tx, rx) = oneshot::channel();
+        self.state().asks.insert(id.clone(), tx);
+        let mut withdraw = Withdraw {
+            s: self,
+            id: id.clone(),
+            answered: false,
+        };
+        // The entries the agent wrote before it asked: the core asks after them.
+        let after_seq = self.state().seq;
+        let request = convert::permission_request(req);
+        while let Some(conn) = self.r.connection().await {
+            let ask = to_core::client::permission_asked(self.id.clone(), id.clone(), request.clone(), after_seq);
+            if conn.link.call(ask).await.is_ok() || !self.r.pause(&conn).await {
+                break;
             }
-            let decision = tokio::select! {
-                d = rx => d.ok(),
-                () = self.r.life.cancelled() => None,
-            };
-            match decision {
-                Some(d) => {
-                    withdraw.answered = true;
-                    d
-                }
-                None => PermissionAnswer::Deny {
-                    message: "the request was withdrawn".to_owned(),
-                },
+        }
+        let decision = tokio::select! {
+            d = rx => d.ok(),
+            () = self.r.life.cancelled() => None,
+        };
+        match decision {
+            Some(d) => {
+                withdraw.answered = true;
+                d
             }
-        })
+            None => withdrawn(),
+        }
     }
 
     /// Asks the core what the agent must do before its turn ends, once connected (the turn's end waits for the core
     /// anyway): a call that fails lets the turn end.
-    fn on_stop(&self) -> BoxFuture<'_, Option<String>> {
+    async fn stopping(&self) -> Option<String> {
+        let conn = self.r.connection().await?;
+        let asked = conn.link.call(to_core::client::session_stopping(self.id.clone())).await;
+        asked.ok().map(|s| s.first).filter(|f| !f.is_empty())
+    }
+
+    /// Writes the session's last entry, after the turn in flight has written its end.
+    fn exit(self: Arc<Self>, err: Option<agent::Exit>) {
+        self.state().ending = true;
+        let exit = err.map(|e| e.to_string()).unwrap_or_default();
+        tokio::spawn(async move {
+            self.turns.close();
+            self.turns.wait().await;
+            self.write(EntryBody::Exit { exit });
+            self.state().done = true;
+            self.exited.cancel();
+            self.kick.notify_one();
+        });
+    }
+}
+
+fn withdrawn() -> PermissionAnswer {
+    PermissionAnswer::Deny {
+        message: "the request was withdrawn".to_owned(),
+    }
+}
+
+/// The handler a session gives its launcher session, for its own agent (`agent_id` empty) or one of its subagents, whose
+/// entries name it. It holds the session weakly: the session holds its launcher session, which holds this handler, and a
+/// strong hold back would keep both, and the process's pipes, for good once the runtime lets the session go. A callback
+/// that comes after that writes nothing. Only the session's own agent has a process, so only its handler hears what the
+/// process says (what it loaded, whether it works, its limit, its context, its stop and its exit).
+struct AgentHandler<L> {
+    s: Weak<Session<L>>,
+    agent_id: String,
+}
+
+impl<L: Link> agent::Handler for AgentHandler<L> {
+    fn on_update(&self, u: Update) {
+        if let Some(s) = self.s.upgrade() {
+            s.update(self.agent_id.clone(), u);
+        }
+    }
+
+    fn on_permission(&self, req: PermissionRequest) -> BoxFuture<'_, PermissionAnswer> {
+        let s = self.s.upgrade();
         Box::pin(async move {
-            let conn = self.r.connection().await?;
-            let asked = conn.link.call(to_core::client::session_stopping(self.id.clone())).await;
-            asked.ok().map(|s| s.first).filter(|f| !f.is_empty())
+            match s {
+                Some(s) => s.permission(req).await,
+                None => withdrawn(),
+            }
         })
     }
 
+    fn on_stop(&self) -> BoxFuture<'_, Option<String>> {
+        let s = self.s.upgrade();
+        Box::pin(async move { s?.stopping().await })
+    }
+
     fn on_moment(&self, m: Moment) -> BoxFuture<'_, Option<String>> {
-        self.moment(String::new(), m)
+        let s = self.s.upgrade();
+        Box::pin(async move { s?.moment(self.agent_id.clone(), m).await })
     }
 
     fn on_init(&self, init: model::SessionInit) {
-        self.write(EntryBody::Init {
-            init: convert::session_init(init),
-        });
+        if let Some(s) = self.s.upgrade() {
+            s.write(EntryBody::Init {
+                init: convert::session_init(init),
+            });
+        }
     }
 
     fn on_context(&self, context: model::SessionContext) {
-        self.write(EntryBody::Context { context });
+        if let Some(s) = self.s.upgrade() {
+            s.write(EntryBody::Context { context });
+        }
     }
 
     fn on_task(&self, t: Task) {
-        self.task(String::new(), t);
+        if let Some(s) = self.s.upgrade() {
+            s.task(self.agent_id.clone(), t);
+        }
     }
 
-    /// The handler of a subagent of the session: it writes the same entries, naming the subagent.
     fn on_subagent(&self, agent_id: &str) -> Option<Arc<dyn agent::Handler>> {
-        let s = self.me.upgrade()?;
-        Some(Arc::new(Subagent {
-            s,
-            id: agent_id.to_owned(),
+        Some(Arc::new(AgentHandler {
+            s: Weak::clone(&self.s),
+            agent_id: agent_id.to_owned(),
         }))
     }
 
     fn on_working(&self, working: bool) {
-        self.state().working = working;
-        self.write(EntryBody::Working { working });
+        if let Some(s) = self.s.upgrade() {
+            s.state().working = working;
+            s.write(EntryBody::Working { working });
+        }
     }
 
     fn on_limit(&self, limit: Limit) {
-        self.write(EntryBody::Limit { limit });
+        if let Some(s) = self.s.upgrade() {
+            s.write(EntryBody::Limit { limit });
+        }
     }
 
-    /// Writes the session's last entry, after the turn in flight has written its end.
     fn on_exit(&self, err: Option<agent::Exit>) {
-        self.state().ending = true;
-        let Some(s) = self.me.upgrade() else {
-            return;
-        };
-        let exit = err.map(|e| e.to_string()).unwrap_or_default();
-        tokio::spawn(async move {
-            s.turns.close();
-            s.turns.wait().await;
-            s.write(EntryBody::Exit { exit });
-            s.state().done = true;
-            s.exited.cancel();
-            s.kick.notify_one();
-        });
+        if let Some(s) = self.s.upgrade() {
+            s.exit(err);
+        }
     }
 }
 
@@ -598,5 +605,84 @@ mod tests {
             }
             other => panic!("want a Service failure, got {other:?}"),
         }
+    }
+
+    /// A launcher session that holds its handler for its whole life, as `agent::ClaudeSession` does (and with it the
+    /// process's pipes).
+    struct Holds {
+        _handler: Arc<dyn agent::Handler>,
+    }
+
+    impl agent::Session for Holds {
+        fn id(&self) -> &str {
+            "claude-session"
+        }
+        fn prompt(&self, _prompt: model::Prompt) -> BoxFuture<'_, Result<model::StopReason, agent::Error>> {
+            Box::pin(std::future::pending())
+        }
+        fn steer(&self, _prompt: model::Prompt) -> BoxFuture<'_, Result<bool, agent::Error>> {
+            Box::pin(async { Ok(false) })
+        }
+        fn cancel(&self) -> BoxFuture<'_, Result<(), agent::Error>> {
+            Box::pin(async { Ok(()) })
+        }
+        fn close(&self) {}
+        fn context_lost(&self) -> bool {
+            false
+        }
+        fn move_to(&self, _account: String) -> BoxFuture<'_, Result<(), agent::Error>> {
+            Box::pin(async { Ok(()) })
+        }
+    }
+
+    /// Starts a `Holds` and keeps a weak hold on its handler: `Holds` alone holds it, so it is freed with `Holds`.
+    #[derive(Default)]
+    struct Launcher {
+        handler: Mutex<Option<Weak<dyn agent::Handler>>>,
+    }
+
+    impl agent::Launcher for Launcher {
+        fn start(
+            &self,
+            _spec: agent::Spec,
+            h: Arc<dyn agent::Handler>,
+        ) -> BoxFuture<'_, Result<Box<dyn agent::Session>, agent::Error>> {
+            Box::pin(async move {
+                *lock(&self.handler) = Some(Arc::downgrade(&h));
+                let sess: Box<dyn agent::Session> = Box::new(Holds { _handler: h });
+                Ok(sess)
+            })
+        }
+    }
+
+    /// The core's ack of a session's exit lets the session go, and with it the launcher session and what that holds: a
+    /// session kept past it kept its process's stdin pipe open for good, until the runtime ran out of files (EMFILE) and
+    /// no Claude could start.
+    #[tokio::test]
+    async fn a_session_the_core_has_the_exit_of_is_freed() {
+        let launcher = Arc::new(Launcher::default());
+        let cfg = crate::Config {
+            key: String::new(),
+            revision: String::new(),
+            launcher: launcher.clone(),
+            accounts: None,
+            transcripts: None,
+            now: Arc::new(model::Time::default),
+        };
+        let r: Arc<Runtime<runtimelink::memory::Link>> = Runtime::new(cfg, CancellationToken::new());
+        let (s, _) = r.hold("s1");
+        Arc::clone(&s).open(agent::Spec::default()).await;
+        let handler = lock(&launcher.handler).clone().expect("the launcher started a session");
+        handler.upgrade().expect("the session is open").on_exit(None);
+        s.exited.cancelled().await;
+        let last = s.state().seq;
+        s.ack(last);
+        assert!(s.batch().1, "the core has every entry, the exit the last");
+        r.forget(&s);
+        drop(s);
+        assert!(
+            handler.upgrade().is_none(),
+            "the launcher session outlived the session the runtime let go"
+        );
     }
 }
