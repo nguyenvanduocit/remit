@@ -10,7 +10,7 @@
 // the owner. Its message and a decision it caused show in the busy chain. Its Decisions panel (?assistantPanel=decisions) is
 // its feed: an answer the owner overturned, one that stands, an item left to him and an older answer, two of them unseen
 // (?unseen=<n>); Overturn and opening the feed answer as the server would, pushing the feed whole. What the page was asked is in window.calls.
-// ?load=<ms> holds the first snapshot back that long (the loading line, before any page); /feedback is the Feedback tab (?quiet=1: none). ?health=bad shows agents that cannot run; ?fail=1 makes the server refuse a message; ?still=1 stops the streaming;
+// ?load=<ms> delays the first snapshot; ?empty=1 shows an empty Board and Signals through the shell. /feedback is the Feedback tab (?quiet=1: none). ?health=bad shows agents that cannot run; ?fail=1 makes the server refuse a message; ?still=1 stops the streaming;
 // ?left=1 adds what a deleted chain left on disk; ?quiet=1 is a first week: no analyst, no insights, few figures on /outcomes; ?title=<ms> is how long a new chain's Chair takes to title it. window.lose() plays a lost connection (the core dials again); window.push(name, arg) plays the server pushing a change, e.g. 'chainUpdated' with a chain finished.
 // For measuring: ?events=<n> sizes the busy chain (default 20,000), ?chunks=<n> streams n chunks a second (default one per 700 ms),
 // ?arrive=<ms> has the engineer add a new event that often. ?to=<card> has another agent of the busy chain do the writing
@@ -45,6 +45,7 @@ import '../src/theme.css';
 import { startedOver, tool, turnEnd } from './activitySeed';
 
 const params = new URLSearchParams(location.search);
+const empty = params.get('empty') === '1';
 const MIN = 60_000;
 const now = Date.now();
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -261,7 +262,7 @@ const waiting = [
 // the owner holds its chains by their first wait, in the list's order.
 const left = [...(params.get('left') ? ['i9'] : []), ...(params.get('key') ? inbox.map((i) => i.id) : [])];
 const needing = [...new Set(waiting.flatMap((w) => (w.chainId && w.chainId !== 'arch' ? [w.chainId] : [])))];
-let board = boardSeed({ needs: needing, running: ['mr', 'paused'], waiting: ['wait'], watching: ['watch'], queued: ['author2', 'q1', 'q2', 'q3'], finished: ['ok', 'unv', 'done1', 'done2', ...(traceEvent ? ['ch_9f2c1e'] : [])] }, left, 1, waiting);
+let board = empty ? boardSeed({}) : boardSeed({ needs: needing, running: ['mr', 'paused'], waiting: ['wait'], watching: ['watch'], queued: ['author2', 'q1', 'q2', 'q3'], finished: ['ok', 'unv', 'done1', 'done2', ...(traceEvent ? ['ch_9f2c1e'] : [])] }, left, 1, waiting);
 const standings: ChainStanding[] = [
   ...(traceEvent ? [stands('ch_9f2c1e', 'Done', 'done', { verification: { label: 'Goal met', tone: 'done' } })] : []),
   ...['busy', 'ask', 'author'].map((id) => needs(id, waiting)),
@@ -391,7 +392,8 @@ const fake = fakeServer({
     newWork: await newWork.get(),
     objectives: [], projects: params.get('projects') === '0' ? [] : projectsSeed(now), focus: focus.focus, employees: [], mentors: [], mentorStandings: [],
     // The archived chains are left out, as the server leaves them: chainsArchived reads them.
-    chains: chains.filter((c) => !c.archivedAt).map(readOf), inbox, playbooks, capabilities, board, standings: standings.filter((st) => !chains.find((c) => c.id === st.chainId)?.archivedAt),
+    chains: empty ? [] : chains.filter((c) => !c.archivedAt).map(readOf), inbox: empty ? [] : inbox, playbooks, capabilities, board,
+    standings: empty ? [] : standings.filter((st) => !chains.find((c) => c.id === st.chainId)?.archivedAt),
     agents: agentsSeed(), skills: skillsSeed(now), sources, events: traceEvent ? [listed(traceEvent)] : [], eventSignals: [], sensors: [], clientKeys: [], extensions: [], feedback,
     health: {
       ...(params.get('health') === 'bad'
@@ -402,13 +404,14 @@ const fake = fakeServer({
       unreadable: Number(params.get('unreadable') ?? 0),
       rev: 1,
     },
-    workload: { running: 2, capacity: 3, pressure: '', queued: 3, waiting: 2, nextCheckBack: iso(now + 50 * MIN), rev: 1 },
-    signals: { rev: 1, held: 1, signals: [], signalsMore: 0, subscriptions: appSubscriptions, sources: signalSourcesSeed([], appSubscriptions) },
+    workload: empty ? { running: 0, capacity: 3, pressure: '', queued: 0, waiting: 0, rev: 1 } : { running: 2, capacity: 3, pressure: '', queued: 3, waiting: 2, nextCheckBack: iso(now + 50 * MIN), rev: 1 },
+    signals: { rev: 1, held: empty ? 0 : 1, signals: [], signalsMore: 0, subscriptions: empty ? [] : appSubscriptions, sources: signalSourcesSeed([], empty ? [] : appSubscriptions) },
     insights: params.get('quiet') ? [] : insightsSeed(),
     assistant: { ...assistantView(now, asCard, asAgent, others.map((o) => o.conversation)), drafts: drafts.live(ASSISTANT) },
     assistantFeed: structuredClone(feed),
   })),
-  chainsArchived: async () => ({ chains: chains.filter((c) => c.archivedAt).map(readOf), standings: standings.filter((st) => chains.find((c) => c.id === st.chainId)?.archivedAt), next: '' }),
+  chainsArchived: async () => ({ chains: empty ? [] : chains.filter((c) => c.archivedAt).map(readOf), standings: empty ? [] : standings.filter((st) => chains.find((c) => c.id === st.chainId)?.archivedAt), next: '' }),
+  signalRows: async () => [],
   changesGet: async (kind, name) => changeHistory[`${kind}/${name}`] ?? [],
   skillFile: skillFileSeed(now),
   outcomesGet: async (last, window) => outcomesSeed(!!params.get('quiet'), last, window),
@@ -510,7 +513,18 @@ const fake = fakeServer({
     }
     return {};
   },
-  cardCancel: async (cardId) => (calls.push({ cardCancel: cardId }), {}),
+  cardCancel: async (cardId) => {
+    calls.push({ cardCancel: cardId });
+    for (const history of [asEvents, ...others.map((other) => other.events), ...histories.values()]) {
+      for (const [index, item] of history.entries()) {
+        if (item.event.cardId !== cardId || item.event.kind !== 'prompt' || item.event.status !== 'queued') continue;
+        const delivered: EventRead = { ...item, event: { ...item.event, status: 'delivered', updatedAt: iso(Date.now()), rev: item.event.rev + 1 } };
+        history[index] = delivered;
+        fake.push('eventUpdated', delivered);
+      }
+    }
+    return {};
+  },
   cardProcesses: async () => processesOf(),
   cardTelemetry: async () => telemetryOf(),
   cardContext: async (cardId) => {

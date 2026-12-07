@@ -222,6 +222,7 @@ const fake = fakeServer({
   // The stored rows of a key pattern, newest first: the seeded firings (a scheduled one under schedule:<its subscription>, as the
   // server keys it) and the readings of the seeded signals. A pattern that matches none shows the empty table.
   signalRows: (async (pattern: string, limit: number) => {
+    if (empty) return [];
     const fired = [...FIRED, ...manyFirings].map((f) => ({ key: f.key ?? `schedule:${subscriptions.find((l) => l.title === f.title)?.id ?? 'sub_since_deleted'}`, firing: f }));
     const read = signals.flatMap((s) => readings(s.key).map((r) => ({ key: s.key, reading: r })));
     const at = (row: { firing?: FiringLine; reading?: ReadingLine }) => row.firing?.at ?? row.reading?.at ?? '';
