@@ -145,11 +145,11 @@ impl Landed {
     }
 
     /// A judge of gate on the chain records its approve through record_verdict, as its tool does.
-    pub(crate) async fn approve(&self, gate: Gate) {
-        self.approve_with_evidence(gate, "ran the greeting scenario").await;
+    pub(crate) async fn approve(&self, gate: Gate) -> shipping::gate::Recorded {
+        self.approve_with_evidence(gate, "ran the greeting scenario").await
     }
 
-    async fn approve_with_evidence(&self, gate: Gate, evidence: &str) {
+    async fn approve_with_evidence(&self, gate: Gate, evidence: &str) -> shipping::gate::Recorded {
         let signs = match gate {
             Gate::Reviewer => Signs::Review,
             Gate::Qc => Signs::Qc,
@@ -168,7 +168,7 @@ impl Landed {
             "findings": [{"keyResult": "", "item": "the change", "status": "met", "evidence": "hello.txt:1"}],
         }))
         .unwrap();
-        self.r.o.shipping.record_verdict(&stored, input).await.unwrap();
+        self.r.o.shipping.record_verdict(&stored, input).await.unwrap()
     }
 
     fn origin_main(&self) -> String {
@@ -239,6 +239,23 @@ async fn an_approved_change_lands_on_the_base_by_itself() {
         sh(&t.origin, &["rev-parse", &format!("{}^{{tree}}", t.base)]),
         "the revert leaves the base as it was"
     );
+}
+
+// A reviewer's approve that leaves its version judging says what still blocks it, so the judge records again at once.
+#[tokio::test]
+async fn an_approve_that_leaves_the_version_judging_says_what_it_lacks() {
+    let t = chain_with_change(|wt| std::fs::write(wt.join("hello.txt"), "hello\n").unwrap()).await;
+    let judging = t.land().await;
+    let recorded = t.approve_with_evidence(Gate::Reviewer, "").await;
+    assert!(
+        recorded.lacking.iter().any(|l| l.contains("behaviour evidence")),
+        "{:?}",
+        recorded.lacking
+    );
+    let recorded = t.approve(Gate::Reviewer).await;
+    assert!(recorded.lacking.is_empty(), "{:?}", recorded.lacking);
+    t.until(|l| l.id == judging.id, |l| l.state == LandingState::Landed)
+        .await;
 }
 
 #[tokio::test]

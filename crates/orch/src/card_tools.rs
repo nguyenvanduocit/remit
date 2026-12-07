@@ -193,9 +193,16 @@ fn add_verdict_tool(svc: &Arc<Orchestrator>, t: &mut Tools, me: &SelfCard) {
             let m = m.clone();
             async move {
                 let me = m.read(&o).await?;
-                let a = o.shipping.record_verdict(&me, i).await?;
+                let recorded = o.shipping.record_verdict(&me, i).await?;
+                let a = &recorded.approval;
                 let change: String = a.change.chars().take(8).collect();
-                Ok(format!("Recorded: {} {} on change {change}.", a.role, a.verdict))
+                let mut text = format!("Recorded: {} {} on change {change}.", a.role, a.verdict);
+                if !recorded.lacking.is_empty() {
+                    text.push_str(" The version does not land yet. It still lacks:\n- ");
+                    text.push_str(&recorded.lacking.join("\n- "));
+                    text.push_str("\nRecord your verdict again with what is yours to give; the rest waits on the other gates.");
+                }
+                Ok(text)
             }
         },
     );

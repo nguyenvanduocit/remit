@@ -25,7 +25,7 @@ use capability::judge_store::store_access_error;
 use chains::apply::Records;
 use chains::chain_core::{first_line, new_id};
 use chains::forges::{FORGE_TIMEOUT, Forge, remote_of};
-use chains::gate::still_missing;
+use chains::gate::{missing_approvals, still_missing};
 use chains::git::{git, repo_command, shell, stderr_of};
 use chains::handover::HANDOVER_EDGE;
 use chains::live::LandingWrite;
@@ -244,6 +244,14 @@ pub(crate) const fn gate_label(g: Gate) -> &'static str {
         Gate::Qc => "QC",
         Gate::Security => "Security",
     }
+}
+
+/// What record_verdict stored, and what the judging landing of that change still lacks of its gates after it (one line
+/// each, as `missing_approvals` words them): a verdict that did not move its version on says why to its judge at once.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Recorded {
+    pub approval: Approval,
+    pub lacking: Vec<String>,
 }
 
 /// A verdict as record_verdict takes it.
@@ -485,7 +493,7 @@ impl Shipping {
 
     /// Stores a reviewer's or QC's verdict on the current version of a repository's change, or the goal judge's verdict on
     /// the chain's result.
-    pub async fn record_verdict(&self, card: &Card, i: VerdictInput) -> Result<Approval> {
+    pub async fn record_verdict(&self, card: &Card, i: VerdictInput) -> Result<Recorded> {
         let Some(role) = card.signs.verdict_role() else {
             return Err(Error::refused(format!(
                 "only a reviewer, a QC, a security reviewer or the goal judge records verdicts; {} is {:?}",
@@ -498,7 +506,11 @@ impl Shipping {
             ));
         }
         if role == VerdictRole::Judge {
-            return self.record_goal_verdict(card, i).await;
+            let approval = self.record_goal_verdict(card, i).await?;
+            return Ok(Recorded {
+                approval,
+                lacking: Vec::new(),
+            });
         }
         let home = card.home.clone();
         let chain = self.store.read(move |r| r.chain(&home)).await?;
@@ -564,7 +576,7 @@ impl Shipping {
         if a.verdict == Verdict::RequestChanges && rounds == MAX_GATE_ROUNDS {
             rec.asked.push(self.gate_loop_question(&chain, &a));
         }
-        self.commit_verdict(&chain.id, &a, by_agent(&card.id), rec).await?;
+        let lacking = self.commit_verdict(&chain.id, &a, by_agent(&card.id), rec).await?;
         if a.verdict == Verdict::RequestChanges {
             let mut all = approvals;
             all.push(a.clone());
@@ -572,7 +584,7 @@ impl Shipping {
                 tracing::error!(card = %card.id, %err, "raise the cards a gate sent back");
             }
         }
-        Ok(a)
+        Ok(Recorded { approval: a, lacking })
     }
 
     /// Raises the author of the change that verdict a, which reviewer card requested changes to, once its gate has sent
@@ -620,8 +632,15 @@ impl Shipping {
     /// Stores a verdict's records. The judging landing of the change the verdict is on is a reading moved by it, and it
     /// enters the queue when the verdict is the last its gates needed (or contends in its round, for an attempt's: its
     /// round is then moved on). The chain's lock is held from reading the
-    /// landing and the verdicts to storing them, so a land in between cannot be overwritten by it.
-    pub(crate) async fn commit_verdict(&self, chain_id: &str, a: &Approval, by: Actor, mut rec: Records) -> Result<()> {
+    /// landing and the verdicts to storing them, so a land in between cannot be overwritten by it. Answers what the
+    /// judging landing still lacks when this verdict did not move it on (`missing_approvals`), empty otherwise.
+    pub(crate) async fn commit_verdict(
+        &self,
+        chain_id: &str,
+        a: &Approval,
+        by: Actor,
+        mut rec: Records,
+    ) -> Result<Vec<String>> {
         let cs = self.state(chain_id).await?;
         let held = cs.held.lock().await;
         if held.gone {
@@ -638,6 +657,7 @@ impl Shipping {
             .into_iter()
             .find(|l| l.state == LandingState::Judging && l.repo == a.repo && l.version.change == a.change);
         let (mut ready, mut contends) = (None, false);
+        let mut lacking = Vec::new();
         if let Some(mut l) = judged {
             let judging = l.clone();
             if approve(&mut l, &approvals, self.cfg.require_approvals, round.as_ref(), a.at) {
@@ -664,6 +684,8 @@ impl Shipping {
                         ..chains::outbox::Message::default()
                     });
                 }
+            } else {
+                lacking = missing_approvals(&approvals, &l.repo, &l.version.change, &l.version.gates);
             }
             l.updated_at = a.at;
             rec.landings.push(LandingWrite {
@@ -683,7 +705,7 @@ impl Shipping {
         if contends {
             self.judge_rounds().await;
         }
-        Ok(())
+        Ok(lacking)
     }
 
     /// Asks the owner whether a gate that has asked for changes `MAX_GATE_ROUNDS` times should go on, on the Chair's card:
