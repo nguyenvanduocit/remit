@@ -6,7 +6,7 @@
 import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import type { MessageTarget } from './core/client';
 import type { Draft, DraftInput, AttachmentRef } from './core/generated/types.generated';
-import type { Pending } from './core/generated/replica/types.generated';
+import type { MessageBox, Pending } from './core/generated/replica/types.generated';
 import { assistant } from './assistant';
 import { opened } from './openChain';
 import { inOrder } from './core/client';
@@ -27,12 +27,6 @@ export const newDraftId = (): string => Array.from(crypto.getRandomValues(new Ui
 // The words a draft shows: what the owner typed, else what the server has.
 export const textOf = (d: { id: string; text: string }): string => typedRows.rows.get(d.id)?.text ?? d.text;
 
-// What the owner writes in a draft (an empty id: a new one): shown at once, saved after a pause. A message left blank is no
-// draft.
-function write(d: DraftInput): void {
-  ask({ ask: 'write', draft: d });
-}
-
 const NONE: readonly Draft[] = [];
 // The owner's drafts the server keeps for a home, as its replica holds them: none for a home that is not held.
 function draftsOf(home: string): readonly Draft[] {
@@ -41,17 +35,14 @@ function draftsOf(home: string): readonly Draft[] {
 }
 
 // A box that holds one draft: an agent's composer (a chain's, or the Assistant's), by the card the message is to.
-export type Box = { home: string; cardId: string };
+export type Box = MessageBox;
 const inBox = (b: Box) => (d: DraftInput) => d.home === b.home && d.cardId === b.cardId;
 
 // The draft in a box: the words and attachments typed in it, else the server's; none until the owner writes. A draft being
 // sent is not in its box: it shows as a pending row (the box's `pending`).
-type Held = { id?: string; text: string; attachments: AttachmentRef[] };
-function boxDraft(b: Box): Held {
+function boxDraft(b: Box): Pick<DraftInput, 'text' | 'attachments'> {
   const mine = (d: DraftInput) => inBox(b)(d) && !outgoing.value.has(d.id);
-  for (const d of typed.value) if (mine(d)) return { id: d.id, text: d.text, attachments: d.attachments ?? [] };
-  const stored = draftsOf(b.home).find(mine);
-  return stored ? { id: stored.id, text: stored.text, attachments: stored.attachments } : { text: '', attachments: [] };
+  return typed.value.find(mine) ?? draftsOf(b.home).find(mine) ?? { text: '', attachments: [] };
 }
 
 // Where a box's sends show: its name among the boxes of the page.
@@ -66,9 +57,7 @@ export const unsend = (id: string): void => ask({ ask: 'unsend', id });
 
 // Words put in a box for the owner to finish, as a draft the server keeps like his own: a box that holds words of his keeps them.
 export function prefill(box: Box, words: string): void {
-  const held = boxDraft(box);
-  if (held.text.trim()) return;
-  write({ ...box, id: held.id ?? '', text: words, attachments: held.attachments });
+  ask({ ask: 'prefillMessage', box, text: words });
 }
 
 // The owner's words and attachments in a box, saved as he writes them, the send that gives the replica the addressed message,
@@ -77,22 +66,17 @@ export function prefill(box: Box, words: string): void {
 // row says why and the owner tries again or takes them back to edit.
 export function useDraftBox(box: MaybeRefOrGetter<Box>) {
   const current = computed(() => boxDraft(toValue(box)));
-  const text = computed({
-    get: () => current.value.text,
-    set: (words: string) => write({ ...toValue(box), id: current.value.id ?? '', text: words, attachments: current.value.attachments }),
-  });
-  const attachments = computed({
-    get: () => current.value.attachments,
-    set: (attachments: AttachmentRef[]) => write({ ...toValue(box), id: current.value.id ?? '', text: current.value.text, attachments }),
-  });
+  const text = computed(() => current.value.text);
+  const attachments = computed(() => current.value.attachments ?? []);
   const pending = pendingIn(box);
+  const write = (text: string) => ask({ ask: 'writeMessage', box: toValue(box), text });
+  const attach = (attachment: AttachmentRef) => ask({ ask: 'addMessageAttachment', box: toValue(box), attachment });
+  const unattach = (id: string) => ask({ ask: 'removeMessageAttachment', box: toValue(box), id });
   function send(target: MessageTarget, words = text.value): Promise<boolean> {
-    const held = current.value;
-    if (!words.trim() && !held.attachments.length) return Promise.resolve(false);
-    return sendMessage({ ...toValue(box), id: held.id ?? '', text: words, attachments: held.attachments }, target).then(
+    return sendMessage(toValue(box), words, target).then(
       () => true,
       () => false,
     );
   }
-  return { text, attachments, pending, send };
+  return { text, attachments, pending, write, attach, unattach, send };
 }

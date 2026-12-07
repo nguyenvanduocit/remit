@@ -40,7 +40,7 @@ const message = useDraftBox(() => ({ home: props.card.home, cardId: props.card.i
 const { text: draft, attachments } = message;
 const editor = ref<InstanceType<typeof Textarea>>();
 function writeMessage(event: Event) {
-  if (!(event instanceof InputEvent && event.isComposing)) draft.value = (event.target as HTMLTextAreaElement).value;
+  if (!(event instanceof InputEvent && event.isComposing)) message.write((event.target as HTMLTextAreaElement).value);
 }
 const unsent = computed(() => draft.value.trim() !== '' || attachments.value.length > 0);
 const picker = ref<HTMLInputElement>();
@@ -53,7 +53,7 @@ async function attach(files: readonly File[]) {
     try {
       const attachment = await putAttachment(file, home);
       if (props.card.id === cardId && props.card.home === home) {
-        attachments.value = [...attachments.value, attachment];
+        message.attach(attachment);
       }
     } catch (e) {
       toast(`Could not attach ${file.name}: ${messageOf(e)}`);
@@ -77,7 +77,7 @@ function onPick(e: Event) {
   void attach(Array.from(input.files ?? []));
   input.value = '';
 }
-const unattach = (id: string) => (attachments.value = attachments.value.filter((i) => i.id !== id));
+const unattach = (id: string) => message.unattach(id);
 // The box never holds: the words leave it at once for a pending row at the end of the stream, which says how they go
 // (ADR-0094; AgentDrawer shows them, so the box never moves).
 function sendAs(how: Delivery = props.agent.sendDelivery ?? 'queue') {

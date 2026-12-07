@@ -82,7 +82,7 @@ export const api: Api = createApi(<M extends keyof CallArgs>(method: M, args: Ca
  * retries that action, with its request id (the core's `Retry`). */
 export const callIn = (place: string, key: string, call: Call): Promise<unknown> => running().call(call, { place, key });
 
-export const sendMessage: Core['sendMessage'] = (draft, target) => running().sendMessage(draft, target);
+export const sendMessage: Core['sendMessage'] = (box, text, target) => running().sendMessage(box, text, target);
 
 /** A name for a place whose actions are retried as one (callIn): unique on the page. */
 let places = 0;

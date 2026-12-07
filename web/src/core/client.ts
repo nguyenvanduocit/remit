@@ -180,7 +180,7 @@ export interface Core {
    * answer that never came retries that action. */
   call(call: Call, retry?: Retry): Promise<unknown>;
   /** Captures a message and its delivery together. The replica saves and queues it for delivery. */
-  sendMessage(draft: SendMessage['draft'], target: MessageTarget): Promise<unknown>;
+  sendMessage(box: SendMessage['box'], text: string, target: MessageTarget): Promise<unknown>;
   close(): void;
 }
 
@@ -320,7 +320,7 @@ export function createCore(open: Open, onNotice: (n: Notice) => void, page: Page
   return {
     ask,
     call: (call, retry) => settle((ticket) => ({ ask: 'call', ticket, retry: retry ?? null, call })),
-    sendMessage: (draft, target) => settle((ticket) => ({ ask: 'sendMessage', ticket, draft, target })),
+    sendMessage: (box, text, target) => settle((ticket) => ({ ask: 'sendMessage', ticket, box, text, target })),
     close: () => {
       page.attach(null);
       binding.free();
