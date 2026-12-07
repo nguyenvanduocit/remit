@@ -401,6 +401,22 @@ impl Replica {
                     self.answer(asker, Err(failure));
                 }
             }
+            Ask::Send {
+                ticket,
+                ids,
+                call,
+                at,
+                text,
+            } => {
+                let asked = Asked {
+                    asker: Asker { tab, ticket },
+                    ids,
+                    call,
+                    at,
+                    text,
+                };
+                self.outbox.add(&mut self.calls, asked, &mut self.out);
+            }
             Ask::Restore { kept } => self
                 .outbox
                 .restore(kept, self.calls.now, &mut self.drafts, &mut self.out),

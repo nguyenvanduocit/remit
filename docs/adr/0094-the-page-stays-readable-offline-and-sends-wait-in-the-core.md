@@ -35,7 +35,7 @@ moment; a lost link is one more reason it is not current, not a reason to hide i
   reader is told are the core's `State.banner` (`replica::banner`), and why an action cannot be taken now is
   `State.blocked`; the core wakes each second of the countdown and when "connected again" ends. A shell renders them and
   writes only the time the link went (`{since}`) in the owner's clock, so every channel says the same.
-- **Sends wait in the core** (`crates/replica/src/outbox.rs`). `Ask::SendMessage` adds a row to the `Outbox` store at once
+- **Sends wait in the core** (`crates/replica/src/outbox.rs`). `Ask::Send` adds a row to the `Outbox` store at once
   (`Pending`: where it shows, its words, its drafts, its status) and gives it a request id then. With no session it is
   `waiting` ("goes out when the connection is back", and the banner counts them); with one it saves its drafts and is
   asked (`going`), `slow` after 500 ms (the only time "Sending…" shows), `sent` for 2.5 s once taken, then gone.

@@ -444,6 +444,13 @@ pub enum Ask {
         draft: DraftInput,
         target: MessageTarget,
     },
+    Send {
+        ticket: Ticket,
+        ids: Vec<Key>,
+        call: Value,
+        at: Key,
+        text: String,
+    },
     Resend {
         id: Key,
     },
