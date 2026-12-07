@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import Icon from './Icon.vue';
 import { projectOf } from '../catalog';
@@ -20,13 +20,13 @@ const where = useWhere();
 const model = useModel<NewWorkComposer>({ model: 'newWorkDraft' });
 const composer = computed(() => oneOf(model));
 const projectId = computed(() => composer.value?.draft.project);
-const editor = ref<InstanceType<typeof Textarea>>();
 const intent = computed(() => composer.value?.draft.intent ?? '');
-const write = (intent: string, project?: string) => ask({ ask: 'writeNewWork', intent, project: project ?? null });
 function writeIntent(event: Event) {
-  if (!(event instanceof InputEvent && event.isComposing)) write((event.target as HTMLTextAreaElement).value, projectId.value);
+  if (!(event instanceof InputEvent && event.isComposing)) {
+    ask({ ask: 'writeNewWork', intent: (event.target as HTMLTextAreaElement).value });
+  }
 }
-const removeProject = () => write((editor.value?.$el as HTMLTextAreaElement | undefined)?.value ?? intent.value);
+const removeProject = () => ask({ ask: 'clearNewWorkProject' });
 onMounted(() => ask({ ask: 'openNewWork', project: where.value.projectId ?? null }));
 const start = () => ask({ ask: 'startNewWork' });
 const retry = () => ask({ ask: 'retryNewWork' });
@@ -48,7 +48,7 @@ const stay = () => {};
         <DialogDescription>Say what you want done. It starts at once and its Chair titles it; the chain works on its own and lands its changes once its judges approve them.</DialogDescription>
       </DialogHeader>
       <form class="grid gap-2.5" @submit.prevent="start">
-        <Textarea ref="editor" :model-value="intent" @input="writeIntent" :readonly="!composer || composer.starting" autofocus class="max-h-[50vh] min-h-32 resize-y" aria-label="What you want done"
+        <Textarea :model-value="intent" @input="writeIntent" :readonly="!composer || composer.starting" autofocus class="max-h-[50vh] min-h-32 resize-y" aria-label="What you want done"
           placeholder="Example: Find the root cause of the empty body {} bug in the overview handler of customerfns, fix it, review it and verify."
           @keydown="onComposerKey($event, start, stay)" />
         <div class="flex min-h-7 flex-wrap items-center gap-2 text-xs text-mut">
