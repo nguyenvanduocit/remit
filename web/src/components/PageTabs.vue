@@ -41,20 +41,20 @@ let focusHandedOn = false;
 </script>
 
 <template>
-  <div ref="root" class="flex flex-wrap items-center gap-x-4 border-b border-line bg-bg2 px-3.5">
-    <nav class="flex h-9 min-w-0 max-w-full items-stretch gap-4 overflow-x-auto" aria-label="Pages">
+  <div ref="root" class="flex flex-wrap items-center gap-x-4 border-b border-line bg-bg2 px-pane max-[640px]:px-pane-narrow">
+    <nav class="flex h-10 min-w-0 max-w-full items-stretch gap-4 overflow-x-auto" aria-label="Pages">
       <RouterLink
         v-for="p in pages"
         :key="p.name"
         :to="{ name: p.name }"
-        class="link relative inline-flex flex-none items-center gap-1.5 px-0.5 text-[12.5px] font-medium whitespace-nowrap text-mut hover:text-text aria-[current=page]:text-text"
+        class="link relative inline-flex flex-none items-center gap-1.5 px-0.5 text-sm font-medium whitespace-nowrap text-mut hover:text-text aria-[current=page]:text-text"
         :aria-current="p.name === current ? 'page' : undefined"
         :aria-label="waiting[p.name] ? `${p.label}, ${waiting[p.name]} waiting for you` : undefined"
         :data-page="p.name"
         >{{ p.label }}<Badge v-if="waiting[p.name]" size="count" variant="needs" data-tab-count>{{ waiting[p.name] }}</Badge></RouterLink
       >
     </nav>
-    <div v-if="$slots.end" class="flex min-h-9 min-w-0 flex-[1_1_16rem] items-center justify-end gap-2"><slot name="end" /></div>
+    <div v-if="$slots.end" class="flex min-h-10 min-w-0 flex-[1_1_16rem] items-center justify-end gap-2"><slot name="end" /></div>
   </div>
 </template>
 

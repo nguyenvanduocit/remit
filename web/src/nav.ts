@@ -53,6 +53,7 @@ export function useNewChain() {
   const router = useRouter();
   return {
     open: computed(() => route.query.new !== undefined),
+    show: () => void router.replace({ query: { ...route.query, new: '1' } }),
     close: () => void router.replace({ query: { ...route.query, new: undefined } }),
   };
 }

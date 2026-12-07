@@ -28,7 +28,7 @@ async function pause(why: string) {
 
 <template>
   <Tip :text="tip ?? 'Pause the chain: nothing starts until you resume it'">
-    <Button variant="outline" size="sm" aria-label="Pause chain" @click="asking = true"><Icon name="pause" :size="12" /> Pause…</Button>
+    <Button variant="outline" size="sm" aria-label="Pause chain" @click="asking = true"><Icon name="pause" :size="12" /> Pause chain</Button>
   </Tip>
   <ReasonDialog
     v-model:open="asking"

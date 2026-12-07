@@ -5,5 +5,5 @@ defineProps<{ feed?: boolean }>();
 </script>
 
 <template>
-  <div class="min-h-0 flex-1 overflow-auto px-3.5 pt-3.5" :class="feed ? 'pb-10' : 'pb-3.5'"><slot /></div>
+  <div class="min-h-0 flex-1 overflow-auto px-pane pt-4 max-[640px]:px-pane-narrow" :class="feed ? 'pb-10' : 'pb-3.5'"><slot /></div>
 </template>

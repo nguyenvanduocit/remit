@@ -49,7 +49,7 @@ const offline = computed(() => session.link.phase === 'offline');
     </div>
     <div v-else class="flex h-full flex-col" data-mentor>
       <header class="flex h-11 flex-none items-center gap-2 border-b border-line px-4">
-        <Icon class="text-blue-mark" name="link" :size="16" /><b class="text-[14px]">Remit</b>
+        <Icon class="text-blue-mark" name="link" :size="16" /><b class="text-panel-title font-[650]">Remit</b>
         <span v-if="name" class="text-mut" data-mentor-name>· {{ name }}, mentor</span>
         <Button class="ml-auto" variant="ghost" size="sm" data-sign-out @click="signOut()">Sign out</Button>
       </header>

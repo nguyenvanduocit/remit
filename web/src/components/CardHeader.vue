@@ -27,9 +27,9 @@ const tab = defineModel<string>('tab', { required: true });
 <template>
   <PageHead :title="agentName(card)" :tab="tab" @update:tab="tab = $event">
     <template #title>
-      <div class="flex min-w-0 items-center gap-2">
+      <div class="flex min-w-0 items-center gap-2 @max-[420px]:basis-full">
         <AgentBadge :agent="chair ? 'chair' : card.agent" :size="22" />
-        <slot name="title"><Tip :text="agentName(card)" when-clipped><h2 class="min-w-0 truncate text-[14px] font-bold">{{ agentName(card) }}<template v-if="chair"> · orchestrator</template></h2></Tip></slot>
+        <slot name="title"><Tip :text="agentName(card)" when-clipped><h2 class="min-w-0 text-panel-title font-[650] [overflow-wrap:anywhere]">{{ agentName(card) }}<template v-if="chair"> · orchestrator</template></h2></Tip></slot>
       </div>
     </template>
     <template #standing>
@@ -38,6 +38,9 @@ const tab = defineModel<string>('tab', { required: true });
           <AgentStandingBadge :agent="agent" />
         </button>
       </Tip>
+      <AgentStandingBadge v-else :agent="agent" :lined="!!agent.doing" />
+    </template>
+    <template v-if="agent.doing" #detail>
       <div class="presence" :class="doingText(agent.doingTone) || 'text-text2'" role="status"><LiveDot :live="agent.doingTone === 'busy'" /><Tip :text="agent.doing" when-clipped><span class="min-w-0 truncate">{{ agent.doing }}</span></Tip></div>
     </template>
     <template #end><slot name="actions" /></template>
@@ -60,11 +63,10 @@ const tab = defineModel<string>('tab', { required: true });
    takes what the row leaves and truncates in it. */
 .presence {
   display: flex;
-  flex: 1;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--size-meta);
   white-space: nowrap;
 }
 </style>

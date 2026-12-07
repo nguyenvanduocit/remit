@@ -22,8 +22,8 @@ onMounted(() => void loadGoogle());
 
 <template>
   <div class="fixed inset-0 flex overflow-auto bg-bg p-4">
-    <div class="m-auto flex w-full max-w-[380px] flex-col gap-3 rounded-xl border border-line bg-panel p-5 sm:p-[22px] text-[12.5px]/normal shadow-(--shadow-raised)">
-      <div class="flex items-center gap-2 text-base text-text"><Icon class="text-blue-mark" name="link" :size="18" /><h1 class="font-semibold">Remit</h1></div>
+    <div class="m-auto flex w-full max-w-[380px] flex-col gap-3 rounded-xl border border-line bg-panel p-5 sm:p-[22px] shadow-(--shadow-raised)">
+      <div class="flex items-center gap-2 text-page-title text-text"><Icon class="text-blue-mark" name="link" :size="18" /><h1 class="font-[650]">Remit</h1></div>
       <Callout v-if="session.auth === 'rejected'" tone="error" data-rejected>This browser's key or code does not open Remit: it was mistyped, the owner stopped it, its Google sign-in ended, or the server is not running.</Callout>
       <template v-if="google.offered">
         <div class="flex flex-col gap-1.5" data-google>

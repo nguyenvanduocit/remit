@@ -38,7 +38,7 @@ const project = computed(() => projectOf(st.value.project));
 const loading = computed(() => opened.opening === props.chain.id && opened.view?.chain.chain.id !== props.chain.id);
 
 // The server's words: the state first, then what it says beside it (Not done · not proven: the live effect): the state is the
-// badge, the rest follows it on the line, where it wraps to two lines (what a chain Not done did not prove can run long): the
+// badge, the rest follows it on the line, where it wraps to three lines (what a chain Not done did not prove can run long): the
 // hint says a longer one whole under the pointer, and the card shows it whole while it holds the keyboard's focus. A chain
 // that waits says its wait instead.
 const words = computed(() => st.value.text.split(' · '));
@@ -53,8 +53,8 @@ const more = computed(() => Math.max(0, st.value.waits - 1));
     <template #badge><ChainStandingBadge :standing="st" :opening="loading">{{ state }}</ChainStandingBadge></template>
     <template #meta>
       <Badge v-if="finished && st.unseen" variant="info" size="count" data-unseen>new</Badge>
-      <span v-if="project" class="inline-flex max-w-[16ch] min-w-0 items-center gap-1 text-text2" :data-project="project.id"><Icon class="flex-none" name="project" :size="11" /><span class="sr-only">Project</span><Tip :text="project.name" when-clipped><span class="truncate">{{ project.name }}</span></Tip></span>
       <Tip v-if="rest" :text="rest" when-clipped><span class="rest min-w-0 [overflow-wrap:anywhere]" data-rest><b v-if="asker" class="font-semibold text-text2">{{ asker }}:</b> {{ rest }}</span></Tip>
+      <span v-if="project" class="inline-flex max-w-[16ch] min-w-0 items-center gap-1 text-text2" :data-project="project.id"><Icon class="flex-none" name="project" :size="11" /><span class="sr-only">Project</span><Tip :text="project.name" when-clipped><span class="truncate">{{ project.name }}</span></Tip></span>
       <span v-if="more" class="whitespace-nowrap" data-more>+{{ plural(more, 'more wait', 'more waits') }}</span>
       <span v-if="!finished && st.checkBackAt" class="whitespace-nowrap" data-back>back at {{ clockAt(st.checkBackAt) }}</span>
       <Tip v-if="finished" text="when it finished"><span class="when ml-auto whitespace-nowrap"><Ago :at="chain.updatedAt" /></span></Tip>
@@ -68,7 +68,8 @@ const more = computed(() => Math.max(0, st.value.waits - 1));
 .rest {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  flex-basis: 100%;
+  -webkit-line-clamp: 3;
   overflow: hidden;
 }
 [data-chain]:has(:focus-visible) .rest {

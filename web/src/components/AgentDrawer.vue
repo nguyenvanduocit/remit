@@ -99,7 +99,7 @@ watch(() => props.card.id, () => void follow(), { immediate: true });
     <CardHeader v-model:tab="tab" :card="card" :chair="chair" :agent="agent" :decided="chair || decisions.length > 0 || !!$slots.decisions" :decisions-new="decisionsNew" @context="goToContext" @needs="goToWaiting"><template v-if="$slots.title" #title><slot name="title" /></template><template #actions><slot name="actions" /></template></CardHeader>
     <ModelStatus v-if="status && tab === 'activity'" :status="status" />
     <div class="relative flex min-h-0 flex-1 flex-col">
-      <div ref="body" class="flex-1 overflow-auto px-5 py-4 [contain:content]" @scroll="onScroll">
+      <div ref="body" class="flex-1 overflow-auto px-pane py-4 max-[640px]:px-pane-narrow [contain:content]" @scroll="onScroll">
         <template v-if="tab === 'decisions'"><slot name="decisions"><CardDecisions :decisions="decisions" /></slot></template>
         <CardActivity v-if="tab === 'activity'" :key="card.id" :card="card" :chair="chair" :events="events" :agent="agent" :waiting="waiting" :judged="judged" :earlier="earlier" />
         <PendingSends v-if="tab === 'activity' && composer" class="mt-3" :pending="pending" />

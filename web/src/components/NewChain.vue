@@ -38,7 +38,7 @@ const stay = () => {};
   <Dialog :open="true" @update:open="(open) => !open && emit('close')">
     <DialogContent class="sm:max-w-xl">
       <DialogHeader>
-        <DialogTitle>New chain</DialogTitle>
+        <DialogTitle>New work</DialogTitle>
         <DialogDescription>Say what you want done. It starts at once and its Chair titles it; the chain works on its own and lands its changes once its judges approve them.</DialogDescription>
       </DialogHeader>
       <form class="grid gap-2.5" @submit.prevent="start">
@@ -51,8 +51,8 @@ const stay = () => {};
             <Badge variant="quiet" data-new-project><Icon name="project" :size="11" />{{ projectOf(projectId)?.name ?? projectId }}</Badge>
             <Button type="button" variant="ghost" size="xs" :aria-label="`Not on ${projectOf(projectId)?.name ?? projectId}: its Chair chooses`" data-off-project @click="offProject = true"><Icon name="x" :size="11" /></Button>
           </template>
-          <span>Enter sends · Shift+Enter for a new line</span>
-          <Button type="submit" size="sm" class="ml-auto" :disabled="sending || !intent.trim()">{{ sending ? 'Sending…' : 'Send' }}</Button>
+          <span>Enter starts · Shift+Enter for a new line</span>
+          <Button type="submit" size="sm" class="ml-auto" :disabled="sending || !intent.trim()">{{ sending ? 'Starting…' : 'Start' }}</Button>
         </div>
       </form>
     </DialogContent>

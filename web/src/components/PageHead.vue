@@ -14,17 +14,18 @@ const Heading = useHeadingTag();
 </script>
 
 <template>
-  <div class="head @container flex flex-col border-b border-line bg-bg2 px-3.5">
-    <div class="flex h-11 min-w-0 items-center gap-x-3 @max-[480px]:h-auto @max-[480px]:min-h-11 @max-[480px]:flex-wrap @max-[480px]:gap-y-1.5 @max-[480px]:py-2">
-      <slot name="title"><Tip :text="title" when-clipped><component :is="Heading" class="min-w-0 truncate text-sm font-[650] @max-[480px]:basis-full" :class="{ 'font-mono': mono }">{{ title }}</component></Tip></slot>
+  <div class="head @container flex flex-col border-b border-line bg-bg2 px-pane max-[640px]:px-pane-narrow">
+    <div class="flex min-h-12 min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 py-2">
+      <slot name="title"><Tip :text="title" when-clipped><component :is="Heading" class="min-w-0 flex-auto text-page-title font-[650] [overflow-wrap:anywhere] @max-[480px]:basis-full" :class="{ 'font-mono': mono }">{{ title }}</component></Tip></slot>
       <slot name="standing" />
-      <div v-if="$slots.end" class="ml-auto flex flex-none items-center justify-end gap-2"><slot name="end" /></div>
+      <div v-if="$slots.end" class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2"><slot name="end" /></div>
     </div>
+    <div v-if="$slots.detail" class="mb-2 min-w-0"><slot name="detail" /></div>
     <div v-if="$slots.tabs" class="flex min-w-0 items-center gap-3">
       <!-- The active tab's underline hangs onto the header's border, below the tabs: the padding keeps it inside this scroll
            box (or the box scrolls vertically), the negative margin keeps the row's height. -->
       <Tabs class="-mb-0.5 max-w-full min-w-0 overflow-x-auto pb-0.5" :model-value="tab" @update:model-value="tab = String($event)">
-        <TabsList variant="line" class="h-9 gap-4"><slot name="tabs" /></TabsList>
+        <TabsList variant="line" class="h-10 gap-4"><slot name="tabs" /></TabsList>
       </Tabs>
       <div v-if="$slots.aside" class="flex min-w-0 flex-1 justify-end gap-2"><slot name="aside" /></div>
     </div>

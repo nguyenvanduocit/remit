@@ -53,7 +53,7 @@ async function remove(id: string) {
 
 <template>
   <PauseChain v-if="asks.has('pause')" :chain-id="chain.id" :at-work="atWork" />
-  <Button v-if="asks.has('resume')" variant="outline" size="sm" @click="act('chainResume', [chain.id, ''], 'Chain resumed')"><Icon name="play" :size="12" /> Resume</Button>
+  <Button v-if="asks.has('resume')" variant="outline" size="sm" @click="act('chainResume', [chain.id, ''], 'Chain resumed')"><Icon name="play" :size="12" /> Resume chain</Button>
   <Tip v-if="asks.has('finish')" text="End the chain now, with what it has"><Button variant="outline" size="sm" @click="act('chainFinish', [chain.id, ''], 'Chain finished')"><Icon name="stop" :size="12" /> Finish</Button></Tip>
   <Tip v-if="asks.has('archive')" text="Hide it from the list and the board"><Button variant="outline" size="sm" @click="asking = 'archive'"><Icon name="archive" :size="12" /> Archive…</Button></Tip>
   <Tip v-if="asks.has('unarchive')" text="Show it in the list and the board again"><Button variant="outline" size="sm" @click="asking = 'unarchive'"><Icon name="archive" :size="12" /> Unarchive…</Button></Tip>

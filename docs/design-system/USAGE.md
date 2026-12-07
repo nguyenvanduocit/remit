@@ -18,7 +18,7 @@ Package guide for Open Design agents, and for the person who turns a design into
   `callout note`, `A-engineer`) mirror the Vue component and its variant, so a design ports by swapping.
 - One job per hue (ADR-0090): blue is what the owner can act on, cyan work going on, the owner in ink. Other hues are
   states, shown in a chip or badge, never on a card's surface or border.
-- Dark only. Dense: 13px body, 14px for long reading, controls on the ruler (24/28/32/36).
+- Dark only. Dense: 14px body, 15px for long reading, controls on the ruler (24/28/32/36).
 
 ## From an Open Design artifact to Vue
 

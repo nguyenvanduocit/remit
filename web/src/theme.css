@@ -191,6 +191,12 @@
   --text-read: var(--size-read);
   --text-read--line-height: var(--leading-read);
   --text-meta: var(--size-meta);
+  --text-meta--line-height: var(--leading-ui);
+  --text-page-title: var(--size-page-title);
+  --text-page-title--line-height: var(--leading-page-title);
+  --text-panel-title: var(--size-panel-title);
+  --text-panel-title--line-height: var(--leading-panel-title);
+  --spacing-pane-narrow: var(--space-pane-narrow);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

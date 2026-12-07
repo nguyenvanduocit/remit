@@ -26,8 +26,8 @@ const waited = computed(() => (oldest.value ? span(now.value.getTime() - new Dat
 
 <template>
   <section class="@container flex min-h-0 flex-col" :aria-label="column.label">
-    <div class="caps flex items-center gap-[7px] px-1.5 pt-1 pb-2.5">
-      <h2 class="flex flex-none items-center gap-[7px]"><Icon class="text-blue-mark" name="spark" :size="12" />{{ column.label }}</h2>
+    <div class="flex items-center gap-[7px] px-1.5 pt-1 pb-2.5">
+      <h2 class="flex flex-none items-center gap-icon text-panel-title font-[650]">{{ column.label }}</h2>
       <Tip v-if="oldest" text="How long the oldest has waited. Press n to open the next."><span class="oldest ml-auto flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap" data-oldest><Icon class="flex-none" name="clock" :size="11" /><span class="sr-only">oldest</span>{{ waited }} · <Kbd>n</Kbd><span class="@max-[250px]:sr-only">next</span></span></Tip>
       <Badge variant="quiet" size="count" class="flex-none tracking-normal" :class="{ 'ml-auto': !oldest }">{{ column.count }}</Badge><slot name="nav" />
     </div>
@@ -42,10 +42,8 @@ const waited = computed(() => (oldest.value ? span(now.value.getTime() - new Dat
 </template>
 
 <style scoped>
-/* The column's head is in capitals; how long the oldest has waited is a note beside it, in the line's own case. */
 .oldest {
-  font-size: 11px;
-  letter-spacing: normal;
-  text-transform: none;
+  color: var(--mut);
+  font-size: var(--size-meta);
 }
 </style>

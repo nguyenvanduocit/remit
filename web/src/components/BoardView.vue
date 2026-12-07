@@ -2,6 +2,8 @@
 import { computed, ref, watch } from 'vue';
 import { useEventListener, useResizeObserver } from '@vueuse/core';
 import { useBoard } from '../board';
+import { useNewChain } from '../nav';
+import { session } from '../session';
 import BoardColumn from './BoardColumn.vue';
 import Icon from './Icon.vue';
 import PageTabs from './PageTabs.vue';
@@ -21,6 +23,7 @@ import { Button } from '@/components/ui/button';
 // two shows one column, and a row of the columns' names above it says which one it is and goes to any other. Where the strip
 // is scrolled is view state of the page, kept by the browser as any scroll is, not in the URL.
 const { columns, query, more } = useBoard(() => true);
+const { show: startWork } = useNewChain();
 
 const strip = ref<HTMLElement>();
 const first = ref(0);
@@ -52,14 +55,21 @@ function goTo(i: number) {
 
 <template>
   <section class="@container flex min-h-0 flex-1 flex-col overflow-hidden">
-    <PageTabs group="work"><template #end><SearchBox v-model="query" size="sm" class="w-[320px] max-w-full" placeholder="Search chains…" label="Search chains" /></template></PageTabs>
+    <PageTabs group="work">
+      <template #end>
+        <SearchBox v-model="query" size="sm" class="w-[320px] min-w-0 max-w-full" placeholder="Search chains…" label="Search chains" />
+        <Tip :text="session.blocked ?? 'Start a chain by asking its Chair'">
+          <Button size="sm" class="shrink-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-[640px]:min-h-11" :aria-disabled="!!session.blocked" @click="!session.blocked && startWork()"><Icon name="plus" :size="14" />New work</Button>
+        </Tip>
+      </template>
+    </PageTabs>
     <nav ref="switcher" class="switcher gap-1 overflow-x-auto px-pane pt-2.5" aria-label="Board columns" data-switcher>
       <Button v-for="(col, i) in columns" :key="col.key" size="sm" :variant="i === first ? 'secondary' : 'ghost'" class="flex-none" :aria-current="i === first ? 'true' : undefined" @click="goTo(i)">
         {{ col.label }}<Badge variant="quiet" size="count">{{ col.count }}</Badge>
       </Button>
     </nav>
     <div class="relative flex min-h-0 flex-1">
-      <div ref="strip" class="strip grid min-h-0 flex-1 grid-flow-col gap-gutter overflow-x-auto px-pane pt-2.5 pb-3.5" data-strip>
+      <div ref="strip" class="strip grid min-h-0 flex-1 grid-flow-col gap-gutter overflow-x-auto px-pane max-[640px]:px-pane-narrow pt-2.5 pb-3.5" data-strip>
         <BoardColumn v-for="col in columns" :key="col.key" class="rounded-lg bg-bg2 p-2" :column="col" @more="more(col.key)" />
       </div>
       <div v-if="before.length" class="cue left-0" data-cue="before">
@@ -73,7 +83,7 @@ function goTo(i: number) {
 </template>
 
 <style scoped>
-/* As many whole columns as the board's width holds, each at least 300px: the strip's width W holds n when W >= 310n + 22
+/* As many whole columns as the board's width holds, each at least 300px: the strip's width W holds n when W >= 312n + 28
    (n columns, n - 1 gutters, the strip's padding on both sides). Seven fit, they share the width. */
 .strip {
   grid-auto-columns: 100%;
@@ -81,35 +91,38 @@ function goTo(i: number) {
   scroll-padding-inline: var(--space-pane);
   scroll-behavior: smooth;
 }
+@media (prefers-reduced-motion: reduce) {
+  .strip { scroll-behavior: auto; }
+}
 .strip > * {
   scroll-snap-align: start;
 }
-@container (min-width: 642px) {
+@container (min-width: 652px) {
   .strip {
     grid-auto-columns: calc((100% - var(--space-gutter)) / 2);
   }
 }
-@container (min-width: 952px) {
+@container (min-width: 964px) {
   .strip {
     grid-auto-columns: calc((100% - 2 * var(--space-gutter)) / 3);
   }
 }
-@container (min-width: 1262px) {
+@container (min-width: 1276px) {
   .strip {
     grid-auto-columns: calc((100% - 3 * var(--space-gutter)) / 4);
   }
 }
-@container (min-width: 1572px) {
+@container (min-width: 1588px) {
   .strip {
     grid-auto-columns: calc((100% - 4 * var(--space-gutter)) / 5);
   }
 }
-@container (min-width: 1882px) {
+@container (min-width: 1900px) {
   .strip {
     grid-auto-columns: calc((100% - 5 * var(--space-gutter)) / 6);
   }
 }
-@container (min-width: 2192px) {
+@container (min-width: 2212px) {
   .strip {
     grid-auto-columns: minmax(300px, 1fr);
   }

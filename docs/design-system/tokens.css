@@ -59,10 +59,11 @@
   --control-radius-sm:6px; --control-radius:8px; /* xs and sm take -sm; md and lg the other */
   /* the type the owner reads at length (what an agent says, what waits on him, the Assistant's conversation), the UI's
      own body (style.css body), and the meta beside them; the board and the tree stay at the UI body */
-  --size-read:14px; --leading-read:1.6; --size-body:13px; --leading-ui:1.45; --size-meta:12px;
+  --size-read:15px; --leading-read:1.6; --size-body:14px; --leading-ui:1.5; --size-meta:12px;
+  --size-page-title:18px; --leading-page-title:1.35; --size-panel-title:15px; --leading-panel-title:1.4;
   /* rhythms, named once: an icon and its words, the cards or items of a list, the inside of a card or a callout, the
      columns of a board, a pane's edge */
-  --space-icon:6px; --space-stack:8px; --space-card:10px; --space-gutter:10px; --space-pane:16px;
+  --space-icon:6px; --space-stack:8px; --space-card:12px; --space-gutter:12px; --space-pane:20px; --space-pane-narrow:12px;
   /* motion: only what arrives moves (a popover, a menu, a dialog, a row); what closes goes at once. Hover and press take
      --dur-fast. */
   --dur-fast:120ms; --dur-base:160ms; --dur-panel:220ms; --ease-enter:cubic-bezier(.2,0,0,1);

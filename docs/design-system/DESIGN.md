@@ -21,14 +21,13 @@ link, the focus ring. Cyan is work going on that needs no one. The owner himself
 state, shown in a chip or a badge (an icon or a word on the hue's tint), never as a tinted card or a coloured border.
 Nothing is coloured for decoration.
 
-Type is Inter Variable with `"cv11", "ss01"` at a 13px base and 1.45 line height. JetBrains Mono Variable at 11.5px sets
-ids, keys, values and code. Small uppercase labels (`caps`: 11px, 500, +0.04em, `--mut`) head sections such as GOAL or
-RUNNING 2.
+Type is Inter Variable with `"cv11", "ss01"` at a 14px base and 1.5 line height. JetBrains Mono Variable at 11.5px sets
+ids, keys, values and code. Small uppercase labels (`caps`: 11px, 500, +0.04em, `--mut`) head sections such as GOAL. Board column headings use sentence case.
 
 **Key characteristics**
 - Dark-only. There is no light theme; `theme.css` notes where one would go.
-- Dense: 13px body, the control ruler (24/28/32/36), 20px badge, named rhythms. What the owner reads at length (an
-  agent's words, what waits on him, the Assistant) is 14px/1.6.
+- Dense: 14px body, the control ruler (24/28/32/36), 20px badge, named rhythms. What the owner reads at length (an
+  agent's words, what waits on him, the Assistant) is 15px/1.6.
 - One job per hue: blue act, cyan at work, orange waits on the owner, amber warning, green done, red failed, sand a gate or
   note, violet the Assistant; the owner is ink; an agent's badge colour is its identity.
 - Agents are letters on their own colour (`AgentBadge`), one fixed pair per role.
@@ -97,8 +96,8 @@ a `#2a2150 → #173055` gradient, critic `#ffb1c9` on `#3a2330`, security `#ffb3
 - **Mono**: `"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace`.
 
 ### Tokens
-`--size-read` 14px with `--leading-read` 1.6 (`text-read`): what the owner reads at length, an agent's words (`Markdown
-type="body"`), the conversation's bubbles, the detail of what waits on him. `--size-body` 13px with `--leading-ui` 1.45: the
+`--size-read` 15px with `--leading-read` 1.6 (`text-read`): what the owner reads at length, an agent's words (`Markdown
+type="body"`), the conversation's bubbles, the detail of what waits on him. `--size-body` 14px with `--leading-ui` 1.5: the
 UI's body, the board, the tree. `--size-meta` 12px (`text-meta`): meta beside them. Controls take `--control-text-sm` 12px
 or `--control-text-md` 13px by their step.
 
@@ -110,12 +109,12 @@ or `--control-text-md` 13px by their step.
 | 11.5px | `mono` recipe, `code-chip`: ids, keys, values, inline code |
 | 12px | secondary rows, small buttons |
 | 12.5px | default button, callout heading, list rows |
-| 13px | body (`body { font: 13px/1.45 }`) |
-| 14–15px | card and drawer titles |
-| 18px | section heading |
+| 14px | UI body and card titles |
+| 15px | long reading and panel titles |
+| 18px | detail page heading |
 | 26px | page title |
 
-Weights: 400 body, 500 labels and buttons, 600 titles, 700 callout headings and agent letters.
+Weights: 400 body, 500 labels and buttons, 600 card titles, 650 page and panel titles, 700 callout headings and agent letters.
 
 ### Recipes (`theme.css`)
 - `mono`: mono family, 11.5px.
@@ -159,7 +158,7 @@ Status variants (picked by `statusTone` in `ui.ts`, `Tone = quiet | info | succe
 - `owner` blue-line / blue-bg / blue-text; `assistant` violet-line / violet-bg / violet-text
 
 ### Cards and panels
-- Board card (`ItemCard.vue`): `--panel` fill, 8px radius, `9px 10px` padding, `--shadow-card` (half-pixel `--veil2`
+- Board card (`ItemCard.vue`): `--panel` fill, 8px radius, 12px padding, `--shadow-card` (half-pixel `--veil2`
   ring + 1px shadow), hover `--shadow-card-hover`, the open card pressed into the page (`--well`, `--shadow-pressed`).
   A chosen row in a list or tree (`NavRow`, `TreeRow`) is pressed the same way. Never a ring or glow.
 - Generic card (`ui/card`): `--card` fill, 12px radius, 16px padding, a 1px ring of text at 10 %, 16px / 500 title.
@@ -237,8 +236,8 @@ Higher surfaces are also lighter (`--panel` → `--panel2` → `--panel3`). Shad
 ## 8. Responsive Behavior
 
 Remit is a desktop console that holds up on a phone. Panes resize by drag. The board fits whole columns to its width
-and, below two, shows one with a switcher. Below 641px the top bar folds its five areas into a menu named by the current
-area. Touch targets are 24–36px (the control ruler), not 44px.
+and, below two, shows one with a switcher. Below 801px the top bar folds its five areas into a menu named by the current
+area. The control ruler is 24–36px. The Board’s New work action reaches 44px on phones.
 
 ## 9. Agent Prompt Guide
 
@@ -248,13 +247,13 @@ area. Touch targets are 24–36px (the control ruler), not 44px.
 - Action blue `#6aa3ff` with text `#0b1020` on it; at-work cyan `#45c8d8`; the owner in ink.
 - States: green `#43c38a`, amber `#f0b44c`, red `#f06a6a`, orange `#f08c3c` (needs owner), sand `#e9cf94` (gate),
   violet `#a98bff` (Assistant).
-- Inter Variable 13px/1.45, JetBrains Mono 11.5px, caps labels 11px / 500 / .04em.
+- Inter Variable 14px/1.5, JetBrains Mono 11.5px, caps labels 11px / 500 / .04em.
 - 8px radius, the control ruler 24/28/32/36, 20px pill badges, 4px grid.
 
 ### Example prompts
-- "A board column: `--panel` cards with `--shadow-card`, 8px radius, `9px 10px` padding (`ItemCard.vue`), title
-  13px/600, a `caps` label, a status badge in its tone, a mono id in `--mut`."
-- "An agent drawer header: the agent's letter badge, name 15px/600, a `needs` badge if it waits on the owner, actions
+- "A board column: `--panel` cards with `--shadow-card`, 8px radius, 12px padding (`ItemCard.vue`), title
+  14px/600, a sentence-case column heading, a status badge in its tone, a mono id in `--mut`."
+- "An agent drawer header: the agent's letter badge, name 15px/650, a status badge and the current activity below it, actions
   as one blue button and ghost icon buttons."
 - "A callout asking the owner to decide: a neutral `--panel` card, an orange chip with the `waits` icon beside a 13px/600
   heading in `--text`, body `--text2`."
@@ -265,7 +264,7 @@ and variant, and `USAGE.md` has the full table. Port a design by replacing each 
 the app's `style.css` and `theme.css` already hold every token, so no CSS moves across.
 
 ### Departures from the Open Design baseline
-- Body text is 13px, not 16px: the console is dense by design.
-- Touch targets are 24–36px: desktop only.
+- Body text is 14px with a 1.5 line height.
+- Standard controls are 24–36px high.
 - Display sizes above 26px do not exist in the app; `--text-3xl` / `--text-4xl` in `tokens.css` are extrapolated for
   decks and marketing pages.

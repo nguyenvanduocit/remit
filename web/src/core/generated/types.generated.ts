@@ -3330,7 +3330,7 @@ export type CardStatus = 'starting' | 'running' | 'idle' | 'permission' | 'stopp
 /**
  * Why a card exists: the Chair itself, or hired while the chain ran.
  * - `judge`: A judge, which Remit starts, not the Chair, outside the Chair's team; `Card::judge` names which.
- * - `assistant`: The Assistant's card, the owner's agent of the whole app, in no chain: he talks to it from any screen and it acts on his words.
+ * - `assistant`: A conversation with the Assistant, the owner's agent of the whole app, in no chain: he talks to it from any screen and it acts on his words.
  * - `spawned`: A subagent Claude Code spawned inside another card's process (ADR-0073): a card of the employee its type names, bound to that process by `Card::spawn`.
  */
 export type Origin = 'chair' | 'hired' | 'judge' | 'assistant' | 'spawned';
@@ -4373,8 +4373,8 @@ export type ProjectRepo =
       remote: string;
     }
   /**
-   * A folder on the Remit server, by its absolute path, worked in place: one chain at a time edits the folder itself,
-   * and its approved change is checkpointed, and committed on the folder's current branch when it is a Git checkout.
+   * A folder on the Remit server, by its absolute path, worked in place: one chain at a time edits the folder itself
+   * until its change lands (ADR-0146), and its approved change is checkpointed, and committed on the folder's current branch when it is a Git checkout.
    */
   | {
       kind: 'in_place';

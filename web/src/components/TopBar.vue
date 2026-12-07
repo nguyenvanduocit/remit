@@ -51,10 +51,10 @@ const say = (e: Entry) => (e.count ? `${e.label}, ${e.count.says}` : e.label);
 </script>
 
 <template>
-  <header class="flex h-11 items-center gap-3.5 border-b border-line bg-bg2 px-4 max-[1535px]:gap-2.5 max-[1240px]:gap-2">
+  <header class="flex min-h-12 flex-none flex-wrap items-center gap-x-3.5 gap-y-1 border-b border-line bg-bg2 px-pane max-[1535px]:gap-x-2.5 max-[1240px]:gap-x-2 max-[640px]:gap-x-1 max-[640px]:px-pane-narrow max-[640px]:py-1">
     <DropdownMenu>
       <DropdownMenuTrigger as-child>
-        <Button variant="ghost" size="sm" class="areas hidden max-[640px]:inline-flex" :aria-label="['Views', here && say(here), ...elsewhere.map(say)].filter(Boolean).join('; ')" data-areas>
+        <Button variant="ghost" size="sm" class="areas hidden max-[800px]:inline-flex" :aria-label="['Views', here && say(here), ...elsewhere.map(say)].filter(Boolean).join('; ')" data-areas>
           {{ here?.label ?? 'Views' }}<Badge v-if="here?.count" size="count" :variant="here.count.tone">{{ here.count.n }}</Badge><i v-if="elsewhere.length" class="call" data-elsewhere></i><Icon name="chevron-down" :size="12" />
         </Button>
       </DropdownMenuTrigger>
@@ -64,8 +64,8 @@ const say = (e: Entry) => (e.count ? `${e.label}, ${e.count.says}` : e.label);
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-    <!-- Below 641px (a phone) the five areas fold into the menu above; wider, the menu is not there. -->
-    <nav class="nav flex gap-0.5 self-stretch max-[640px]:hidden" aria-label="Views">
+    <!-- Below 801px (a phone) the five areas fold into the menu above; wider, the menu is not there. -->
+    <nav class="nav flex gap-0.5 self-stretch max-[800px]:hidden" aria-label="Views">
       <RouterLink v-for="e in entries" :key="e.area" :to="{ name: e.to }" :class="{ on: route.meta.area === e.area }" :aria-current="route.meta.area === e.area ? 'page' : undefined" :aria-label="e.count ? `${e.label}, ${e.count.says}` : undefined" :data-area="e.area">
         {{ e.label }} <Badge v-if="e.count" size="count" :variant="e.count.tone">{{ e.count.n }}</Badge>
       </RouterLink>
