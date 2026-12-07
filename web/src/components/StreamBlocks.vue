@@ -170,8 +170,8 @@ const groupMs = (events: EventRead[]) => events.reduce((s, e) => s + Math.max(0,
           :time="durSec(toolCall(e).ms)"
           :failed="toolOf(e).status === 'failed'"
         >
-          <template v-if="dataOf(e).input !== undefined"><div class="caps my-[3px]">Parameters</div><CodeBlock class="mb-1.5 max-h-[220px] overflow-auto" :text="fmt(dataOf(e).input)" label="Copy parameters" wrap /></template>
-          <template v-if="dataOf(e).output"><div class="caps my-[3px]">Result</div><CodeBlock class="mb-1.5 max-h-[220px] overflow-auto" :text="dataOf(e).output ?? ''" label="Copy result" wrap /></template>
+          <template v-if="dataOf(e).input !== undefined"><div class="section-label my-[3px]">Parameters</div><CodeBlock class="mb-1.5 max-h-[220px] overflow-auto" :text="fmt(dataOf(e).input)" label="Copy parameters" wrap /></template>
+          <template v-if="dataOf(e).output"><div class="section-label my-[3px]">Result</div><CodeBlock class="mb-1.5 max-h-[220px] overflow-auto" :text="dataOf(e).output ?? ''" label="Copy result" wrap /></template>
           <div v-if="!dataOf(e).output" class="text-faint">{{ toolCall(e).running ? 'Waiting for the result…' : dataOf(e).input === undefined ? 'No details.' : 'No result text recorded.' }}</div>
         </CallCard>
       </div>

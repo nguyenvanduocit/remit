@@ -27,7 +27,7 @@ const peers = computed(() => (roots.value?.peers ?? []).map((node) => ({ node, l
         <AgentRow v-for="r in rows" :key="r.node.card.id" :node="r.node" :level="r.level" :folded="folded.has(r.node.card.id)" :team="r.parent >= 0" @toggle="toggle(r.node.card.id)" />
       </Outline>
       <template v-if="peers.length">
-        <h2 class="caps mt-5 mb-1.5 px-2">Started by Remit</h2>
+        <h2 class="section-label mt-5 mb-1.5 px-2">Started by Remit</h2>
         <Outline :rows="peers" label="Started by Remit">
           <AgentRow v-for="p in peers" :key="p.node.card.id" :node="p.node" :level="0" />
         </Outline>

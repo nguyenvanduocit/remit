@@ -44,7 +44,7 @@ async function startAgain() {
     </header>
     <div class="grid gap-3 @[640px]:grid-cols-2">
       <section class="part" data-retro-issues>
-        <h3 class="caps">What went wrong</h3>
+        <h3 class="section-label">What went wrong</h3>
         <ul v-if="retrospective.issues.length" class="grid grid-cols-[max-content_1fr] gap-x-2 gap-y-1.5">
           <li v-for="(issue, i) in retrospective.issues" :key="i" class="col-span-2 grid grid-cols-subgrid items-start">
             <StandingBadge :variant="IMPACT[issue.impact].variant" :icon="IMPACT[issue.impact].icon">{{ IMPACT[issue.impact].label }}</StandingBadge>
@@ -54,7 +54,7 @@ async function startAgain() {
         <p v-else class="text-mut">Nothing went wrong.</p>
       </section>
       <section class="part" data-retro-memories>
-        <h3 class="caps">Memory that mattered</h3>
+        <h3 class="section-label">Memory that mattered</h3>
         <ul v-if="retrospective.memories.length" class="grid grid-cols-[max-content_1fr] gap-x-2 gap-y-1.5">
           <li v-for="m in retrospective.memories" :key="m.memoryId" class="col-span-2 grid grid-cols-subgrid items-start">
             <StandingBadge :variant="m.helped ? 'success' : 'danger'" :icon="m.helped ? 'check' : 'x'">{{ m.helped ? 'Helped' : 'Misled' }}</StandingBadge>
@@ -65,7 +65,7 @@ async function startAgain() {
       </section>
     </div>
     <section class="part" data-retro-brief>
-      <h3 class="caps">A better brief</h3>
+      <h3 class="section-label">A better brief</h3>
       <Markdown type="quiet" :text="retrospective.brief" />
       <div class="mt-2"><Button variant="outline" size="sm" data-start-again @click="startAgain"><Icon name="play" :size="12" /> Start again with this brief</Button></div>
     </section>

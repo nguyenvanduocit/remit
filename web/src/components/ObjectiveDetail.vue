@@ -24,7 +24,7 @@ import { Button } from '@/components/ui/button';
 // aims at, the project it belongs to, how far ahead it looks, its key results with where each stands, what it must not push past, what stands in for what
 // cannot be read yet, what it does not know, and its history. A key result: who answers for it and who judges it, where it
 // stands, how it is checked and the chains that work toward it. Nothing here changes either: the owner tells the Assistant.
-const props = defineProps<{ objective: string; keyResult: string }>();
+const props = defineProps<{ objective: string; keyResult: string; single?: boolean }>();
 defineEmits<{ close: [] }>();
 const route = useRoute();
 
@@ -62,7 +62,7 @@ const objectiveLink = (keyResult?: string) => ({ name: 'objectives', params: { i
         <template #standing>
           <StandingBadge :variant="(kr ? keyResultLook(kr) : objectiveLook).tone" :icon="(kr ? keyResultLook(kr) : objectiveLook).icon" class="flex-none" data-status>{{ (kr ? keyResultLook(kr) : objectiveLook).label }}</StandingBadge>
         </template>
-        <template #end><Button variant="ghost" size="icon-sm" aria-label="Close the details" @click="$emit('close')"><Icon name="x" :size="14" /></Button></template>
+        <template #end><Button v-if="!single" variant="ghost" size="icon-sm" aria-label="Close the details" @click="$emit('close')"><Icon name="x" :size="14" /></Button></template>
       </PageHead>
       <PageBody>
         <div v-if="kr" class="flex flex-col gap-3.5">

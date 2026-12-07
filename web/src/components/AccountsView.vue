@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useAct, attempt } from '../act';
 import { useApi } from '../core/api';
 import { ACCOUNT_KIND, accountLabel, accountState } from '../accounts';
@@ -30,6 +30,7 @@ import { Button } from '@/components/ui/button';
 // exists signs it in again. Remove is offered for a login only; a plugin's account goes with its connection, on the Plugins
 // page its row here links to. Checking again is a button too.
 const route = useRoute();
+const router = useRouter();
 const api = useApi();
 const act = useAct();
 const accounts = computed(() => catalog.health?.accounts ?? []);
@@ -37,15 +38,20 @@ const account = computed(() => accounts.value.find((a) => a.id === route.params.
 // The sign-ins that wait for the owner: open login items, an account added or one to sign in again. Whether one runs is the
 // server's: Add account while one runs gives back its item, and Sign in is refused.
 const signingIn = computed(() => catalog.inbox.filter((i) => i.kind === 'login' && i.status === 'open'));
+async function addAccount() {
+  if (await act('accountAdd', [], 'Open the sign-in link below') && route.query.list === '1') {
+    await router.push({ query: { ...route.query, list: undefined } });
+  }
+}
 // The page of the plugin the open account comes from, when the server lists that plugin.
 const pluginPage = computed(() => (catalog.extensions.some((e) => e.id === account.value?.plugin) ? { name: 'extensions', params: { extensionId: account.value?.plugin } } : undefined));
 </script>
 
 <template>
-  <ListPage name="accounts" :open="!!account" :title="account && accountLabel(account)" empty="Reading the accounts…">
+  <ListPage name="accounts" :open="!!account || !!signingIn.length" :title="account ? accountLabel(account) : 'Accounts'" empty="Reading the accounts…">
     <template #tabs><PageTabs group="integrations" /></template>
     <template #head>
-      <Button class="w-full" variant="outline" size="sm" data-new @click="act('accountAdd', [], 'Open the sign-in link below')"><Icon name="plus" :size="12" /> Add account</Button>
+      <Button class="w-full" variant="outline" size="sm" data-new @click="addAccount"><Icon name="plus" :size="12" /> Add account</Button>
     </template>
     <template #list>
       <NavRow v-for="a in accounts" :key="a.id" :on="account?.id === a.id" :to="{ name: 'accounts', params: { accountId: a.id } }" :description="accountState(a)" :data-account-id="a.id" :data-out="a.ok ? undefined : ''">

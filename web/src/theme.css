@@ -16,12 +16,10 @@
   font-family: var(--mono);
   font-size: 11.5px;
 }
-/* a small section label: GOAL, RUNNING 2, STARTED BY REMIT. A label in a tone's colour sets it after this. */
-@utility caps {
+/* A small section label in the component’s own wording. */
+@utility section-label {
   font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--mut);
 }
 

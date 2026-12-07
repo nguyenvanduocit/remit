@@ -68,7 +68,7 @@ onBeforeUnmount(() => (reveal.value = false)); // a reveal left for a panel the 
 <template>
   <section ref="root" aria-label="What fills the context" class="scroll-mt-4">
     <section :aria-labelledby="ids.tokens">
-      <h2 :id="ids.tokens" class="caps mb-1.5">Context</h2>
+      <h2 :id="ids.tokens" class="section-label mb-1.5">Context</h2>
       <p class="mb-2.5 text-[11.5px] text-mut">What fills this agent's context, as Claude Code counts it (its <span class="mono">/context</span>).</p>
       <ListState what="the context" :held="!!ctx" :error="remote.error.value" :retry="remote.retry">
       <template v-if="ctx">
@@ -117,7 +117,7 @@ onBeforeUnmount(() => (reveal.value = false)); // a reveal left for a panel the 
 
     <template v-if="ctx">
       <section :aria-labelledby="ids.given" class="mt-5">
-        <h2 :id="ids.given" class="caps mb-1.5">Remit gave it</h2>
+        <h2 :id="ids.given" class="section-label mb-1.5">Remit gave it</h2>
         <p class="mb-2.5 text-[11.5px] text-mut">What Remit started this session with, recorded as it started it.</p>
         <EmptyState v-if="!given" class="text-[12px]">No data yet: Remit records it when it next starts this agent's session.</EmptyState>
         <template v-else>
@@ -150,7 +150,7 @@ onBeforeUnmount(() => (reveal.value = false)); // a reveal left for a panel the 
       </section>
 
       <section :aria-labelledby="ids.loaded" class="mt-5">
-        <h2 :id="ids.loaded" class="caps mb-1.5">Claude Code loaded</h2>
+        <h2 :id="ids.loaded" class="section-label mb-1.5">Claude Code loaded</h2>
         <div v-if="!ctx.loaded" class="mb-2 text-[12px] text-mut">Claude Code has not said yet what this session loaded: it does at the start of the agent's next turn.</div>
         <KeyValues v-else>
           <dt>Claude Code</dt><dd>{{ ctx.loaded.init.version || 'unknown version' }}</dd>

@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { useProject } from '../focus';
 import { computed, reactive, useTemplateRef } from 'vue';
-import { useElementSize } from '@vueuse/core';
 import { useRoute, useRouter } from 'vue-router';
 import { useApi } from '../core/api';
 import { catalog } from '../catalog';
 import { employeeOutline, TITLE } from '../employeeTree';
 import { useQueryRef } from '../nav';
-import { paneStackBelow, stackedList } from '../panels';
+import { usePaneFocus, useSinglePane } from '../panels';
 import type { Accountable, Employee } from '../core/generated/types.generated';
 import { ROW_BADGE } from '../tree';
 import { fullTime, plural } from '../ui';
@@ -37,8 +36,8 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/componen
 // (EmployeeFace), and beside it the open employee: what it is, its runs across chains, and what it remembers, read-only. The address names the open one (/employees/<id>), the search (?q=)
 // and whether the retired show (?retired=show; hidden unless asked for); the replica is the server's. Nothing here changes an employee or a memory: the owner
 // tells the Assistant to retire or to forget, and the forget button on a memory only starts those words in its box.
-const { width } = useElementSize(useTemplateRef<HTMLElement>('page'));
-const stacked = computed(() => width.value > 0 && width.value < paneStackBelow);
+const page = useTemplateRef<HTMLElement>('page');
+const single = useSinglePane();
 const route = useRoute();
 const router = useRouter();
 const api = useApi();
@@ -56,6 +55,8 @@ const openRead = computed(() => catalog.employees.find((e) => e.employee.id === 
 const open = computed(() => openRead.value?.employee);
 const labelOf = (id: Accountable) => catalog.employees.find((e) => e.employee.id === id)?.shown ?? id;
 
+const pane = computed(() => single.value ? (openId.value ? 'details' : 'list') : 'wide');
+usePaneFocus(pane, page);
 const go = (id: string) => void router.push({ name: 'employees', params: { id }, query: route.query });
 const close = () => void router.push({ name: 'employees', query: route.query });
 const setRetiredFilter = (v: unknown) => (retiredFilter.value = v === 'show' ? 'show' : '');
@@ -117,9 +118,9 @@ const ceilingText = (e: Employee) =>
         </template>
       </EmptyPage>
     </div>
-    <ResizablePanelGroup v-else :key="stacked ? 'stacked' : 'side-by-side'" class="min-h-0 flex-1" :direction="stacked ? 'vertical' : 'horizontal'" :auto-save-id="stacked ? 'employees-stacked' : 'employees'">
-      <ResizablePanel id="employees-tree" :order="1" v-bind="stacked && openId ? stackedList : { defaultSize: 55, minSize: 30 }" class="flex">
-        <div class="flex min-w-0 flex-1 flex-col">
+    <ResizablePanelGroup v-else :key="pane" class="min-h-0 flex-1" direction="horizontal" :auto-save-id="single ? undefined : 'employees'">
+      <ResizablePanel v-if="pane !== 'details'" id="employees-tree" :order="1" :default-size="55" :min-size="30" class="flex">
+        <div class="flex min-w-0 flex-1 flex-col" tabindex="-1" aria-label="Employee list" data-pane-focus>
           <PageBody feed>
             <Outline :rows="rows" label="Who answers to whom">
               <TreeRow v-for="r in rows" :key="r.employee.employee.id" :level="r.level" :picked="r.employee.employee.id === openId" :line="r.employee.employee.scope ?? ''" :data-employee="r.employee.employee.id" @click="go(r.employee.employee.id)">
@@ -147,9 +148,10 @@ const ceilingText = (e: Employee) =>
           </PageBody>
         </div>
       </ResizablePanel>
-      <ResizableHandle v-if="!stacked || openId" aria-label="Resize the employee list" />
-      <ResizablePanel v-if="!stacked || openId" id="employees-open" :order="2" :default-size="45" :min-size="30" class="flex">
+      <ResizableHandle v-if="!single" aria-label="Resize the employee list" />
+      <ResizablePanel v-if="pane !== 'list'" id="employees-open" :order="2" :default-size="45" :min-size="30" class="flex">
         <div class="flex min-w-0 flex-1 flex-col">
+          <Button v-if="single" class="m-2 self-start" variant="ghost" size="sm" data-pane-focus @click="close">Back to employees</Button>
           <template v-if="openRead && open">
             <PageHead :title="openRead.shown">
               <template #standing>
@@ -157,7 +159,7 @@ const ceilingText = (e: Employee) =>
                 <Badge variant="outline" data-title><Icon :name="TITLE[open.title].icon" :size="11" />{{ TITLE[open.title].label }}</Badge>
                 <Badge variant="quiet" :data-status="open.status"><Icon :name="open.status === 'retired' ? 'archive' : 'check'" :size="11" />{{ open.status === 'retired' ? 'Retired' : 'Active' }}</Badge>
               </template>
-              <template #end><Button variant="ghost" size="icon-sm" aria-label="Close the employee" @click="close"><Icon name="x" :size="14" /></Button></template>
+              <template #end><Button v-if="!single" variant="ghost" size="icon-sm" aria-label="Close the employee" @click="close"><Icon name="x" :size="14" /></Button></template>
             </PageHead>
             <PageBody>
               <div class="flex flex-col gap-3.5">

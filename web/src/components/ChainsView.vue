@@ -13,6 +13,7 @@ import { catalog, listed } from '../catalog';
 import { chairOf, opened, openChain } from '../openChain';
 import { session } from '../session';
 import { defaultTab, onScreen, useSelected } from '../nav';
+import { Button } from '@/components/ui/button';
 import type { Chain } from '../core/generated/types.generated';
 
 // An open chain: the board's column that holds it, the chain's page (until it is loaded, that it opens) and the drawer of
@@ -65,6 +66,8 @@ const screen = computed(() => onScreen(opened.view?.chain.chain.id, routeId.valu
 const view = computed(() => (screen.value.shows ? opened.view : null));
 
 const selected = useSelected();
+const viewingAgent = computed(() => typeof route.query.card === 'string');
+const backFromAgent = () => void router.push({ query: { ...route.query, card: undefined, panel: undefined } });
 const selectedCard = computed(() => {
   const v = view.value;
   if (!v) return undefined;
@@ -73,8 +76,11 @@ const selectedCard = computed(() => {
 </script>
 
 <template>
-  <ListPage name="chains" :open="!!routeId" :busy="screen.shows && screen.switching">
+  <ListPage name="chains" :open="!!routeId" :busy="screen.shows && screen.switching" :show-drawer="viewingAgent" @back-from-drawer="backFromAgent">
     <template #sidebar><BoardSidebar /></template>
+    <template #pane-actions>
+      <Button v-if="selectedCard" size="sm" variant="outline" @click="selected = 'chair'">Open Chair</Button>
+    </template>
     <ChainPage v-if="view" :view="view" />
     <PageBody v-else>
       <EmptyState v-if="opened.opening" role="status" class="flex items-center gap-2"><Spinner :size="12" />Opening the chain…</EmptyState>

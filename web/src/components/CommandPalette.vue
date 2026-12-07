@@ -139,7 +139,7 @@ function onKey(e: KeyboardEvent) {
       </div>
       <div id="palette-list" ref="list" role="listbox" aria-label="Results" class="min-h-0 flex-1 overflow-auto p-1.5">
         <div v-for="g in groups" :key="g.name" role="group" :aria-labelledby="`palette-group-${g.name.replace(/\W/g, '')}`" class="mb-1 last:mb-0">
-          <div :id="`palette-group-${g.name.replace(/\W/g, '')}`" class="caps px-2 pt-2 pb-1 text-mut" role="presentation">{{ g.name }}</div>
+          <div :id="`palette-group-${g.name.replace(/\W/g, '')}`" class="section-label px-2 pt-2 pb-1 text-mut" role="presentation">{{ g.name }}</div>
           <div
             v-for="r in g.rows"
             :id="optionId(r)"

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, provide, ref, watch, watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useEventListener, useMediaQuery } from '@vueuse/core';
+import { useEventListener } from '@vueuse/core';
 import { CHORD_MS, keyAct, typingAt } from '../appKeys';
 import { backToRow, walkRows } from '../listKeys';
 import { toast } from '../act';
@@ -17,7 +17,7 @@ import { assistant } from '../assistant';
 import { said } from '../banner';
 import { ask } from '../replica';
 import { session } from '../session';
-import { assistantColumn, MAIN_MIN_PERCENT, paneStackBelow, stackedAssistant } from '../panels';
+import { assistantColumn, MAIN_MIN_PERCENT, useSinglePane } from '../panels';
 import AssistantPanel from './AssistantPanel.vue';
 import CommandPalette from './CommandPalette.vue';
 import KeysHelp from './KeysHelp.vue';
@@ -40,12 +40,12 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 // something says why it cannot while the link is down, and a message still goes, once the link is back. The app: the top
 // bar, the connection banner while what is shown may not be current, the health bar when agents
 // cannot run, the routed view (the page's one main landmark, which a skip link at the very top moves focus to) once the first
-// snapshot is in and a loading line until then, so no page draws the empty it would show for what it does not know yet; the Assistant beside the view or below it on a narrow screen (?assistant=1: a chat
+// snapshot is in and a loading line until then, so no page draws the empty it would show for what it does not know yet; the Assistant beside the view or in place of it on a narrow screen (?assistant=1: a chat
 // the owner keeps working beside, so it takes room from the view rather than covering it) at the width he dragged it to (panels.ts), the
 // new-chain layer over them (?new=1) and the feedback lines at the bottom center. The badge counts what the server's
 // board says needs the owner, and a screen reader is told when that count rises (a live region), as the tab's title and
 // the Work badge show it.
-const stacked = useMediaQuery(`(width < ${paneStackBelow}px)`);
+const single = useSinglePane();
 const toReview = computed(() => catalog.board?.needsYou ?? 0);
 // A chain's page is named by the chain (its title, "Chain" until it is loaded); every other page by its tab, or its title. The name is the tab's
 // title and the page's one h1, which no page draws itself (a header a page draws is a heading beneath it: pageHeading.ts).
@@ -61,9 +61,11 @@ watchEffect(() => (document.title = pageTitle(toReview.value, page.value)));
 const waits = ref('');
 watch(toReview, (n, was) => (waits.value = n > was ? `${n} now need you` : ''));
 const main = ref<HTMLElement>();
+const assistantContent = ref<HTMLElement>();
 const { open: creating, close: closeNew } = useNewChain();
 const { open: assisting, show: showAssistant } = useAssistant();
 const showsAssistant = computed(() => assisting.value && !!assistant.view);
+const assistantOnly = computed(() => single.value && showsAssistant.value);
 const offline = computed(() => session.link.phase === 'offline');
 // Nothing to show: no session, and no snapshot had yet.
 const blank = computed(() => offline.value && !catalog.loaded);
@@ -114,12 +116,12 @@ useWaitNotifications();
     </div>
     <div v-else class="flex h-full flex-col">
       <!-- Out of sight until the keyboard reaches it; its target takes the focus without joining the tab order. -->
-      <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:border focus:border-line focus:bg-panel focus:px-3 focus:py-1.5 focus:text-text" @click.prevent="main?.focus()">Skip to content</a>
+      <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:border focus:border-line focus:bg-panel focus:px-3 focus:py-1.5 focus:text-text" @click.prevent="assistantOnly ? assistantContent?.focus() : main?.focus()">Skip to content</a>
       <TopBar :to-review="toReview" @find="finding = true" />
       <ConnectionBanner />
       <HealthBar />
-      <ResizablePanelGroup :direction="stacked ? 'vertical' : 'horizontal'" :auto-save-id="stacked ? 'shell-stacked' : 'shell'" class="min-h-0 flex-1">
-        <ResizablePanel id="shell-view" :order="1" class="flex" :min-size="MAIN_MIN_PERCENT">
+      <ResizablePanelGroup direction="horizontal" :auto-save-id="single ? undefined : 'shell'" class="min-h-0 flex-1">
+        <ResizablePanel v-if="!assistantOnly" id="shell-view" :order="1" class="flex" :min-size="MAIN_MIN_PERCENT">
           <main id="main" ref="main" tabindex="-1" class="flex min-h-0 min-w-0 flex-1 flex-col outline-none" :aria-busy="catalog.loaded ? undefined : true">
             <h1 v-if="page" class="sr-only">{{ page }}</h1>
             <RouterView v-if="catalog.loaded" />
@@ -127,8 +129,11 @@ useWaitNotifications();
           </main>
         </ResizablePanel>
         <template v-if="showsAssistant">
-          <ResizableHandle aria-label="Resize the Assistant" />
-          <ResizablePanel id="shell-assistant" :order="2" class="flex" v-bind="stacked ? stackedAssistant : assistantColumn"><AssistantPanel :view="assistant.view!" /></ResizablePanel>
+          <ResizableHandle v-if="!single" aria-label="Resize the Assistant" />
+          <ResizablePanel id="shell-assistant" :order="2" class="flex" v-bind="single ? {} : assistantColumn">
+            <main v-if="single" id="main" ref="assistantContent" tabindex="-1" class="flex min-w-0 flex-1" aria-label="Assistant"><AssistantPanel :view="assistant.view!" /></main>
+            <AssistantPanel v-else :view="assistant.view!" />
+          </ResizablePanel>
         </template>
       </ResizablePanelGroup>
     </div>

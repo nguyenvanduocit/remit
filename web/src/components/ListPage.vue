@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, useSlots } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { useElementSize } from '@vueuse/core';
-import { cardDrawer, compactDrawer, COMPACT_BELOW, listSidebar, MAIN_MIN_PERCENT, paneStackBelow, stackedList } from '../panels';
+import { cardDrawer, compactDrawer, COMPACT_BELOW, listSidebar, MAIN_MIN_PERCENT, usePaneFocus, useSinglePane } from '../panels';
+import { Button } from '@/components/ui/button';
 import EmptyState from './EmptyState.vue';
 import PageBody from './PageBody.vue';
 import PageHead from './PageHead.vue';
@@ -19,22 +21,39 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/componen
 // onScreen), so what shows still belongs to the old one and steps back under a running bar. A page too narrow for three columns (panels.ts
 // COMPACT_BELOW), measured as it is drawn so the Assistant's column counts, drops the list while something is open beside a
 // drawer: the open page and the drawer keep the room to be read.
-const props = defineProps<{ name: string; open: boolean; empty?: string; title?: string; mono?: boolean; busy?: boolean }>();
+const props = defineProps<{ name: string; open: boolean; empty?: string; title?: string; mono?: boolean; busy?: boolean; showDrawer?: boolean }>();
+const emit = defineEmits<{ backFromDrawer: [] }>();
 const root = ref<HTMLElement | null>(null);
 const { width } = useElementSize(root);
 const compact = computed(() => width.value > 0 && width.value < COMPACT_BELOW);
-const stacked = computed(() => width.value > 0 && width.value < paneStackBelow);
+const single = useSinglePane();
+const route = useRoute();
+const router = useRouter();
+const showList = (list?: '1') => void router.push({ query: { ...route.query, list } });
 const slots = useSlots();
 const folded = computed(() => compact.value && props.open && !!slots.drawer);
-const layout = computed(() => stacked.value ? (folded.value ? 'stacked-folded' : 'stacked') : (folded.value ? 'folded' : 'whole'));
+const pane = computed(() => {
+  if (!single.value) return folded.value ? 'folded' : 'whole';
+  if (route.query.list === '1' || !props.open) return 'list';
+  return props.showDrawer ? 'drawer' : 'details';
+});
+usePaneFocus(pane, root);
 </script>
 
 <template>
   <section ref="root" class="flex min-h-0 flex-1 flex-col" :aria-busy="busy">
     <slot name="tabs" />
-    <ResizablePanelGroup :key="layout" class="min-h-0 flex-1" :direction="stacked ? 'vertical' : 'horizontal'" :auto-save-id="layout === 'whole' ? name : name + '-' + layout">
-      <template v-if="!folded">
-        <ResizablePanel :id="`${name}-list`" :order="1" class="flex" v-bind="stacked ? stackedList : listSidebar">
+    <div v-if="single && open" class="flex shrink-0 gap-2 border-b border-line px-3 py-1.5">
+      <Button v-if="pane === 'drawer'" data-pane-focus variant="ghost" size="sm" @click="emit('backFromDrawer')">Back to chain</Button>
+      <Button v-else-if="pane === 'list'" data-pane-focus variant="ghost" size="sm" @click="showList()">Show selected details</Button>
+      <template v-else>
+        <Button data-pane-focus variant="ghost" size="sm" @click="showList('1')">Back to list</Button>
+        <slot name="pane-actions" />
+      </template>
+    </div>
+    <ResizablePanelGroup :key="pane" class="min-h-0 flex-1" direction="horizontal" :auto-save-id="single ? undefined : pane === 'whole' ? name : name + '-folded'">
+      <template v-if="single ? pane === 'list' : !folded">
+        <ResizablePanel :id="`${name}-list`" :order="1" class="flex" v-bind="single ? {} : listSidebar">
           <slot name="sidebar">
             <Sidebar>
               <template v-if="$slots.head" #head><slot name="head" /></template>
@@ -42,9 +61,9 @@ const layout = computed(() => stacked.value ? (folded.value ? 'stacked-folded' :
             </Sidebar>
           </slot>
         </ResizablePanel>
-        <ResizableHandle aria-label="Resize the list" />
+        <ResizableHandle v-if="!single" aria-label="Resize the list" />
       </template>
-      <ResizablePanel :id="`${name}-page`" :order="2" class="flex" :min-size="MAIN_MIN_PERCENT">
+      <ResizablePanel v-if="!single || pane === 'details'" :id="`${name}-page`" :order="2" class="flex" :min-size="MAIN_MIN_PERCENT">
         <div class="relative flex min-w-0 flex-1 flex-col" :class="{ busy }" data-open-page>
           <div v-if="busy" class="loadbar" aria-hidden="true"><i></i></div>
           <template v-if="open">
@@ -61,9 +80,9 @@ const layout = computed(() => stacked.value ? (folded.value ? 'stacked-folded' :
         </div>
       </ResizablePanel>
       <!-- The drawer's column stays when nothing shows in it, so the widths do not jump when the first one opens. -->
-      <template v-if="$slots.drawer">
-        <ResizableHandle aria-label="Resize the drawer" />
-        <ResizablePanel :id="`${name}-drawer`" :order="3" class="flex" :class="{ busy }" v-bind="folded ? compactDrawer : cardDrawer"><slot name="drawer" /></ResizablePanel>
+      <template v-if="$slots.drawer && (!single || pane === 'drawer')">
+        <ResizableHandle v-if="!single" aria-label="Resize the drawer" />
+        <ResizablePanel :id="`${name}-drawer`" :order="3" class="flex" :class="{ busy }" v-bind="single ? {} : folded ? compactDrawer : cardDrawer"><slot name="drawer" /></ResizablePanel>
       </template>
     </ResizablePanelGroup>
   </section>

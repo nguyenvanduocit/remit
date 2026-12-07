@@ -21,7 +21,7 @@ const to = (entry: string) => ({ name: 'signals', params: { entry }, query: { q:
 
 <template>
   <section class="flex min-h-0 flex-col" aria-label="Signals" data-list>
-    <h2 class="caps flex items-center gap-[7px] px-1.5 pt-1 pb-2.5">
+    <h2 class="section-label flex items-center gap-[7px] px-1.5 pt-1 pb-2.5">
       <Icon name="list" :size="12" />Signals <Badge variant="quiet" size="count" class="ml-auto tracking-normal" data-count>{{ count }}</Badge>
     </h2>
     <div v-if="picked" class="px-1.5 pb-2.5 text-xs text-mut" data-picked>

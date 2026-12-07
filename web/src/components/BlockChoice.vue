@@ -25,7 +25,7 @@ function toggle(option: string, tick: boolean) {
 
 <template>
   <fieldset class="min-w-0" :data-choice="part.id">
-    <legend class="caps mb-1.5">{{ part.label }}<span v-if="part.many" class="normal-case text-faint"> · pick any</span></legend>
+    <legend class="section-label mb-1.5">{{ part.label }}<span v-if="part.many" class="normal-case text-faint"> · pick any</span></legend>
     <RadioGroup v-if="!part.many" :model-value="one" class="gap-1.5" :aria-label="part.label" @update:model-value="(v) => typeof v === 'string' && v !== one && emit('pick', [v])">
       <label v-for="o in part.options" :key="o.id" :for="`${id}-${o.id}`" class="option" :class="{ on: on.has(o.id) }" :data-option="o.id">
         <RadioGroupItem :id="`${id}-${o.id}`" :value="o.id" class="mt-[3px]" />

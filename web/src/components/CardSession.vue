@@ -24,10 +24,10 @@ defineProps<{ card: Card }>();
     <template v-if="card.error"><dt>Error</dt><dd><span class="text-red-text">{{ card.error }}</span></dd></template>
   </KeyValues>
   <CardProcesses :key="card.id" :card-id="card.id" class="mt-4" />
-  <template v-if="card.brief"><h3 class="caps mt-4 mb-2">Brief</h3><Markdown type="quiet" :text="card.brief" /></template>
-  <template v-if="card.deliverable"><h3 class="caps mt-4 mb-2">Deliverable</h3><Markdown type="quiet" :text="card.deliverable" /></template>
+  <template v-if="card.brief"><h3 class="section-label mt-4 mb-2">Brief</h3><Markdown type="quiet" :text="card.brief" /></template>
+  <template v-if="card.deliverable"><h3 class="section-label mt-4 mb-2">Deliverable</h3><Markdown type="quiet" :text="card.deliverable" /></template>
   <template v-if="card.criteria?.length">
-    <h3 class="caps mt-4 mb-2">Acceptance criteria</h3>
+    <h3 class="section-label mt-4 mb-2">Acceptance criteria</h3>
     <ul class="list-disc pl-[18px] text-[12.5px] text-text2"><li v-for="(k, i) in card.criteria" :key="i">{{ k }}</li></ul>
   </template>
 </template>

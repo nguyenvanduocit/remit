@@ -68,7 +68,7 @@ function elapsed(seconds: number): string {
 <template>
   <section ref="section" :aria-labelledby="headingId" tabindex="-1" class="max-w-5xl">
     <div class="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <h2 :id="headingId" class="caps">Processes</h2>
+      <h2 :id="headingId" class="section-label">Processes</h2>
       <span v-if="snapshot?.shared" class="text-xs text-mut">Shared with the parent session</span>
     </div>
     <ListState what="the session processes" :held="!!snapshot" :empty="!snapshot?.processes.length" :error="remote.error.value" :retry="remote.retry">

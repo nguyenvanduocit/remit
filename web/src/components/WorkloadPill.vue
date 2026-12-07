@@ -34,7 +34,7 @@ const nextCheckBack = computed(() => {
         <div class="flex flex-col gap-3 text-[12.5px]">
           <template v-for="[label, list, note] in ([['Running', running, ''], ['Waiting', waiting, nextCheckBack && `Next check-back at ${nextCheckBack}`], ['Queue', queued, '']] as const)" :key="label">
             <section v-if="list.length">
-              <h2 class="caps mb-1.5">{{ label }}</h2>
+              <h2 class="section-label mb-1.5">{{ label }}</h2>
               <p v-if="note" class="m-0 mb-1.5 text-[11.5px] text-mut" data-waiting-note>{{ note }}</p>
               <div class="flex flex-col gap-0.5">
                 <RouterLink v-for="c in list" :key="c.id" class="chain" :to="{ name: 'chain', params: { id: c.id } }">

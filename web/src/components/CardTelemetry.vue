@@ -54,7 +54,7 @@ const toolMax = computed(() => Math.max(1, ...(t.value?.tools.map((u) => u.total
 <template>
   <section :aria-labelledby="id" class="@container mt-6">
     <div class="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-      <h2 :id="id" class="caps">Telemetry</h2>
+      <h2 :id="id" class="section-label">Telemetry</h2>
       <span v-if="span" class="text-[11.5px] text-mut tabular-nums">{{ span }}</span>
     </div>
     <ListState what="the telemetry" :held="!!t" :error="remote.error.value" :empty="!!t && !t.requests && !t.errors && !t.tools.length" :retry="remote.retry">

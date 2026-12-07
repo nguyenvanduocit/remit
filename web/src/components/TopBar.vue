@@ -73,9 +73,7 @@ const say = (e: Entry) => (e.count ? `${e.label}, ${e.count.says}` : e.label);
     <div class="flex-1"></div>
     <ProjectFilter />
     <WorkloadPill />
-    <Tip text="Find what waits, a chain or a page, or ask the Assistant (⌘K)">
-      <Button variant="outline" size="sm" aria-label="Find (⌘K)" aria-keyshortcuts="Meta+K Control+K" data-find @click="$emit('find')"><Icon name="search" :size="13" /><span class="label">Find</span><Kbd class="label">⌘K</Kbd></Button>
-    </Tip>
+    <Button variant="outline" size="sm" aria-label="Find (⌘K)" aria-keyshortcuts="Meta+K Control+K" data-find @click="$emit('find')"><Icon name="search" :size="13" /><span class="label">Find</span><Kbd class="label">⌘K</Kbd></Button>
     <Tip text="Talk to the Assistant about anything in Remit, from any page">
       <Button variant="outline" size="sm" class="relative" :aria-pressed="assisting" :aria-label="[assistantCalls || assistantWorking ? `Assistant: ${assistantStanding?.label}` : 'Assistant', assistantUnseen ? `${assistantUnseen} decided for you since you looked` : ''].filter(Boolean).join(', ')" data-assistant-toggle @click="toggleAssistant()">
         <Spinner v-if="assistantWorking" :size="14" data-working /><Icon v-else name="spark" :size="13" /><span class="label">Assistant</span><Badge v-if="assistantUnseen" size="count" variant="info" data-assistant-unseen>{{ assistantUnseen }}</Badge><i v-if="assistantCalls" class="call" :class="assistantTone" data-calls></i>

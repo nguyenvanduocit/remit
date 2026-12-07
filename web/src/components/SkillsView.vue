@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { useElementSize } from '@vueuse/core';
 import { computed, useTemplateRef } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useApi } from '../core/api';
 import { catalog } from '../catalog';
 import { workGroupOf, type CrewBoard } from '../crewColumns';
 import { fileNames, heldBy, openFile, sourceText } from '../library';
-import { fileList, fileListAbove, MAIN_MIN_PERCENT, STACK_FILES_BELOW } from '../panels';
+import { fileList, MAIN_MIN_PERCENT, usePaneFocus, useSinglePane } from '../panels';
 import type { ListedSkill } from '../core/generated/types.generated';
 import { bytes, plural } from '../ui';
 import { useRemote } from '../useRemote';
@@ -19,6 +18,7 @@ import PageBody from './PageBody.vue';
 import PageSection from './PageSection.vue';
 import PageSections from './PageSections.vue';
 import SkillCard from './SkillCard.vue';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 
@@ -27,6 +27,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/componen
 // history. The file read is in the address (?file=), SKILL.md until another is chosen or when the one asked for is not there;
 // its text is read from the server as it opens, and again when the skill changes.
 const route = useRoute();
+const router = useRouter();
 const api = useApi();
 const openId = computed(() => (typeof route.params.skillName === 'string' ? route.params.skillName : ''));
 const skill = computed(() => catalog.skills.find((s) => s.name === openId.value));
@@ -34,11 +35,11 @@ const board: CrewBoard<ListedSkill> = { groups: () => catalog.boards?.skills ?? 
 const names = computed(() => (skill.value ? fileNames(skill.value.files) : []));
 const sizes = computed(() => new Map(skill.value?.files.map((f) => [f.path, bytes(f.size)])));
 const file = computed(() => (skill.value ? openFile(skill.value.files, typeof route.query.file === 'string' ? route.query.file : undefined) : ''));
-// The files' list and viewer side by side, or the list above the viewer where the page is too narrow to give the file room.
-// Measured on a box of its own: the group below is made again when it turns, and one measured on itself would turn back at once.
 const filesBox = useTemplateRef<HTMLElement>('filesBox');
-const { width: filesWidth } = useElementSize(filesBox);
-const stacked = computed(() => filesWidth.value > 0 && filesWidth.value < STACK_FILES_BELOW);
+const single = useSinglePane();
+const pane = computed(() => single.value ? (typeof route.query.file === 'string' ? 'file' : 'list') : 'wide');
+usePaneFocus(pane, filesBox);
+const back = () => void router.push({ query: { ...route.query, file: undefined } });
 const holders = computed(() => (skill.value ? heldBy(catalog.agents, skill.value.name) : []));
 const opened = useRemote(
   () => (skill.value && file.value ? { name: skill.value.name, path: file.value, rev: skill.value.rev } : undefined),
@@ -82,10 +83,11 @@ const text = computed(() => (opened.of.value?.name === skill.value?.name && open
         </PageSection>
         <!-- The files take a good share of the window's height, so a long file scrolls inside its viewer and not the page. -->
         <PageSection title="Files" :count="names.length" id="skill-files" flush data-files>
-          <div ref="filesBox" class="h-[max(16rem,60vh)]">
-            <ResizablePanelGroup :key="stacked ? 'above' : 'beside'" :direction="stacked ? 'vertical' : 'horizontal'" :auto-save-id="stacked ? 'skill-files-above' : 'skill-files'" class="p-2">
-              <ResizablePanel id="skill-files-list" :order="1" class="flex" v-bind="stacked ? fileListAbove : fileList">
-                <nav class="min-w-0 flex-1 overflow-auto" aria-label="Files of the skill">
+          <div ref="filesBox" class="flex h-[max(16rem,60vh)] flex-col">
+            <Button v-if="pane === 'file'" class="m-2 self-start" size="sm" variant="ghost" data-pane-focus @click="back">Back to files</Button>
+            <ResizablePanelGroup :key="pane" direction="horizontal" :auto-save-id="single ? undefined : 'skill-files'" class="min-h-0 flex-1 p-2">
+              <ResizablePanel v-if="pane !== 'file'" id="skill-files-list" :order="1" class="flex" v-bind="single ? {} : fileList">
+                <nav class="min-w-0 flex-1 overflow-auto" aria-label="Files of the skill" tabindex="-1" data-pane-focus>
                   <RouterLink
                     v-for="f in names" :key="f" :data-file="f" :to="{ name: 'skills', params: { skillName: skill.name }, query: { ...route.query, file: f } }" :aria-current="f === file ? 'true' : undefined"
                     class="flex items-baseline gap-2 rounded-md px-2 py-1.5" :class="f === file ? 'bg-panel3 text-text' : 'text-text2 hover:bg-panel2'"
@@ -95,8 +97,8 @@ const text = computed(() => (opened.of.value?.name === skill.value?.name && open
                   </RouterLink>
                 </nav>
               </ResizablePanel>
-              <ResizableHandle :class="stacked ? 'my-1 bg-transparent' : 'mx-1 bg-transparent'" aria-label="Resize the file list" />
-              <ResizablePanel id="skill-files-viewer" :order="2" class="flex" :min-size="MAIN_MIN_PERCENT">
+              <ResizableHandle v-if="!single" class="mx-1 bg-transparent" aria-label="Resize the file list" />
+              <ResizablePanel v-if="pane !== 'list'" id="skill-files-viewer" :order="2" class="flex" :min-size="MAIN_MIN_PERCENT">
                 <pre data-viewer tabindex="0" :aria-label="`${file}, read only`" :aria-busy="text === undefined && !opened.error.value" class="mono min-w-0 flex-1 overflow-auto rounded-lg border border-line bg-bg p-3 whitespace-pre-wrap text-text2 [overflow-wrap:anywhere]"><template v-if="opened.error.value && text === undefined"><span class="text-red-text">Could not read {{ file }}: {{ opened.error.value }}</span></template><template v-else>{{ text }}</template></pre>
               </ResizablePanel>
             </ResizablePanelGroup>

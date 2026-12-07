@@ -18,7 +18,7 @@ const to = (id: string) => ({ name: 'events', params: { id }, query: { q: route.
 
 <template>
   <section class="flex min-h-0 flex-col" aria-label="Events" data-list>
-    <h2 class="caps flex items-center gap-[7px] px-1.5 pt-1 pb-2.5">
+    <h2 class="section-label flex items-center gap-[7px] px-1.5 pt-1 pb-2.5">
       <Icon name="inbox" :size="12" />Events <Badge variant="quiet" size="count" class="ml-auto tracking-normal" data-count>{{ count }}</Badge>
     </h2>
     <div class="flex flex-1 flex-col gap-2 overflow-auto" data-rows>

@@ -17,7 +17,7 @@
 import '@fontsource-variable/inter';
 import '@fontsource-variable/jetbrains-mono';
 import { createApp } from 'vue';
-import { createMemoryHistory } from 'vue-router';
+import { createMemoryHistory, createWebHashHistory } from 'vue-router';
 import Shell from '../src/components/Shell.vue';
 import { apiKey } from '../src/core/api';
 import { api } from '../src/replica';
@@ -115,8 +115,12 @@ const card = (chainId: string, id: string, agent: string, name: string, extra: P
 });
 // The cards and decisions of chains made on this page (chainCreate), as the server adds them.
 const madeCards = new Map<string, Card[]>();
+const stoppedCards = new Map<string, Card>();
 const madeDecisions = new Map<string, DecisionRead[]>();
 function cardsOf(c: Chain): Card[] {
+  return seededCards(c).map((card) => stoppedCards.get(card.id) ?? card);
+}
+function seededCards(c: Chain): Card[] {
   if (madeCards.has(c.id)) return madeCards.get(c.id)!;
   const chair = card(c.id, c.chairId, 'chair', 'Chair', { status: c.status === 'running' ? 'running' : 'idle', plan: [
     { content: 'Find where zones lose their group', priority: 'high', status: 'completed' },
@@ -338,6 +342,25 @@ const appSubscriptions: SubscriptionLine[] = [
 const feed = assistantFeedSeed(now, Number(params.get('unseen') ?? 2));
 const pushFeed = () => fake.push('assistantFeedUpdated', structuredClone(feed));
 const focus = fakeFocus((f) => fake.push('focusUpdated', f));
+function moveChain(id: string, status: 'paused' | 'running', why: string) {
+  const index = chains.findIndex((c) => c.id === id);
+  if (index < 0) throw new Error(`Chain ${id} is missing from the fixture`);
+  const before = chains[index];
+  const action = status === 'paused' ? 'pause' : 'resume';
+  if (!offered(before).asks.includes(action)) throw new Error(`Chain ${id} cannot ${action}`);
+  const chain = { ...before, status, rev: before.rev + 1 };
+  chains[index] = chain;
+  const standingIndex = standings.findIndex((st) => st.chainId === id);
+  const standing = stands(id, status === 'paused' ? 'Paused' : 'Running', status, {
+    ...offered(chain), rev: Date.now(), why, project: chainProjects[id], working: status === 'running',
+  });
+  if (standingIndex < 0) standings.push(standing);
+  else standings[standingIndex] = standing;
+  fake.push('chainUpdated', readOf(chain));
+  fake.push('chainStandingUpdated', standing);
+  for (const agent of agentsOf(chain)) fake.push('agentStandingUpdated', { ...agent, rev: Date.now() });
+  return {};
+}
 const fake = fakeServer({
   focusSet: focus.focusSet,
   seenMark: (subject) => {
@@ -383,6 +406,20 @@ const fake = fakeServer({
   judgmentsGet: async () => judgmentsSeed(!!params.get('quiet'), now),
   analystRun: async () => chains[0],
   chainGet: async (id) => view(id),
+  chainPause: async (id, why) => moveChain(id, 'paused', why),
+  chainResume: async (id, why) => moveChain(id, 'running', why),
+  cardStop: async (id, why) => {
+    const card = chains.flatMap(cardsOf).find((c) => c.id === id);
+    const chain = chains.find((c) => c.id === card?.home);
+    if (!card || !chain || !asksOf(chain, card).includes('stop')) throw new Error(`Agent ${id} cannot stop`);
+    const stopped = { ...card, status: 'stopped', updatedAt: iso(Date.now()), rev: card.rev + 1 } satisfies Card;
+    stoppedCards.set(id, stopped);
+    const agents = agentsOf(chain);
+    for (const agent of agents) fake.push('agentStandingUpdated', { ...agent, rev: Date.now() });
+    fake.push('cardUpdated', stopped);
+    calls.push({ cardStop: id, why });
+    return stopped;
+  },
   eventGet: async (id) => {
     if (traceEvent?.id === id) return traceEvent;
     throw new Error(`Event ${id} is missing from the fixture`);
@@ -580,12 +617,14 @@ function newChain(intent: string, project?: string): Chain {
 }
 
 signedIn();
-const router = appRouter(createMemoryHistory());
-await router.push(params.get('at') ?? '/board');
+// Hash history lets verify exercise the browser’s Back and reload with the same fixture.
+const address = params.has('history') ? window.location.hash.slice(1) : '';
+const router = appRouter(params.has('history') ? createWebHashHistory() : createMemoryHistory());
+await router.replace(address || params.get('at') || '/board');
 createApp(Shell).use(router).provide(apiKey, api).mount('#app');
 // For looking at a lost connection: window.lose() plays the session going under (the core dials again); for looking at a
 // change that arrives while a page is open: window.push(name, arg) is the server pushing it; window.asked lists the calls
-// the page made; window.where() is the address the app is at (its history is in memory, not the page's).
+// the page made; window.where() is the app's address (in memory unless ?history is set).
 Object.assign(window, { router, lose: fake.lose, push: fake.push, asked: fake.asked, where: () => router.currentRoute.value.fullPath });
 
 // The busy chain's engineer (or ?to=) keeps writing, as a streaming agent does.

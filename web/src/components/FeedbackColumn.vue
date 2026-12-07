@@ -20,7 +20,7 @@ const to = (id: string) => ({ name: 'feedback', params: { id }, query: { q: rout
 
 <template>
   <section class="flex min-h-0 flex-col" :aria-label="column.label" :data-column="column.key">
-    <h2 class="caps flex items-center gap-[7px] px-1.5 pt-1 pb-2.5">
+    <h2 class="section-label flex items-center gap-[7px] px-1.5 pt-1 pb-2.5">
       <Icon :class="ICON_TONE[column.key]" :name="column.icon" :size="12" />{{ column.label }}
       <Badge variant="quiet" size="count" class="ml-auto tracking-normal" data-count>{{ column.count }}</Badge>
       <slot name="nav" />

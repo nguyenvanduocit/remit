@@ -8,10 +8,12 @@ defineProps<{ title: string; count?: number; id?: string; flush?: boolean }>();
 
 <template>
   <section class="overflow-clip rounded-lg border border-line bg-panel" :aria-labelledby="id">
-    <header class="flex min-h-9 items-center gap-2 border-b border-line px-4 py-1.5">
-      <h2 :id="id" class="text-[13px] font-semibold text-text">{{ title }}</h2>
-      <span v-if="count !== undefined" class="rounded-full bg-panel3 px-1.5 text-[11px] text-mut tabular-nums">{{ count }}</span>
-      <div class="ml-auto flex min-w-0 items-center gap-2 text-[12px] text-mut"><slot name="aside" /></div>
+    <header class="flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line px-4 py-1.5">
+      <div class="flex min-w-0 items-center gap-2">
+        <h2 :id="id" class="min-w-0 text-panel-title font-[650] text-text [overflow-wrap:anywhere]">{{ title }}</h2>
+        <span v-if="count !== undefined" class="shrink-0 rounded-full bg-panel3 px-1.5 text-[11px] text-mut tabular-nums">{{ count }}</span>
+      </div>
+      <div v-if="$slots.aside" class="ml-auto flex min-w-0 flex-wrap items-center gap-2 text-[12px] text-mut"><slot name="aside" /></div>
     </header>
     <div :class="flush ? '' : 'px-4 py-3.5'"><slot /></div>
   </section>

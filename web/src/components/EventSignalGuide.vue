@@ -14,7 +14,7 @@ const cli = computed(() => emitOf(location.origin, props.name));
 
 <template>
   <section aria-labelledby="event-signal-guide" data-guide>
-    <h2 id="event-signal-guide" class="caps mb-1.5">How to write to it</h2>
+    <h2 id="event-signal-guide" class="section-label mb-1.5">How to write to it</h2>
     <ol class="m-0 flex list-decimal flex-col gap-2.5 pl-5 text-text2" data-guide-body>
       <li data-step><b>GitLab.</b> In the project open Settings → Webhooks. Paste the address as the URL and the key as the Secret token. Tick pipeline events, which the rules that ship read (tick more only for subscriptions of your own), press Add webhook, then Test.</li>
       <li data-step><b>GitHub.</b> In the repository open Settings → Webhooks → Add webhook. Paste the address as the Payload URL, pick <code class="code-chip">application/json</code>, and paste the key as the Secret: GitHub signs each post with it and never sends it. Pick the event workflow runs, which the rules that ship read (pick more only for subscriptions of your own), then Add webhook; GitHub pings it at once.</li>

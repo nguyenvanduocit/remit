@@ -63,7 +63,7 @@ const askToResume = (w: WorkDuels) => sayToAssistant(`Duels of ${w.work} are pau
         <ul class="m-0 mt-2 flex list-none flex-col gap-2 p-0">
           <li v-for="w in works" :key="w.work" class="flex flex-col items-start gap-1 text-xs text-text2" :data-work-state="w.work" :data-paused="w.paused ? '' : undefined">
             <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span class="caps text-text">{{ w.work }}</span>
+              <span class="section-label text-text">{{ w.work }}</span>
               <Badge v-if="w.paused" variant="warning" data-duel-state><Icon name="pause" :size="11" />Paused</Badge>
               <Badge v-else variant="success" data-duel-state><Icon name="play" :size="11" />Duels go on</Badge>
               <span data-agreement>{{ agreement(w) }}</span>
@@ -77,7 +77,7 @@ const askToResume = (w: WorkDuels) => sayToAssistant(`Duels of ${w.work} are pau
       </Callout>
       <div class="grid min-h-0 flex-1 auto-cols-[minmax(280px,360px)] grid-flow-col gap-2.5 overflow-x-auto px-4 pt-2.5 pb-3.5">
         <section v-for="w in works" :key="w.work" class="flex min-h-0 flex-col rounded-lg bg-bg2 p-2" :aria-label="`Duels in ${w.work}`" :data-work="w.work">
-          <h2 class="caps flex items-center gap-[7px] px-1.5 pt-1 pb-2.5">
+          <h2 class="section-label flex items-center gap-[7px] px-1.5 pt-1 pb-2.5">
             <Icon class="text-blue-mark" name="scale" :size="12" />
             <Tip :text="w.work" when-clipped><span class="min-w-0 truncate">{{ w.work }}</span></Tip>
             <Badge variant="quiet" size="count" class="ml-auto tracking-normal" :aria-label="plural(w.ratings.length, 'lineage')" data-count>{{ w.ratings.length }}</Badge>

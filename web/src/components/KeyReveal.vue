@@ -56,7 +56,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section :aria-labelledby="titleId">
-    <h2 :id="titleId" class="caps mb-1.5">{{ Noun }}</h2>
+    <h2 :id="titleId" class="section-label mb-1.5">{{ Noun }}</h2>
     <CodeBlock v-if="key" :text="key" :label="`Copy ${noun} of ${name}`" data-key>
       <template #actions>
         <CopyButton :text="key" :label="`Copy ${noun} of ${name}`" />

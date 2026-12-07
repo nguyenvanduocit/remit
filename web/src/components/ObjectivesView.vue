@@ -3,6 +3,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { catalog, chainRecords, projectOf, standingOf } from '../catalog';
 import { useClock } from '../clock';
+import { usePaneFocus, useSinglePane } from '../panels';
 import { useQueryRef } from '../nav';
 import { useProject } from '../focus';
 import { KEY_RESULT_STATES, keyMove, OBJECTIVE_STATES, objectiveRows, peopleOf, scopesOf, STATUS_FILTERS, type Row, type StatusFilter } from '../objectiveTree';
@@ -91,6 +92,10 @@ function pick(row: Exclude<Row, { kind: 'chain' }>) {
   const kr = row.kind === 'keyResult' ? row.keyResultId : undefined;
   void router.push({ name: 'objectives', params: { id: row.objectiveId }, query: { ...route.query, kr } });
 }
+const single = useSinglePane();
+const root = ref<HTMLElement>();
+const pane = computed(() => single.value ? (named.value ? 'details' : 'list') : 'wide');
+usePaneFocus(pane, root);
 const close = () => void router.push({ name: 'objectives', query: { ...route.query, kr: undefined } });
 function activate(row: Row) {
   if (row.kind === 'chain') void router.push({ name: 'chain', params: { id: row.chainId } });
@@ -129,7 +134,7 @@ watch(
 </script>
 
 <template>
-  <section class="flex min-h-0 flex-1 flex-col overflow-hidden" aria-label="Objectives" @keydown.esc="onEsc">
+  <section ref="root" class="flex min-h-0 flex-1 flex-col overflow-hidden" aria-label="Objectives" @keydown.esc="onEsc">
     <PageTabs group="work">
       <template v-if="listed" #end>
         <SearchBox v-model="query" size="sm" class="w-[260px] max-w-full" placeholder="Search objectives…" label="Search objectives" />
@@ -175,9 +180,9 @@ watch(
         <li>You apply it, and chains start working toward each key result. To change it later, tell the Assistant again.</li>
       </template>
     </EmptyPage>
-    <ResizablePanelGroup v-else class="min-h-0 flex-1" direction="horizontal" auto-save-id="objectives">
-      <ResizablePanel id="objectives-tree" :order="1" :default-size="62" :min-size="35" class="flex">
-        <div class="flex min-w-0 flex-1 flex-col px-4 pt-5 pb-3.5">
+    <ResizablePanelGroup v-else :key="pane" class="min-h-0 flex-1" direction="horizontal" :auto-save-id="single ? undefined : 'objectives'">
+      <ResizablePanel v-if="pane !== 'details'" id="objectives-tree" :order="1" :default-size="62" :min-size="35" class="flex">
+        <div class="flex min-w-0 flex-1 flex-col px-4 pt-5 pb-3.5" tabindex="-1" aria-label="Objective list" data-pane-focus>
           <!-- Where the list is narrow (the details open beside it) the Owner column goes, so Status stays whole; the details say who answers. -->
           <div class="@container min-h-0 flex-1 overflow-auto rounded-lg border border-line bg-panel" data-scroll>
             <div class="relative">
@@ -235,9 +240,10 @@ watch(
           </div>
         </div>
       </ResizablePanel>
-      <ResizableHandle aria-label="Resize the details" />
-      <ResizablePanel id="objectives-detail" :order="2" :default-size="38" :min-size="25" class="flex">
-        <ObjectiveDetail :objective="named" :key-result="pickedKeyResult" @close="close" />
+      <ResizableHandle v-if="!single" aria-label="Resize the details" />
+      <ResizablePanel v-if="pane !== 'list'" id="objectives-detail" :order="2" :default-size="38" :min-size="25" class="flex flex-col">
+        <Button v-if="single" class="m-2 self-start" variant="ghost" size="sm" data-pane-focus @click="close">Back to objectives</Button>
+        <ObjectiveDetail :objective="named" :key-result="pickedKeyResult" :single="single" @close="close" />
       </ResizablePanel>
     </ResizablePanelGroup>
   </section>

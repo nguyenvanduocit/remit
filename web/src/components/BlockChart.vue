@@ -66,7 +66,7 @@ const summary = computed(() => `${props.part.label}: a ${props.part.kind} chart 
 <template>
   <figure class="min-w-0" :data-chart="part.id">
     <figcaption class="flex items-center gap-2">
-      <span class="caps min-w-0 flex-1 truncate">{{ part.label }}<template v-if="part.unit"> · {{ part.unit }}</template></span>
+      <span class="section-label min-w-0 flex-1 truncate">{{ part.label }}<template v-if="part.unit"> · {{ part.unit }}</template></span>
       <button type="button" class="toggle" :aria-expanded="table" :aria-controls="`${id}-table`" @click="table = !table">{{ table ? 'Show the chart' : 'Show the numbers' }}</button>
     </figcaption>
     <div v-show="!table" ref="box" class="mt-1">

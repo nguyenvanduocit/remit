@@ -20,7 +20,7 @@ const to = (entry: string) => ({ name: 'subscriptions', params: { entry }, query
 
 <template>
   <section class="flex min-h-0 flex-col" :aria-label="column.label" :data-group="column.key">
-    <h2 class="caps flex items-center gap-[7px] px-1.5 pt-1 pb-2.5">
+    <h2 class="section-label flex items-center gap-[7px] px-1.5 pt-1 pb-2.5">
       <Icon :class="ICON_TONE[column.key]" :name="column.icon" :size="12" />{{ column.label }} <Badge variant="quiet" size="count" class="ml-auto tracking-normal" data-count>{{ column.count }}</Badge><slot name="nav" />
     </h2>
     <div class="flex flex-1 flex-col gap-2 overflow-auto" data-rows>

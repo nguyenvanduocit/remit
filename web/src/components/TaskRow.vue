@@ -53,9 +53,9 @@ async function stop() {
       <Button v-if="running && data.stoppable" variant="outline" size="xs" class="mr-2 flex-none" :disabled="stopping" data-task-stop @click="stop">Stop</Button>
     </template>
     <div class="flex flex-col gap-1.5" data-task-detail>
-      <template v-if="data.command"><div class="caps">Command</div><CodeBlock class="max-h-[120px] overflow-auto" :text="data.command" label="Copy command" wrap /></template>
+      <template v-if="data.command"><div class="section-label">Command</div><CodeBlock class="max-h-[120px] overflow-auto" :text="data.command" label="Copy command" wrap /></template>
       <template v-if="data.readable">
-        <div class="caps">Output<span v-if="output.data.value?.truncated" class="normal-case text-faint"> · last 8 KiB of {{ Math.round(output.data.value.totalBytes / 1024) }} KiB</span></div>
+        <div class="section-label">Output<span v-if="output.data.value?.truncated" class="normal-case text-faint"> · last 8 KiB of {{ Math.round(output.data.value.totalBytes / 1024) }} KiB</span></div>
         <div v-if="output.error.value && !output.data.value" class="text-red-text" role="alert">Could not read its output: {{ output.error.value }}</div>
         <div v-else-if="!output.data.value" class="text-faint" role="status">Reading its output…</div>
         <div v-else-if="!output.data.value.text.trim()" class="text-faint">{{ running ? 'Nothing written yet.' : 'It wrote nothing.' }}</div>

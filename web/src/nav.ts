@@ -1,6 +1,7 @@
 // View state that lives in the address, so reload, back and shared links land on the same screen.
 import { computed, watch, type ComputedRef, type WritableComputedRef } from 'vue';
 import { useRoute, useRouter, type LocationQuery, type RouteLocationNormalizedGeneric, type RouteLocationRaw } from 'vue-router';
+import { useSinglePane } from './panels';
 import { listedChain } from './catalog';
 import { projectIn } from './focus';
 import type { Where } from './core/generated/types.generated';
@@ -41,9 +42,14 @@ export function useSettle(param: string, first: () => string | undefined): void 
 export function useSelected(): WritableComputedRef<string> {
   const route = useRoute();
   const router = useRouter();
+  const single = useSinglePane();
   return computed({
     get: () => (typeof route.query.card === 'string' ? route.query.card : 'chair'),
-    set: (id) => void router.replace({ query: { ...route.query, card: id === 'chair' ? undefined : id, panel: undefined } }),
+    set: (id) => {
+      const location = { query: { ...route.query, card: id === 'chair' && !single.value ? undefined : id, panel: undefined } };
+      if (single.value) void router.push(location);
+      else void router.replace(location);
+    },
   });
 }
 
@@ -103,7 +109,8 @@ export function whereOf(at: Route, chairOf: (chainId: string) => string | undefi
   if (page === 'chain') {
     where.chainId = given(at.params.id);
     where.tab = given(at.params.tab);
-    where.cardId = given(at.query.card) ?? (where.chainId && chairOf(where.chainId));
+    const card = at.query.card === 'chair' ? undefined : given(at.query.card);
+    where.cardId = card ?? (where.chainId && chairOf(where.chainId));
   }
   if (page === 'playbooks') where.playbookId = given(at.params.playbookId);
   if (page === 'agents') where.agentId = given(at.params.agentId);
