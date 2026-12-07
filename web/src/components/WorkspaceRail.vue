@@ -16,7 +16,7 @@ const counts = computed(() => ({ work: catalog.board?.needsYou ?? 0, results: fe
 </script>
 
 <template>
-  <nav class="flex items-center bg-bg2" :class="inline ? 'flex-wrap gap-1 border-b border-line px-2 py-1' : 'rail min-h-0 flex-col gap-2 border-r border-line py-2'" aria-label="Areas">
+  <nav class="flex items-center" :class="inline ? 'flex-wrap gap-1 border-b border-line bg-bg2 px-2 py-1' : 'rail min-h-0 flex-col gap-2 border-r border-line bg-well py-2'" aria-label="Areas">
     <RouterLink v-if="!inline" :to="{ name: 'board', query: { list: '1' } }" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg font-semibold text-blue-text" aria-label="Remit home">R</RouterLink>
     <Tip v-for="entry in areas" :key="entry.id" :text="entry.label">
       <RouterLink :to="{ name: entry.first, query: { list: entry.id === 'work' ? '1' : undefined, nav: inline ? '1' : undefined } }"

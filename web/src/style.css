@@ -4,16 +4,16 @@
 :root{
   color-scheme:dark; /* the browser's own parts (scrollbars, form controls, autofill) draw dark with it */
   /* surfaces, lines and text, darkest to lightest */
-  --bg:#262a31; --bg2:#20242a; --panel:#323740; --panel2:#363c48; --panel3:#3c4555; --line:#414854; --line2:#505a6c;
+  --bg:#282c34; --bg2:#21252b; --panel:#30353e; --panel2:#353b45; --panel3:#373d47; --line:#414854; --line2:#505a6c;
   --line3:#8590a4; /* the edge of a field the owner types into: 3:1 on every surface one sits on (WCAG 1.4.11) */
   --rule:#383e49; /* the faint dashed rules between rows */
-  --text:#edf0f5; --text2:#ccd3df; --mut:#bbc4d2; --faint:#b2bccb;
-  --well:#1b1f26; /* the pressed surface: below the page, where the open card and the chosen row sink */
+  --text:#e6ebf2; --text2:#ccd3df; --mut:#abb4bf; --faint:#a6afbc;
+  --well:#1b1e24; /* the pressed surface: below the page, where the open card and the chosen row sink */
   /* hues: one job each (ADR-0090). Blue is what the owner can act on (the main button, a link, the focus ring); cyan is
      work going on that needs no one (running, new); orange waits on the owner; amber is a warning; green done; red failed or
      refused; sand a gate or a Chair's note; violet the Assistant. The owner himself is ink, not a hue. An agent's badge
      colour is that agent's identity and never a state. */
-  --blue:#91b7ff; --green:#43c38a; --amber:#f0b44c; --red:#ff9292; --violet:#a98bff; --cyan:#45c8d8; --pink:#ff8fb0; --sand:#e9cf94;
+  --blue:#61afef; --green:#43c38a; --amber:#f0b44c; --red:#ff9292; --violet:#a98bff; --cyan:#45c8d8; --pink:#ff8fb0; --sand:#e9cf94;
   --orange:#f08c3c; /* an agent that needs the owner */
   /* each hue's quiet forms: -tint behind a pill or block, -bg behind a callout or chip, -line its border, -text on a tint */
   --tree-line:rgba(90,150,255,.42); /* the lines of an outline: the agent tree, an event's steps */
