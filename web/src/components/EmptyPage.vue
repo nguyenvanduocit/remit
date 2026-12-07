@@ -25,7 +25,7 @@ const Heading = useHeadingTag();
           <p class="mt-1.5 text-text2 [overflow-wrap:anywhere]"><slot name="what" /></p>
         </div>
       </div>
-      <PageSection title="How it fills" id="empty-how">
+      <PageSection v-if="$slots.how" title="How it fills" id="empty-how">
         <ol class="steps m-0 flex list-none flex-col gap-2 p-0 text-text2"><slot name="how" /></ol>
       </PageSection>
       <PageSection v-if="say" title="Say to the Assistant" id="empty-say">

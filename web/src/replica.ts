@@ -5,7 +5,7 @@
 // here decides: the core does.
 import { createCore, createPage, type Call, type Core, type Keeping, type Open } from './core/client';
 import { createApi, type Api, type CallArgs, type CallAnswers } from './core/generated/api.generated';
-import type { Ask, Key, Notice, What } from './core/generated/replica/types.generated';
+import type { Ask, Notice, What } from './core/generated/replica/types.generated';
 import { toast } from './act';
 import { noteDuelMove } from './duels';
 
@@ -82,9 +82,7 @@ export const api: Api = createApi(<M extends keyof CallArgs>(method: M, args: Ca
  * retries that action, with its request id (the core's `Retry`). */
 export const callIn = (place: string, key: string, call: Call): Promise<unknown> => running().call(call, { place, key });
 
-/** Sends drafts once the server has what was typed in them, by `call` naming them, now or once the link is back; the
- * drafts sent leave the page. Its row in the `outbox` model shows `text` at `at` meanwhile (ADR-0094). */
-export const sendDrafts = (ids: Key[], call: Call, at: string, text: string): Promise<unknown> => running().send(ids, call, at, text);
+export const sendMessage: Core['sendMessage'] = (draft, target) => running().sendMessage(draft, target);
 
 /** A name for a place whose actions are retried as one (callIn): unique on the page. */
 let places = 0;

@@ -4,13 +4,13 @@
 // server's copy until its save is answered, saves it after a pause, keeps a draft's saves and its deletion in the order
 // they were made, and sends drafts only once the server has what was typed in them (replica.ts). Read and asked here.
 import { computed, toValue, type MaybeRefOrGetter } from 'vue';
-import type { Call } from './core/client';
+import type { MessageTarget } from './core/client';
 import type { Draft, DraftInput, AttachmentRef } from './core/generated/types.generated';
 import type { Pending } from './core/generated/replica/types.generated';
 import { assistant } from './assistant';
 import { opened } from './openChain';
 import { inOrder } from './core/client';
-import { ask, sendDrafts, useModel } from './replica';
+import { ask, sendMessage, useModel } from './replica';
 
 const typedRows = useModel<DraftInput>({ model: 'typed' });
 const typed = inOrder(typedRows);
@@ -71,11 +71,11 @@ export function prefill(box: Box, words: string): void {
   write({ ...box, id: held.id ?? '', text: words, attachments: held.attachments });
 }
 
-// The owner's words and attachments in a box, saved as he writes them, the send that delivers them by the draft's id (`call` names it),
+// The owner's words and attachments in a box, saved as he writes them, the send that gives the replica the addressed message,
 // and the box's sends on their way (`pending`). `send` never holds the box: the words leave it at once for a pending
 // row, and go when the link is up (the core's outbox, ADR-0094). It answers whether they went; when they did not, the
 // row says why and the owner tries again or takes them back to edit.
-export function useDraftBox(box: MaybeRefOrGetter<Box>, call: (draftId: string) => Call) {
+export function useDraftBox(box: MaybeRefOrGetter<Box>) {
   const current = computed(() => boxDraft(toValue(box)));
   const text = computed({
     get: () => current.value.text,
@@ -86,12 +86,10 @@ export function useDraftBox(box: MaybeRefOrGetter<Box>, call: (draftId: string) 
     set: (attachments: AttachmentRef[]) => write({ ...toValue(box), id: current.value.id ?? '', text: current.value.text, attachments }),
   });
   const pending = pendingIn(box);
-  function send(): Promise<boolean> {
-    const id = current.value.id;
-    const words = text.value.trim();
-    const shown = words || (attachments.value.length ? `${attachments.value.length === 1 ? 'An attachment' : `${attachments.value.length} attachments`}` : '');
-    if (!id || !shown) return Promise.resolve(false);
-    return sendDrafts([id], call(id), boxKey(toValue(box)), shown).then(
+  function send(target: MessageTarget, words = text.value): Promise<boolean> {
+    const held = current.value;
+    if (!words.trim() && !held.attachments.length) return Promise.resolve(false);
+    return sendMessage({ ...toValue(box), id: held.id ?? '', text: words, attachments: held.attachments }, target).then(
       () => true,
       () => false,
     );

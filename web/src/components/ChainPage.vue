@@ -85,7 +85,7 @@ const detail = computed(() => {
       <template v-if="wait" #detail>
         <Tip :text="`${wait.label}: ${wait.ask}`" when-clipped><p class="truncate text-xs text-mut" data-wait-ask><span class="font-semibold text-text2">{{ wait.label }}</span> · {{ wait.ask }}</p></Tip>
       </template>
-      <template #end><ChainActions :chain="chain" /><slot name="agent-actions" /></template>
+      <template #end><ChainActions :chain="chain" :compact="workspace" /><slot name="agent-actions" /></template>
       <template #tabs>
         <template v-if="working || workspace">
           <TabsTrigger value="live">Live</TabsTrigger>

@@ -2,8 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { useQueryRef } from '../nav';
 import { useStickToBottom } from '../useStickToBottom';
-import type { AgentStanding, Card, Decision, Delivery, EventRead, InboxItem, Judge } from '../core/generated/types.generated';
-import type { Call } from '../core/client';
+import type { AgentStanding, Card, Decision, EventRead, InboxItem, Judge, Where } from '../core/generated/types.generated';
 import type { Freshness } from '../core/generated/replica/types.generated';
 import AgentMemory from './AgentMemory.vue';
 import AgentPlan from './AgentPlan.vue';
@@ -22,7 +21,7 @@ import PendingSends from './PendingSends.vue';
 import { pendingIn } from '../drafts';
 
 // An agent as the owner opens it: who it is, the panel the address names (`panelKey`, its activity unless named) and the
-// box to message it (`deliver` sends, CardComposer's unless given; `composer` false when another box already takes his words,
+// box to message it (`assistantWhere` supplies the Assistant's context; `composer` false when another box already takes his words,
 // as the Assistant's column does while it is open beside this drawer). Questions fold into the panel. Other requests stay pinned
 // under the panel whichever panel is open, so Allow and Reject never depend on how far the stream is scrolled; the stream keeps
 // a record of where it was asked. The header's "Needs you" takes the keyboard to those answers. The context meter opens the
@@ -31,7 +30,6 @@ import { pendingIn } from '../drafts';
 // further than the events handed over, reads the page before them, from the Activity's one bar for older activity. A caller
 // whose agent's decisions are its own kind of record puts them in the `decisions` slot (the Assistant's feed), counting what
 // is new in them on the tab (`decisionsNew`). An agent with a memory (`remembers`) shows it in the Memory panel.
-type Deliver = (draftId: string, delivery: Delivery) => Call;
 const props = withDefaults(
   defineProps<{
     card: Card;
@@ -43,7 +41,7 @@ const props = withDefaults(
     judged: readonly Judge[];
     decisions: readonly Decision[];
     panelKey: string;
-    deliver?: Deliver;
+    assistantWhere?: Where;
     composer?: boolean;
     workspace?: boolean;
     earlier?: () => void;
@@ -134,7 +132,7 @@ watch(() => props.card.id, () => void follow(), { immediate: true });
       <InboxCallout v-for="item in otherRequests" :key="item.id" :item="item" />
     </div>
     <div v-if="composer" class="shrink-0" :class="workspace ? 'mx-auto w-full max-w-[824px] pb-2' : undefined">
-      <CardComposer :card="card" :name="name" :chair="chair" :agent="agent" :deliver="deliver" :stop-in-header="workspace" @sent="follow">
+      <CardComposer :card="card" :name="name" :chair="chair" :agent="agent" :assistant-where="assistantWhere" :stop-in-header="workspace" @sent="follow">
         <template v-if="$slots.composerOptions" #options><slot name="composerOptions" /></template>
       </CardComposer>
     </div>

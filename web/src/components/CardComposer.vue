@@ -4,8 +4,7 @@ import { useAct } from '../act';
 import { useDraftBox } from '../drafts';
 import { imageUrl, isInlineImage, putAttachment } from '../attachments';
 import { messageOf, toast } from '../act';
-import type { AgentStanding, Ask, Card, Delivery } from '../core/generated/types.generated';
-import type { Call } from '../core/client';
+import type { AgentStanding, Ask, Card, Delivery, Where } from '../core/generated/types.generated';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { onComposerKey } from '../composerKeys';
@@ -22,14 +21,12 @@ import Spinner from './Spinner.vue';
 // session left, or nothing at all (a judge that never opened a session). What is typed is the card's message draft, which the server
 // keeps as it is typed: the same on every page, and there after a reload. Under the box, stopping the agent on the left (it asks first),
 // then what Send does now in the server's words (`agent.onSend`). The primary Send and Enter use the delivery chosen by the
-// server. During a turn the other choices let the owner queue the message or end the turn and send (ADR-0080). `deliver`
-// sends the draft: to a chain's agent (cardPrompt) unless given, the Assistant's panel gives its own (assistantPrompt). A card
+// server. During a turn the other choices let the owner queue the message or end the turn and send (ADR-0080). The reply context
+// identifies an Assistant message to the replica. A card
 // Claude Code spawned runs inside its parent's process and takes no message of its own: it says to talk to the parent, and
 // keeps its Stop.
-type Deliver = (draftId: string, delivery: Delivery) => Call;
-const props = defineProps<{ card: Card; name: string; chair: boolean; agent: AgentStanding; deliver?: Deliver; stopInHeader?: boolean }>();
+const props = defineProps<{ card: Card; name: string; chair: boolean; agent: AgentStanding; assistantWhere?: Where; stopInHeader?: boolean }>();
 const emit = defineEmits<{ sent: [] }>();
-const deliver: Deliver = (draftId, delivery) => (props.deliver ? props.deliver(draftId, delivery) : { method: 'card_prompt', args: { draftId, delivery } });
 const act = useAct();
 const can = (a: Ask) => props.agent.asks.includes(a);
 const writes = computed(() => can('message') || can('resume'));
@@ -39,9 +36,12 @@ const parent = computed(() => {
   return c ? agentName(c) : id ? 'the card that spawned it' : '';
 });
 
-let delivery: Delivery = 'queue'; // the choice of the send on its way: the box's send reads it
-const message = useDraftBox(() => ({ home: props.card.home, cardId: props.card.id }), (draftId) => deliver(draftId, delivery));
+const message = useDraftBox(() => ({ home: props.card.home, cardId: props.card.id }));
 const { text: draft, attachments } = message;
+const editor = ref<InstanceType<typeof Textarea>>();
+function writeMessage(event: Event) {
+  if (!(event instanceof InputEvent && event.isComposing)) draft.value = (event.target as HTMLTextAreaElement).value;
+}
 const unsent = computed(() => draft.value.trim() !== '' || attachments.value.length > 0);
 const picker = ref<HTMLInputElement>();
 const putting = ref(0);
@@ -82,8 +82,8 @@ const unattach = (id: string) => (attachments.value = attachments.value.filter((
 // (ADR-0094; AgentDrawer shows them, so the box never moves).
 function sendAs(how: Delivery = props.agent.sendDelivery ?? 'queue') {
   if (putting.value) return; // an attachment still on its way would be left out
-  delivery = how;
-  void message.send();
+  const words = (editor.value?.$el as HTMLTextAreaElement | undefined)?.value;
+  void message.send(props.assistantWhere ? { target: 'assistant', where: props.assistantWhere, delivery: how } : { target: 'card', delivery: how }, words);
   emit('sent');
 }
 // With the link down a message still goes (when it is back); what acts on the agent now cannot, and says why.
@@ -116,7 +116,9 @@ const saysId = useId();
         <li v-if="putting" class="flex size-14 items-center justify-center rounded-md border border-dashed border-line2 text-mut" aria-live="polite"><Spinner :size="14" /><span class="sr-only">Uploading attachments…</span></li>
       </ul>
       <Textarea
-        v-model="draft"
+        ref="editor"
+        :model-value="draft"
+        @input="writeMessage"
         rows="1"
         :aria-label="`Message ${name}`"
         :aria-describedby="agent.onSend ? saysId : undefined"

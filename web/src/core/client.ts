@@ -10,6 +10,8 @@ import type { Ask, Change, Failure, Freshness, Kept, Key, Model, Notice, Retry, 
 
 /** One of the contract's calls as on the wire; a changing call's `request` is the core's to add. */
 export type Call = { [M in keyof CallArgs]: { method: M; args: CallArgs[M] } }[keyof CallArgs];
+type SendMessage = Extract<Ask, { ask: 'sendMessage' }>;
+export type MessageTarget = SendMessage['target'];
 
 /** The core as one tab uses it: the SharedWorker's port (`overPort`), or a wasm-bindgen `Tab` of a core in the page. */
 export interface Binding {
@@ -177,9 +179,8 @@ export interface Core {
   /** One of the contract's calls; a changing call's request id is the core's. Asking the same `retry` again after an
    * answer that never came retries that action. */
   call(call: Call, retry?: Retry): Promise<unknown>;
-  /** Sends drafts once the server has what was typed in them, with `call` naming them: at once, or when the link is back
-   * (the `outbox` model shows it meanwhile). Settles once it went or failed. */
-  send(ids: Key[], call: Call, at: string, text: string): Promise<unknown>;
+  /** Captures a message and its delivery together. The replica saves and queues it for delivery. */
+  sendMessage(draft: SendMessage['draft'], target: MessageTarget): Promise<unknown>;
   close(): void;
 }
 
@@ -319,7 +320,7 @@ export function createCore(open: Open, onNotice: (n: Notice) => void, page: Page
   return {
     ask,
     call: (call, retry) => settle((ticket) => ({ ask: 'call', ticket, retry: retry ?? null, call })),
-    send: (ids, call, at, text) => settle((ticket) => ({ ask: 'send', ticket, ids, call, at, text })),
+    sendMessage: (draft, target) => settle((ticket) => ({ ask: 'sendMessage', ticket, draft, target })),
     close: () => {
       page.attach(null);
       binding.free();

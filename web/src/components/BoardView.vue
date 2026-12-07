@@ -9,6 +9,7 @@ import { session } from '../session';
 import BoardColumn from './BoardColumn.vue';
 import ChainStandingBadge from './ChainStandingBadge.vue';
 import Ago from './Ago.vue';
+import EmptyPage from './EmptyPage.vue';
 import Icon from './Icon.vue';
 import PageTabs from './PageTabs.vue';
 import SearchBox from './SearchBox.vue';
@@ -75,12 +76,20 @@ function goTo(i: number) {
     <PageTabs group="work">
       <template #end>
         <SearchBox v-model="query" size="sm" class="w-[320px] min-w-0 max-w-full" placeholder="Search chains…" label="Search chains" />
-        <Tip :text="session.blocked ?? 'Start a chain by asking its Chair'">
+        <Tip v-if="!allWork || rows.length || query" :text="session.blocked ?? 'Start a chain by asking its Chair'">
           <Button size="sm" class="shrink-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-[640px]:min-h-11" :aria-disabled="!!session.blocked" @click="!session.blocked && startWork()"><Icon name="plus" :size="14" />New work</Button>
         </Tip>
       </template>
     </PageTabs>
-    <div v-if="allWork" class="min-h-0 flex-1 overflow-auto px-pane py-4 max-[640px]:px-pane-narrow" data-work-list>
+    <EmptyPage v-if="allWork && !rows.length && !query" title="No work yet" icon="list" data-work-list>
+      <template #what>Tell an agent what you want done.</template>
+      <template #actions>
+        <Tip :text="session.blocked ?? 'Start a chain by asking its Chair'">
+          <Button size="sm" :aria-disabled="!!session.blocked" @click="!session.blocked && startWork()"><Icon name="plus" :size="14" />New work</Button>
+        </Tip>
+      </template>
+    </EmptyPage>
+    <div v-else-if="allWork" class="min-h-0 flex-1 overflow-auto px-pane py-4 max-[640px]:px-pane-narrow" data-work-list>
       <div class="mx-auto max-w-[1160px]">
         <Table v-if="rows.length" class="table-fixed">
           <TableCaption class="sr-only">All work</TableCaption>
@@ -108,7 +117,7 @@ function goTo(i: number) {
             </TableRow>
           </TableBody>
         </Table>
-        <p v-else class="py-8 text-center text-sm text-mut" role="status">{{ query ? 'No work matches this search.' : 'No work in this workspace yet.' }}</p>
+        <p v-else class="py-8 text-center text-sm text-mut" role="status">No work matches this search.</p>
       </div>
       <div class="mx-auto mt-3 flex max-w-[1040px] flex-wrap gap-2">
         <Button v-for="column in columns.filter((col) => col.hidden > 0)" :key="column.key" variant="outline" size="sm" @click="more(column.key)">More {{ column.label.toLowerCase() }}</Button>

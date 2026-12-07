@@ -4,8 +4,7 @@ import { useAct } from '../act';
 import { assistant, conversationLoaded, conversationOf, loadConversation, useConversationStream, waitingIn } from '../assistant';
 import { useAssistant, useWhere } from '../nav';
 import { assistantStream, provideStream } from '../streamContext';
-import type { AssistantView, Delivery } from '../core/generated/types.generated';
-import type { Call } from '../core/client';
+import type { AssistantView } from '../core/generated/types.generated';
 import AgentDrawer from './AgentDrawer.vue';
 import AssistantConversations from './AssistantConversations.vue';
 import AssistantFeed from './AssistantFeed.vue';
@@ -32,7 +31,6 @@ const shown = computed(() => conversationOf(props.view, conversation.value)!);
 const main = computed(() => shown.value.card.id === props.view.assistant.cardId);
 const stream = useConversationStream(() => shown.value.card.id);
 const waiting = computed(() => waitingIn(shown.value));
-const deliver = (draftId: string, delivery: Delivery): Call => ({ method: 'assistant_prompt', args: { draftId, where: where.value, delivery } });
 
 watch(
   () => shown.value.card.id,
@@ -58,7 +56,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="root" class="flex min-h-0 min-w-0 flex-1" data-assistant @keydown.esc="close()">
-    <AgentDrawer :card="shown.card" name="Assistant" :chair="false" :agent="shown.agent" :events="stream.events.value" :status="stream.status.value" :waiting="waiting" :judged="[]" :decisions="[]" :decisions-new="assistant.feed?.unseen" panel-key="assistantPanel" :deliver="deliver">
+    <AgentDrawer :card="shown.card" name="Assistant" :chair="false" :agent="shown.agent" :events="stream.events.value" :status="stream.status.value" :waiting="waiting" :judged="[]" :decisions="[]" :decisions-new="assistant.feed?.unseen" panel-key="assistantPanel" :assistant-where="where">
       <template #title><AssistantConversations :view="view" :shown="shown" /></template>
       <template #composerOptions><AssistantRuntime :card="shown.card" :agent="shown.agent" /></template>
       <template #decisions><AssistantFeed /></template>
