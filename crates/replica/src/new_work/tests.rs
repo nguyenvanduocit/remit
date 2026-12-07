@@ -21,6 +21,10 @@ fn failed_start() -> (NewWork, Calls, Conn, Out) {
     );
     work.open(1, None, &mut out);
     work.start(1, &mut calls, &mut out);
+    assert!(
+        work.deadline().is_some_and(|at| at <= calls.now),
+        "Starting saved words must wake immediately"
+    );
     work.tick(&mut calls, &mut out);
     let mut pair = Pair::new(calls.conn.take().unwrap(), pair.acceptor);
     let incoming = pair
@@ -69,6 +73,10 @@ fn retrying_an_edited_failed_start_saves_the_new_words_before_starting() {
         .expect("Retry saves the edited draft before issuing Start");
     assert_eq!(saved.intent, "Revised request");
     work.saved(Ok(json!(NewWorkDraft { rev: 3, ..saved })), &mut calls, &mut out);
+    assert!(
+        work.deadline().is_some_and(|at| at <= calls.now),
+        "A saved Start must wake immediately"
+    );
     work.tick(&mut calls, &mut out);
     let (_, sent) = sent(&mut calls, peer);
     assert!(
@@ -90,6 +98,10 @@ fn retrying_without_edits_keeps_the_failed_revision_despite_another_tabs_push() 
         &mut out,
     );
     work.retry(1, &mut calls, &mut out);
+    assert!(
+        work.deadline().is_some_and(|at| at <= calls.now),
+        "An unchanged retry must wake immediately"
+    );
     work.tick(&mut calls, &mut out);
     let (_, sent) = sent(&mut calls, peer);
     assert!(
