@@ -37,7 +37,7 @@ import { eventsSeed, listed } from './eventsSeed';
 import { verificationSeed } from './verificationSeed';
 import { agentsSeed, changeItems, changesSeed, credentialItems, givenOf, skillFileSeed, skillsSeed, toolsSeed } from './librarySeed';
 import { ASSISTANT, ASSISTANT_CARD, assistantCard, assistantError, assistantEvents, assistantFeedSeed, assistantStanding, assistantView, otherConversations } from './assistantSeed';
-import type { Actor, AgentStanding, AgentTone, Ask, Card, Chain, Change, ChainStanding, ChainView, CheckBack, DecisionRead, DoingTone, Edge, EventKind, EventRead, InboxItem, Landing, LandingState, Memory, Playbook, RepoView, SubscriptionLine, ToolSource, Verification } from '../src/core/generated/types.generated';
+import type { Actor, AgentStanding, AgentTone, Ask, AtWork, Card, Chain, Change, ChainStanding, ChainView, CheckBack, DecisionRead, DoingTone, Edge, EventKind, EventRead, InboxItem, Landing, LandingState, Memory, Playbook, RepoView, Seat, SubscriptionLine, ToolSource, Verification } from '../src/core/generated/types.generated';
 import { accountHealth, subscriptionLine, actorOf, cardRecord, chainRead, chainRecord, changeRecord, decisionRead, decisionRecord, inboxRecord, landingRead, landingRecord, optionOf, permissionAsk, playbookRecord, repoRecord, seedEvent, seedRecord, type EventSeed } from './records';
 import { signalSourcesSeed } from './signalSourcesSeed';
 import { chainProjects, fakeFocus, projectChangesSeed, projectsSeed } from './projectsSeed';
@@ -327,6 +327,29 @@ const others = params.get('convs') === '0' ? [] : otherConversations(now);
 const otherOf = (cardId: string) => others.find((o) => o.conversation.card.id === cardId);
 const calls: unknown[] = [];
 Object.assign(window, { calls });
+let atWorkRev = 1;
+function atWork(): AtWork {
+  const seats = empty ? [] : chains.filter((chain) => chain.status !== 'done').flatMap((chain) => {
+    const cardById = new Map(cardsOf(chain).map((card) => [card.id, card]));
+    const visible = agentsOf(chain).filter((agent) => agent.tone === 'running' || agent.tone === 'waiting' || agent.waiting.length || (chain.status === 'waiting' && agent.cardId === chain.chairId));
+    const visibleIds = new Set(visible.map((agent) => agent.cardId));
+    return visible.flatMap((agent): Seat[] => {
+      const card = cardById.get(agent.cardId);
+      if (!card) return [];
+      return [{
+        cardId: card.id, home: card.home, kind: card.origin === 'chair' ? 'chair' : 'agent', chainTitle: chain.title,
+        name: card.name, employee: card.employee ?? '', label: agent.label, tone: agent.tone, work: agent.work,
+        doing: agent.doing, doingTone: agent.doingTone, since: agent.since, warms: agent.warms,
+        helpers: agent.children.filter((id) => visibleIds.has(id)), stop: agent.asks.includes('stop'), stopSays: agent.stopSays,
+      }];
+    });
+  });
+  return { seats, rev: atWorkRev };
+}
+function pushAtWork() {
+  atWorkRev += 1;
+  fake.push('atWorkUpdated', atWork());
+}
 const view = (id: string): ChainView => {
   const c = chains.find((x) => x.id === id);
   if (!c) throw new Error(`chain ${id} not found`);
@@ -390,6 +413,7 @@ function moveChain(id: string, status: 'paused' | 'running' | 'done', reason: st
   fake.push('chainUpdated', readOf(chain));
   fake.push('chainStandingUpdated', standing);
   for (const agent of agentsOf(chain)) fake.push('agentStandingUpdated', { ...agent, rev: Date.now() });
+  pushAtWork();
   return {};
 }
 const newWork = fakeNewWork(params, (draft) => fake.push('newWorkUpdated', draft));
@@ -407,6 +431,7 @@ function remembered(holder: string, title: string, body: string): Memory {
 }
 
 const fake = fakeServer({
+  atWork,
   focusSet: focus.focusSet,
   cardMemory: async (id) => {
     if (id === 'busy-chair') return {
@@ -475,6 +500,7 @@ const fake = fakeServer({
     const agents = agentsOf(chain);
     for (const agent of agents) fake.push('agentStandingUpdated', { ...agent, rev: Date.now() });
     fake.push('cardUpdated', stopped);
+    pushAtWork();
     calls.push({ cardStop: id, why });
     return stopped;
   },
@@ -727,6 +753,7 @@ function newChain(intent: string, project?: string): Chain {
     fake.push('cardUpdated', chair);
     fake.push('chainUpdated', readOf(running));
     for (const a of agentsOf(running)) fake.push('agentStandingUpdated', a);
+    pushAtWork();
     stand('running');
     setTimeout(() => {
       const words = first.split(/\s+/).slice(0, 6).join(' ');
