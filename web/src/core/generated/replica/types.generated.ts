@@ -363,8 +363,9 @@ export type Ask =
   | {
       ask: 'writeNewWork';
       intent: string;
-      project: string | null;
     }
+  /** The owner lets the Chair choose the project, preserving the current intent in Rust. */
+  | { ask: 'clearNewWorkProject' }
   /** Rereads the saved copy after a conflict; unsaved words remain shown until explicitly replaced. */
   | { ask: 'reloadNewWork' }
   | { ask: 'startNewWork' }

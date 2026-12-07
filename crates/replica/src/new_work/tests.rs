@@ -60,7 +60,7 @@ fn sent(calls: &mut Calls, peer: Conn) -> (Conn, Vec<Call>) {
 #[test]
 fn retrying_an_edited_failed_start_saves_the_new_words_before_starting() {
     let (mut work, mut calls, peer, mut out) = failed_start();
-    work.write("Revised request".to_owned(), None, &mut calls, &mut out);
+    work.write("Revised request".to_owned(), &mut calls, &mut out);
     work.retry(1, &mut calls, &mut out);
     work.tick(&mut calls, &mut out);
     let (peer, requests) = sent(&mut calls, peer);
@@ -113,7 +113,7 @@ fn retrying_without_edits_keeps_the_failed_revision_despite_another_tabs_push() 
 #[test]
 fn an_edited_blank_request_cannot_retry_a_failed_start() {
     let (mut work, mut calls, peer, mut out) = failed_start();
-    work.write("  ".to_owned(), None, &mut calls, &mut out);
+    work.write("  ".to_owned(), &mut calls, &mut out);
     let composer = out
         .patches
         .iter()
@@ -178,4 +178,39 @@ fn start_enforces_the_reading_and_unacknowledged_result_guards_shown_to_its_tab(
         work.start(1, &mut calls, &mut out);
         assert!(matches!(work.starting, Some(Starting::Saving { tab: 1, .. })));
     }
+}
+
+#[test]
+fn typing_after_clearing_the_project_keeps_the_choice_even_before_a_projection() {
+    let pair = Pair::admitted(link::Config::default(), &[wire::app::CAPABILITY], &[]);
+    let mut calls = Calls::new("project-edits".to_owned(), || 0.0);
+    calls.conn = Some(pair.dialer);
+    let mut work = NewWork::default();
+    let mut out = Out::default();
+    work.arrived(
+        NewWorkDraft {
+            id: "nw_1".to_owned(),
+            intent: "Original".to_owned(),
+            project: Some("storefront".to_owned()),
+            rev: 1,
+        },
+        &mut out,
+    );
+    work.open(1, None, &mut out);
+    work.write("Typing keeps the project".to_owned(), &mut calls, &mut out);
+    assert_eq!(work.typed.as_ref().unwrap().project.as_deref(), Some("storefront"));
+    work.clear_project(&mut calls, &mut out);
+    work.write("Latest words after clear".to_owned(), &mut calls, &mut out);
+    work.start(1, &mut calls, &mut out);
+    work.tick(&mut calls, &mut out);
+    let (_, requests) = sent(&mut calls, pair.acceptor);
+    let saved = requests
+        .into_iter()
+        .find_map(|call| match call {
+            Call::new_work_save { draft, .. } => Some(draft),
+            _ => None,
+        })
+        .expect("Start first saves the current draft");
+    assert_eq!(saved.intent, "Latest words after clear");
+    assert_eq!(saved.project, None);
 }

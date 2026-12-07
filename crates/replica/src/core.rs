@@ -348,9 +348,8 @@ impl Replica {
                 self.dial();
             }
             Ask::OpenNewWork { project } => self.new_work.open(tab, project, &mut self.out),
-            Ask::WriteNewWork { intent, project } => {
-                self.new_work.write(intent, project, &mut self.calls, &mut self.out)
-            }
+            Ask::WriteNewWork { intent } => self.new_work.write(intent, &mut self.calls, &mut self.out),
+            Ask::ClearNewWorkProject => self.new_work.clear_project(&mut self.calls, &mut self.out),
             Ask::RetryNewWork => self.new_work.retry(tab, &mut self.calls, &mut self.out),
             Ask::StartNewWork => self.new_work.start(tab, &mut self.calls, &mut self.out),
             Ask::NewWorkStartedSeen { chain } => self.new_work.seen(tab, &chain, &mut self.out),

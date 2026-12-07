@@ -383,8 +383,9 @@ pub enum Ask {
     /// Edits the draft in the Rust core; the server owns its saved revision.
     WriteNewWork {
         intent: String,
-        project: Option<String>,
     },
+    /// The owner lets the Chair choose the project, preserving the current intent in Rust.
+    ClearNewWorkProject,
     /// Rereads the saved copy after a conflict; unsaved words remain shown until explicitly replaced.
     ReloadNewWork,
     StartNewWork,

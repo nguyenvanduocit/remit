@@ -154,7 +154,15 @@ impl NewWork {
         self.begin();
         self.show(out);
     }
-    pub(crate) fn write(&mut self, intent: String, project: Option<String>, calls: &mut Calls, out: &mut Out) {
+    pub(crate) fn write(&mut self, intent: String, calls: &mut Calls, out: &mut Out) {
+        let project = self.typed.as_ref().unwrap_or(&self.held).project.clone();
+        self.edit(intent, project, calls, out);
+    }
+    pub(crate) fn clear_project(&mut self, calls: &mut Calls, out: &mut Out) {
+        let intent = self.typed.as_ref().unwrap_or(&self.held).intent.clone();
+        self.edit(intent, None, calls, out);
+    }
+    fn edit(&mut self, intent: String, project: Option<String>, calls: &mut Calls, out: &mut Out) {
         if self.starting.is_some() {
             return;
         }
