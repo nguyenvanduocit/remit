@@ -70,7 +70,7 @@ const detail = computed(() => {
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col">
-    <PageHead :title="chain.title" :tab="workspace && $slots.conversation ? 'live' : tab" @update:tab="go">
+    <PageHead :title="workspace ? undefined : chain.title" :tab="workspace && $slots.conversation ? 'live' : tab" @update:tab="go">
       <template v-if="workspace" #title><slot name="identity" /></template>
       <template #standing>
         <template v-if="wait">

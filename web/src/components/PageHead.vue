@@ -8,7 +8,7 @@ import { Tabs, TabsList } from '@/components/ui/tabs';
 // fills the `title` slot) and where it stands (`standing`), with what the owner can do to it at the end (`end`); a page with
 // tabs has a second row with them (`tabs`, the one open is `tab`) and, at its end, what the page shows of it at a glance
 // (`aside`). The content starts right under it. Wide headers align across columns. In narrow panes the title gets its own line, with standing and actions below it.
-defineProps<{ title: string; mono?: boolean }>();
+defineProps<{ title?: string; mono?: boolean }>();
 const tab = defineModel<string>('tab', { default: '' });
 const Heading = useHeadingTag();
 </script>
@@ -16,7 +16,7 @@ const Heading = useHeadingTag();
 <template>
   <div class="head @container flex flex-col border-b border-line bg-bg2 px-pane max-[640px]:px-pane-narrow">
     <div class="flex min-h-12 min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 py-2">
-      <slot name="title"><Tip :text="title" when-clipped><component :is="Heading" class="min-w-0 flex-auto text-page-title font-[650] [overflow-wrap:anywhere] @max-[480px]:basis-full" :class="{ 'font-mono': mono }">{{ title }}</component></Tip></slot>
+      <slot name="title"><Tip v-if="title" :text="title" when-clipped><component :is="Heading" class="min-w-0 flex-auto text-page-title font-[650] [overflow-wrap:anywhere] @max-[480px]:basis-full" :class="{ 'font-mono': mono }">{{ title }}</component></Tip></slot>
       <slot name="standing" />
       <div v-if="$slots.end" class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2"><slot name="end" /></div>
     </div>
