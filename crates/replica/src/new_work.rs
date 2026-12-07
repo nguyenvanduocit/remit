@@ -169,7 +169,11 @@ impl NewWork {
             Some(Starting::Sending { retry_at, .. }) => *retry_at,
             _ => None,
         };
-        self.due.into_iter().chain(retry).min()
+        self.due
+            .into_iter()
+            .chain(retry)
+            .chain(self.ready_to_start().then_some(0))
+            .min()
     }
     pub(crate) fn tick(&mut self, calls: &mut Calls, out: &mut Out) {
         if !calls.live() {
@@ -312,8 +316,11 @@ impl NewWork {
         }
         self.show(out);
     }
+    fn ready_to_start(&self) -> bool {
+        matches!(self.starting, Some(Starting::Saving { .. })) && self.typed.is_none() && self.saving.is_none()
+    }
     fn start_due(&mut self, calls: &mut Calls, out: &mut Out) {
-        if matches!(self.starting, Some(Starting::Saving { .. })) && self.typed.is_none() && self.saving.is_none() {
+        if self.ready_to_start() {
             if let Some(Starting::Saving { tab, draft }) = self.starting.take() {
                 let request = calls.request();
                 calls.ask(
