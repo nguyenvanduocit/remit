@@ -100,6 +100,7 @@ export function useWorkContext() {
 
 // The layers that stay open over every view (the query keys that open them, and that say what they show).
 const LAYERS = ['assistant', 'assistantCard', 'assistantPanel'] as const;
+const WIDTHS = ['navw', 'contextw'] as const;
 // The project the tab is narrowed to (focus.ts): kept on every move, the same page too, as nothing but a pick changes it.
 const PROJECT = 'project';
 // A move to another page keeps the layers open on the one it leaves: a link names only where it goes (a nav link, a chain
@@ -111,6 +112,9 @@ export function carryLayers(to: At, from: At): RouteLocationRaw | undefined {
   const keys = to.path === from.path || from.query.nav === '1' || (from.path.startsWith('/chains/') && from.query.list === '1') ? [PROJECT] : [...LAYERS, PROJECT];
   const carried: LocationQuery = {};
   for (const key of keys) if (from.query[key] !== undefined && to.query[key] === undefined) carried[key] = from.query[key];
+  if (to.path !== from.path) {
+    for (const key of WIDTHS) if (from.query[key] !== undefined && to.query[key] === undefined) carried[key] = from.query[key];
+  }
   if (to.path !== from.path && from.query.nav === '0' && to.query.nav === undefined) carried.nav = '0';
   if (!Object.keys(carried).length) return undefined;
   return { path: to.path, query: { ...to.query, ...carried }, hash: to.hash };

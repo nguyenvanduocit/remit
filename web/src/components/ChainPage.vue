@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watchEffect } from 'vue';
+import { useElementSize } from '@vueuse/core';
 import { useRoute, useRouter } from 'vue-router';
 import { standingOf } from '../catalog';
 import { defaultTab } from '../nav';
-import { workspaceContext } from '../panels';
+import { useWorkspaceWidth, workspaceContext } from '../panels';
 import { actorName } from '../stream';
 import { useStream } from '../streamContext';
 import { clockAt } from '../ui';
@@ -24,11 +25,17 @@ import StandingBadge from './StandingBadge.vue';
 import StatusChip from './StatusChip.vue';
 import Tip from './Tip.vue';
 import { TabsTrigger } from '@/components/ui/tabs';
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
+import WorkspaceResize from './WorkspaceResize.vue';
 
 // The open chain's page: its header (PageHead: what the chain is, where it stands, what the owner can do to it, its tabs;
 // the Landings tab lists what it lands) and the tab the address names.
-const props = defineProps<{ view: ChainView; workspace?: boolean; contextOnly?: boolean }>();
+const props = defineProps<{ view: ChainView; workspace?: boolean; contextOnly?: boolean; hasContext?: boolean }>();
+const root = ref<HTMLElement>();
+const { width: room } = useElementSize(root);
+const desktopContext = computed(() => !!props.hasContext && !props.contextOnly);
+const contextPane = useWorkspaceWidth('contextw', workspaceContext, room);
+const { width: contextWidth, max: contextMax } = contextPane;
+const columns = computed(() => desktopContext.value ? `minmax(0, 1fr) 1px ${contextWidth.value}px` : 'minmax(0, 1fr)');
 const route = useRoute();
 const router = useRouter();
 const go = (t: string) => router.push({
@@ -69,7 +76,7 @@ const detail = computed(() => {
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1 flex-col">
+  <div ref="root" class="flex min-h-0 flex-1 flex-col">
     <PageHead :title="workspace ? undefined : chain.title" :tab="workspace && $slots.conversation ? 'live' : tab" @update:tab="go">
       <template v-if="workspace" #title><slot name="identity" /></template>
       <template #standing>
@@ -101,8 +108,8 @@ const detail = computed(() => {
       <RouterLink class="inline-flex min-h-6 items-center text-xs text-blue-text hover:underline" :to="{ name: 'events', params: { id: chain.eventId } }" data-event-link>Source event</RouterLink>
     </div>
 
-    <ResizablePanelGroup class="min-h-0 min-w-0 flex-1" direction="horizontal">
-      <ResizablePanel v-show="!contextOnly" :order="1" class="flex min-h-0 min-w-0 flex-col" size-unit="px" :min-size="$slots.context && !contextOnly ? 480 : 0">
+    <div class="grid min-h-0 min-w-0 flex-1" :style="{ gridTemplateColumns: columns }">
+      <div v-show="!contextOnly" class="flex min-h-0 min-w-0 flex-col">
         <slot v-if="$slots.conversation" name="conversation" />
         <template v-else>
           <AgentTree v-if="tab === 'tree' && working" :view="view" />
@@ -113,11 +120,13 @@ const detail = computed(() => {
           <PageBody v-if="tab === 'verification'"><ChainVerification :view="view" /></PageBody>
           <ChainOverview v-if="tab === 'overview'" :view="view" />
         </template>
-      </ResizablePanel>
-      <ResizableHandle v-if="$slots.context && !contextOnly" aria-label="Resize work context" />
-      <ResizablePanel v-if="$slots.context" :order="2" class="flex min-w-0" :class="{ 'basis-full!': contextOnly }" v-bind="contextOnly ? {} : workspaceContext">
+      </div>
+      <WorkspaceResize v-if="desktopContext" label="Resize work context" controls="workspace-context" side="right"
+        :width="contextWidth" :min="workspaceContext.minSize" :max="contextMax" :initial="workspaceContext.defaultSize"
+        @resize="contextPane.resize" @preview="contextPane.preview" />
+      <div v-if="$slots.context" id="workspace-context" class="flex min-h-0 min-w-0">
         <slot name="context" />
-      </ResizablePanel>
-    </ResizablePanelGroup>
+      </div>
+    </div>
   </div>
 </template>

@@ -17,7 +17,7 @@ import { assistant } from '../assistant';
 import { said } from '../banner';
 import { ask } from '../replica';
 import { session } from '../session';
-import { DETAILS_MIN_WIDTH, listSidebar, singlePane, useNarrowViewport, workspaceContext, workspaceNavigation } from '../panels';
+import { DETAILS_MIN_WIDTH, listSidebar, singlePane, useNarrowViewport, useWorkspaceWidth, workspaceContext, workspaceNavigation, workspaceNavigator } from '../panels';
 import AssistantPanel from './AssistantPanel.vue';
 import CommandPalette from './CommandPalette.vue';
 import KeysHelp from './KeysHelp.vue';
@@ -33,7 +33,7 @@ import Icon from './Icon.vue';
 import Spinner from './Spinner.vue';
 import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/sonner';
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
+import WorkspaceResize from './WorkspaceResize.vue';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
 // Until the first snapshot has been had and while no session is up, only what the connection is doing, centered: there is
@@ -68,6 +68,8 @@ const main = ref<HTMLElement>();
 const { width: mainWidth } = useElementSize(main);
 const assistantContent = ref<HTMLElement>();
 const frame = ref<HTMLElement>();
+const layout = ref<HTMLElement>();
+const { width: navigatorRoom } = useElementSize(layout);
 const workspace = ref<HTMLElement>();
 const { width: workspaceWidth } = useElementSize(workspace);
 const { open: creating, close: closeNew } = useNewChain();
@@ -78,6 +80,18 @@ const showsAssistant = computed(() => assisting.value && !!assistant.view && (co
 const assistantOnly = computed(() => compactViewport.value && showsAssistant.value);
 const navigatorOnly = computed(() => single.value && (route.query.nav === '1' || (route.name === 'chain' && route.query.list === '1')));
 const navigatorVisible = computed(() => single.value ? navigatorOnly.value : !compactViewport.value || route.query.nav !== '0');
+const desktopNavigator = computed(() => navigatorVisible.value && !compactViewport.value);
+const desktopAssistant = computed(() => showsAssistant.value && !assistantOnly.value);
+const navigator = useWorkspaceWidth('navw', workspaceNavigator, navigatorRoom);
+const assistantPane = useWorkspaceWidth('contextw', workspaceContext, workspaceWidth);
+const { width: navigatorWidth, max: navigatorMax } = navigator;
+const { width: assistantWidth, max: assistantMax } = assistantPane;
+const workspaceColumns = computed(() => {
+  if (desktopNavigator.value) return `${navigatorWidth.value}px 1px minmax(0, 1fr)`;
+  if (navigatorVisible.value && !navigatorOnly.value) return '264px minmax(0, 1fr)';
+  return 'minmax(0, 1fr)';
+});
+const viewColumns = computed(() => desktopAssistant.value ? `minmax(0, 1fr) 1px ${assistantWidth.value}px` : 'minmax(0, 1fr)');
 const navigationLabel = computed(() => single.value ? 'Open workspace navigation' : compactViewport.value ? `${navigatorVisible.value ? 'Hide' : 'Show'} workspace navigation` : undefined);
 const activePane = computed(() => navigatorOnly.value ? 'navigator' : assistantOnly.value ? 'assistant' : 'view');
 watch(activePane, (pane) => {
@@ -161,33 +175,31 @@ useWaitNotifications();
       <!-- Out of sight until the keyboard reaches it; its target takes the focus without joining the tab order. -->
       <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:border focus:border-line focus:bg-panel focus:px-3 focus:py-1.5 focus:text-text" @click.prevent="navigatorOnly ? frame?.querySelector<HTMLElement>('[data-pane-focus]')?.focus() : assistantOnly ? assistantContent?.focus() : main?.focus()">Skip to content</a>
       <WorkspaceRail v-if="!single" />
-      <ResizablePanelGroup class="workspace-main min-h-0 min-w-0" direction="horizontal">
-        <ResizablePanel v-show="navigatorVisible" id="workspace-list" :order="1" class="flex" :class="{ 'basis-full!': navigatorOnly }" size-unit="px" :default-size="compactViewport ? 264 : 320" :min-size="220" :max-size="352">
+      <div ref="layout" class="workspace-main grid min-h-0 min-w-0" :style="{ gridTemplateColumns: workspaceColumns }">
+        <div v-show="navigatorVisible" id="workspace-list" class="flex min-h-0 min-w-0">
           <WorkspaceNavigation :narrow="single" @close="closeNavigator" />
-        </ResizablePanel>
-        <ResizableHandle v-if="navigatorVisible && !single" aria-label="Resize workspace navigation" />
-        <ResizablePanel v-show="!navigatorOnly" id="workspace-view" :order="2" class="flex min-h-0 min-w-0 flex-col" :class="{ 'basis-full!': !navigatorVisible }" size-unit="px" :min-size="single ? 0 : DETAILS_MIN_WIDTH">
+        </div>
+        <WorkspaceResize v-if="desktopNavigator" label="Resize workspace navigation" controls="workspace-list" side="left"
+          :width="navigatorWidth" :min="workspaceNavigator.minSize" :max="navigatorMax" :initial="workspaceNavigator.defaultSize"
+          @resize="navigator.resize" @preview="navigator.preview" />
+        <div v-show="!navigatorOnly" id="workspace-view" class="flex min-h-0 min-w-0 flex-col">
           <TopBar :title="assistantOnly ? 'Assistant' : page ?? 'Remit'" :breadcrumb="breadcrumb" :navigation-label="navigationLabel" :assistant-in-pane-nav="single && onChain" @find="finding = true" @navigation="toggleNavigator">
             <Button v-if="onChain && !single" variant="outline" size="sm" data-context-toggle :aria-pressed="contextShown" @click="toggleContext">Context</Button>
           </TopBar>
           <ConnectionBanner />
           <HealthBar />
-          <div ref="workspace" class="flex min-h-0 min-w-0 flex-1">
-            <ResizablePanelGroup direction="horizontal" :auto-save-id="compactViewport ? undefined : 'shell'" class="min-h-0 flex-1">
-              <ResizablePanel v-show="!assistantOnly" id="shell-view" :order="1" class="flex" size-unit="px" :min-size="single ? 0 : DETAILS_MIN_WIDTH">
-                <main :id="assistantOnly ? undefined : 'main'" ref="main" tabindex="-1" class="flex min-h-0 min-w-0 flex-1 flex-col outline-none" :aria-busy="catalog.loaded ? undefined : true">
-                  <RouterView v-if="catalog.loaded" />
-                  <PageBody v-else><EmptyState class="flex items-center gap-2"><Spinner :size="12" />Loading…</EmptyState></PageBody>
-                </main>
-              </ResizablePanel>
-              <template v-if="showsAssistant">
-                <ResizableHandle v-if="!assistantOnly" aria-label="Resize the Assistant" />
-                <ResizablePanel id="shell-assistant" :order="2" class="flex" :class="{ 'basis-full!': assistantOnly }" v-bind="assistantOnly ? {} : workspaceContext">
-                  <main v-if="assistantOnly" id="main" ref="assistantContent" tabindex="-1" class="flex min-w-0 flex-1" aria-label="Assistant"><AssistantPanel :view="assistant.view!" /></main>
-                  <AssistantPanel v-else :view="assistant.view!" />
-                </ResizablePanel>
-              </template>
-            </ResizablePanelGroup>
+          <div ref="workspace" class="grid min-h-0 min-w-0 flex-1" :style="{ gridTemplateColumns: viewColumns }">
+            <main v-show="!assistantOnly" :id="assistantOnly ? undefined : 'main'" ref="main" tabindex="-1" class="flex min-h-0 min-w-0 flex-col outline-none" :aria-busy="catalog.loaded ? undefined : true">
+              <RouterView v-if="catalog.loaded" />
+              <PageBody v-else><EmptyState class="flex items-center gap-2"><Spinner :size="12" />Loading…</EmptyState></PageBody>
+            </main>
+            <WorkspaceResize v-if="desktopAssistant" label="Resize the Assistant" controls="shell-assistant" side="right"
+              :width="assistantWidth" :min="workspaceContext.minSize" :max="assistantMax" :initial="workspaceContext.defaultSize"
+              @resize="assistantPane.resize" @preview="assistantPane.preview" />
+            <div v-if="showsAssistant" id="shell-assistant" class="flex min-h-0 min-w-0">
+              <main v-if="assistantOnly" id="main" ref="assistantContent" tabindex="-1" class="flex min-w-0 flex-1" aria-label="Assistant"><AssistantPanel :view="assistant.view!" /></main>
+              <AssistantPanel v-else :view="assistant.view!" />
+            </div>
           </div>
           <nav v-if="single && onChain" class="flex shrink-0 items-center justify-around gap-1 border-t border-line bg-bg2 px-1" aria-label="Workspace panes">
             <Button variant="ghost" class="min-h-10 px-2" @click="showNavigator">Work</Button>
@@ -195,8 +207,8 @@ useWaitNotifications();
             <Button variant="ghost" class="min-h-10 px-2" data-context-toggle :aria-pressed="contextShown" @click="toggleContext">Context</Button>
             <Button variant="ghost" class="min-h-10 px-2" data-assistant-toggle :aria-pressed="assisting" @click="toggleAssistant">Assistant</Button>
           </nav>
-        </ResizablePanel>
-      </ResizablePanelGroup>
+        </div>
+      </div>
     </div>
     <div role="status" class="sr-only">{{ waits }}</div>
     <NewChain v-if="creating && !offline && catalog.loaded" @close="closeNew()" />

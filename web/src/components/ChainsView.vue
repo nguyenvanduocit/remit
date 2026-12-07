@@ -101,7 +101,7 @@ function showPanel(panel: string) {
 
 <template>
   <div ref="root" class="flex min-h-0 min-w-0 flex-1 flex-col" :aria-busy="screen.switching || undefined">
-    <ChainPage v-if="view" :view="view" workspace :context-only="contextOnly">
+    <ChainPage v-if="view" :view="view" workspace :context-only="contextOnly" :has-context="showsContext">
       <template v-if="viewingAgent && selectedCard" #identity>
         <div class="flex min-w-0 items-center gap-2">
           <AgentBadge :agent="selectedCard.agent" :size="28" />
