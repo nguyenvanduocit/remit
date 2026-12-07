@@ -60,7 +60,7 @@ useSeenMark(() => {
   const last = opened.events[opened.events.length - 1];
   return last && { kind: 'home', home: props.view.chain.chain.id, eventId: last.event.id };
 }, end);
-const { stuck, unseen, onScroll, follow } = useStickToBottom(
+const { stuck, unseen, onScroll, jump } = useStickToBottom(
   el,
   () => allItems.value.length + ':' + opened.events.at(-1)?.event.id + ':' + (opened.events.at(-1)?.event.text.length ?? 0),
   () => opened.events,
@@ -74,7 +74,7 @@ const unseenFrom = computed(() => [...new Set(opened.events.slice(opened.events.
     <ChainAway v-if="view.away" :away="view.away" :chain-id="view.chain.chain.id" />
     <ModelStatus :status="opened.status" />
     <div class="relative flex min-h-0 flex-1">
-      <div ref="el" class="feed min-h-0 flex-1 overflow-auto px-4 pt-4 pb-10 [contain:content]" @scroll="onScroll">
+      <div ref="el" tabindex="0" role="region" aria-label="Work activity" class="feed min-h-0 flex-1 overflow-auto px-4 pt-4 pb-10 focus-visible:-outline-offset-2 [contain:content]" @scroll="onScroll">
         <ShowMore v-if="older" @click="more">Show older ({{ older }})</ShowMore>
         <EmptyState v-if="!items.length">No activity yet.</EmptyState>
         <template v-for="(it, i) in items" :key="it.key">
@@ -95,7 +95,7 @@ const unseenFrom = computed(() => [...new Set(opened.events.slice(opened.events.
         </template>
         <div v-if="items.length" ref="end" class="h-px" aria-hidden="true" data-feed-end></div>
       </div>
-      <JumpToLatest v-if="!stuck" class="absolute right-4 bottom-3.5" :unseen="unseen" :who="unseenFrom" @click="follow" />
+      <JumpToLatest v-if="!stuck" class="absolute right-4 bottom-3.5" :unseen="unseen" :who="unseenFrom" @click="jump" />
     </div>
   </div>
 </template>

@@ -50,7 +50,12 @@ export function useStickToBottom(el: Ref<HTMLElement | null | undefined>, grows:
     stick();
     return toBottom();
   };
-  return { stuck, unseen, onScroll, follow };
+  const jump = () => {
+    // The jump button disappears at the bottom, so give focus to the scroll region first.
+    el.value?.focus({ preventScroll: true });
+    return follow();
+  };
+  return { stuck, unseen, onScroll, follow, jump };
 }
 
 // How many of events (oldest first) have an id above id: read from the end, where the new ones are.

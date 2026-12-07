@@ -67,7 +67,7 @@ const body = ref<HTMLElement | null>(null);
 const onTheirWay = pendingIn(() => ({ home: props.card.home, cardId: props.card.id }));
 const pending = computed(() => onTheirWay.value.filter((p) => p.status !== 'sent'));
 const feed = computed(() => (tab.value === 'activity' ? body.value : null));
-const { stuck, unseen, onScroll, follow } = useStickToBottom(
+const { stuck, unseen, onScroll, follow, jump } = useStickToBottom(
   feed,
   () => props.events.at(-1)?.event.id + ':' + (props.events.at(-1)?.event.text.length ?? 0) + ':' + props.waiting.length + ':' + pending.value.map((p) => p.status).join(),
   () => props.events,
@@ -98,7 +98,8 @@ watch(() => props.card.id, () => void follow(), { immediate: true });
     <CardHeader v-if="!workspace" v-model:tab="tab" :card="card" :chair="chair" :agent="agent" :decided="chair || decisions.length > 0 || !!$slots.decisions" :decisions-new="decisionsNew" @context="goToContext" @needs="goToWaiting"><template v-if="$slots.title" #title><slot name="title" /></template><template #actions><slot name="actions" /></template></CardHeader>
     <ModelStatus v-if="status && tab === 'activity'" :status="status" />
     <div class="relative flex min-h-0 flex-1 flex-col">
-      <div ref="body" class="min-h-0 flex-1 overflow-auto px-pane py-4 max-[640px]:px-pane-narrow [contain:content]" @scroll="onScroll">
+      <div ref="body" :tabindex="tab === 'activity' ? 0 : undefined" :role="tab === 'activity' ? 'region' : undefined" :aria-label="tab === 'activity' ? `${name} activity` : undefined"
+        class="min-h-0 flex-1 overflow-auto px-pane py-4 max-[640px]:px-pane-narrow focus-visible:-outline-offset-2 [contain:content]" @scroll="onScroll">
         <div :class="workspace ? 'mx-auto w-full max-w-[800px] py-2 md:py-4' : undefined">
           <template v-if="tab === 'decisions'"><slot name="decisions"><CardDecisions :decisions="decisions" /></slot></template>
           <CardActivity v-if="tab === 'activity'" :key="card.id" :card="card" :chair="chair" :events="events" :agent="agent" :waiting="waiting" :judged="judged" :earlier="earlier" />
@@ -126,7 +127,7 @@ watch(() => props.card.id, () => void follow(), { immediate: true });
           </div>
         </div>
       </div>
-      <JumpToLatest v-if="tab === 'activity' && !stuck" class="absolute right-4 bottom-3" :unseen="unseen" @click="follow" />
+      <JumpToLatest v-if="tab === 'activity' && !stuck" class="absolute right-4 bottom-3" :unseen="unseen" @click="jump" />
     </div>
     <div v-if="otherRequests.length" ref="pinned" class="flex max-h-[45%] flex-none flex-col gap-2 overflow-auto border-t border-line px-3 py-2.5" data-pinned-asks>
       <InboxCallout v-for="item in otherRequests" :key="item.id" :item="item" />
