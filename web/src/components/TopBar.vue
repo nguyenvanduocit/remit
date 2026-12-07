@@ -13,7 +13,6 @@ import type { Area } from '../router';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import Tip from './Tip.vue';
 
 // The bar over every view: where to go, the project every view of the work is narrowed to (ProjectFilter), what the scheduler is doing, the way to the palette (⌘K) and the way to the Assistant,
 // where a chain is started. Whether
@@ -74,11 +73,9 @@ const say = (e: Entry) => (e.count ? `${e.label}, ${e.count.says}` : e.label);
     <ProjectFilter />
     <WorkloadPill />
     <Button variant="outline" size="sm" aria-label="Find (⌘K)" aria-keyshortcuts="Meta+K Control+K" data-find @click="$emit('find')"><Icon name="search" :size="13" /><span class="label">Find</span><Kbd class="label">⌘K</Kbd></Button>
-    <Tip text="Talk to the Assistant about anything in Remit, from any page">
-      <Button variant="outline" size="sm" class="relative" :aria-pressed="assisting" :aria-label="[assistantCalls || assistantWorking ? `Assistant: ${assistantStanding?.label}` : 'Assistant', assistantUnseen ? `${assistantUnseen} decided for you since you looked` : ''].filter(Boolean).join(', ')" data-assistant-toggle @click="toggleAssistant()">
-        <Spinner v-if="assistantWorking" :size="14" data-working /><Icon v-else name="spark" :size="13" /><span class="label">Assistant</span><Badge v-if="assistantUnseen" size="count" variant="info" data-assistant-unseen>{{ assistantUnseen }}</Badge><i v-if="assistantCalls" class="call" :class="assistantTone" data-calls></i>
-      </Button>
-    </Tip>
+    <Button variant="outline" size="sm" class="relative" :aria-pressed="assisting" :aria-label="[assistantCalls || assistantWorking ? `Assistant: ${assistantStanding?.label}` : 'Assistant', assistantUnseen ? `${assistantUnseen} decided for you since you looked` : ''].filter(Boolean).join(', ')" data-assistant-toggle @click="toggleAssistant()">
+      <Spinner v-if="assistantWorking" :size="14" data-working /><Icon v-else name="spark" :size="13" /><span class="label">Assistant</span><Badge v-if="assistantUnseen" size="count" variant="info" data-assistant-unseen>{{ assistantUnseen }}</Badge><i v-if="assistantCalls" class="call" :class="assistantTone" data-calls></i>
+    </Button>
   </header>
 </template>
 

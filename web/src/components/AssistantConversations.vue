@@ -35,7 +35,7 @@ async function open() {
   <DropdownMenu>
     <DropdownMenuTrigger as-child>
       <Button variant="ghost" size="sm" class="min-w-0 max-w-full shrink px-1.5" :aria-label="[`Conversation: ${nameOf(shown)}`, elsewhere ? `${elsewhere} ${elsewhere === 1 ? 'needs' : 'need'} you in another conversation` : ''].filter(Boolean).join(', ')" data-conversations>
-        <h2 class="min-w-0 truncate text-[14px] font-bold">{{ nameOf(shown) }}</h2>
+        <h2 class="min-w-0 truncate text-panel-title font-[650]">{{ nameOf(shown) }}</h2>
         <Badge v-if="elsewhere" size="count" variant="needs" data-needs-elsewhere>{{ elsewhere }}</Badge>
         <Icon name="chevron-down" :size="12" class="flex-none text-mut" />
       </Button>

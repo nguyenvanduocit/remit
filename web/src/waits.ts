@@ -3,7 +3,7 @@
 // what order; this module only says where each wait is answered.
 import { computed } from 'vue';
 import { useRouter, type RouteLocationRaw } from 'vue-router';
-import { catalog, listedChain } from './catalog';
+import { catalog } from './catalog';
 import { useAssistant } from './nav';
 import type { Wait } from './core/generated/types.generated';
 
@@ -20,8 +20,7 @@ export function waitTarget(w: Wait): RouteLocationRaw | 'assistant' {
   if (!w.chainId) return w.cardId ? 'assistant' : { name: 'board' };
   const id = w.chainId;
   if (!w.cardId) return { name: 'chain', params: { id, tab: 'overview' } };
-  const chair = listedChain(id)?.chairId;
-  return { name: 'chain', params: { id, tab: 'live' }, query: { card: w.cardId === chair ? undefined : w.cardId } };
+  return { name: 'chain', params: { id, tab: 'live' }, query: { card: w.cardId } };
 }
 
 // Opens where a wait is answered (waitTarget): the palette's row, the `n` key and a notification's click go there alike.

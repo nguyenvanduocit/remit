@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { useRoute, type RouteLocationRaw } from 'vue-router';
 import type { Seat } from '../core/generated/types.generated';
 import { useAct } from '../act';
-import { catalog, listedChain } from '../catalog';
+import { catalog } from '../catalog';
 import { plural } from '../ui';
 import AgentStandingBadge from './AgentStandingBadge.vue';
 import EmployeeFace from './EmployeeFace.vue';
@@ -27,8 +27,7 @@ const employee = computed(() => (props.seat.employee ? catalog.employees.find((e
 const assistant = computed(() => props.seat.kind === 'assistant');
 const to = computed<RouteLocationRaw>(() => {
   if (assistant.value) return { query: { ...route.query, assistant: '1' } };
-  const chair = listedChain(props.seat.home)?.chairId;
-  return { name: 'chain', params: { id: props.seat.home, tab: 'live' }, query: { card: props.seat.cardId === chair ? undefined : props.seat.cardId } };
+  return { name: 'chain', params: { id: props.seat.home, tab: 'live' }, query: { card: props.seat.cardId } };
 });
 const chain = computed<RouteLocationRaw>(() => ({ name: 'chain', params: { id: props.seat.home, tab: 'overview' } }));
 
