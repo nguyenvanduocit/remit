@@ -12,7 +12,7 @@ export type ColumnKey = Column | 'archived';
 // A column as it shows: its chains and, in the first, what waits for the owner from no chain; count, how many it holds
 // (on the server, for the archived chains, where only the pages read are held), hidden, how many of them are not shown, and
 // empty, what it says while it holds nothing (the server's sentence: what fills it and who).
-export type ShownColumn = { key: ColumnKey; label: string; empty: string; chains: Chain[]; items: InboxItem[]; count: number; hidden: number };
+export type ShownColumn = { key: ColumnKey; label: string; empty: string; chains: Chain[]; items: InboxItem[]; count: number; hidden: number; searched?: true };
 
 const PAGE = 30;
 
@@ -39,7 +39,7 @@ export function narrowed(col: ShownColumn, query: string, fromOf: (c: Chain) => 
   const has = (text: string) => terms.every((t) => text.toLowerCase().includes(t));
   const chains = col.chains.filter((c) => has([c.title, fromOf(c), ...(c.repos ?? []).map((r) => r.repo)].join(' ')));
   const items = col.items.filter((i) => has(i.title));
-  return { ...col, chains, items, count: chains.length + items.length };
+  return { ...col, chains, items, count: chains.length + items.length, empty: 'No results match this search.', searched: true };
 }
 
 // What narrowing the board to one project leaves of a column: the chains of that project, as the server names each chain's

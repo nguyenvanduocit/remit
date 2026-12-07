@@ -19,7 +19,7 @@ import ShowMore from './ShowMore.vue';
 // shows one beside the chain (openId), marked, and adds a way to the other columns beside the count (#nav).
 const props = defineProps<{ column: ShownColumn; openId?: string }>();
 defineEmits<{ more: [] }>();
-const oldest = computed(() => (props.column.key === 'needs' ? oldestSince.value : undefined));
+const oldest = computed(() => (props.column.key === 'needs' && props.column.count > 0 && !props.column.searched ? oldestSince.value : undefined));
 const now = useClock();
 const waited = computed(() => (oldest.value ? span(now.value.getTime() - new Date(oldest.value).getTime()) : ''));
 </script>

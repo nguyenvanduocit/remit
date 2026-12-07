@@ -80,7 +80,7 @@ const said = computed(() => `${props.kpi.label}, last ${plural(bars.value.length
       <span class="top" aria-hidden="true" data-peak>{{ peak && `peak ${peak}` }}</span>
       <div class="bars" aria-hidden="true">
         <Tip v-for="(b, i) in bars" :key="i" :text="periodTip(b.p, i)">
-          <span class="bar"><span class="fill" :class="b.h ? (b.now ? 'bg-blue' : 'bg-line2') : 'bg-line'" :style="{ height: b.h ? b.h + '%' : '2px' }"></span></span>
+          <span class="bar"><span class="fill" :class="b.h && b.now ? 'bg-blue' : 'bg-faint'" :style="{ height: b.h ? b.h + '%' : '2px' }"></span></span>
         </Tip>
       </div>
       <figcaption class="axis" aria-hidden="true"><span>{{ plural(bars.length - 1, span.unit) }} ago</span><span data-now>{{ span.last }} <b v-if="kpi.now.has" class="font-semibold text-text2">{{ figure(kpi.kind, kpi.now) }}</b></span></figcaption>
