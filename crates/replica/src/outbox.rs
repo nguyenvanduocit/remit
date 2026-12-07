@@ -4,7 +4,7 @@
 //! came, so the server, which answers a request id it has seen as it did the first time, acts on it once. Only a send
 //! the server answered with a failure gets a new id when the owner tries it again.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use link::{Failure, Millis, Request};
 use serde_json::Value;
@@ -142,16 +142,18 @@ impl Outbox {
 
     /// The rows waiting to go, oldest first, now asked of the server: what each sends.
     pub(crate) fn start(&mut self, now: Millis, out: &mut Out) -> Vec<(Key, Vec<Key>)> {
+        // A composer has one stored draft. Its next message saves only after the preceding send consumes it.
+        let mut occupied = HashSet::new();
         let waiting: Vec<Key> = self
             .shown
             .keys()
-            .map(|(id, ())| id)
-            .filter(|id| {
-                self.entries
-                    .get(*id)
-                    .is_some_and(|e| e.status == PendingStatus::Waiting)
+            .filter_map(|(id, ())| {
+                let entry = self.entries.get(id)?;
+                if entry.status == PendingStatus::Sent || !occupied.insert(entry.at.clone()) {
+                    return None;
+                }
+                (entry.status == PendingStatus::Waiting).then(|| id.clone())
             })
-            .cloned()
             .collect();
         let mut started = Vec::with_capacity(waiting.len());
         for id in waiting {
@@ -358,5 +360,40 @@ impl Outbox {
         if let Ok(record) = serde_json::to_value(&row) {
             self.shown.put(id.to_owned(), (), record, None, &mut out.patches);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_box_waits_for_its_previous_message_but_other_agents_send_independently() {
+        let mut calls = Calls::new("messages".to_owned(), || 0.0);
+        let mut box_ = Outbox::default();
+        let mut out = Out::default();
+        for (ticket, at, draft) in [(1, "home:card", "A"), (2, "home:card", "B"), (3, "home:other", "C")] {
+            box_.add(
+                &mut calls,
+                Asked {
+                    asker: Asker { tab: 1, ticket },
+                    ids: vec![draft.to_owned()],
+                    call: Value::Null,
+                    at: at.to_owned(),
+                    text: draft.to_owned(),
+                },
+                &mut out,
+            );
+        }
+        let first = box_.start(0, &mut out);
+        assert_eq!(
+            first.iter().map(|(_, ids)| ids.clone()).collect::<Vec<_>>(),
+            vec![vec!["A"], vec!["C"]]
+        );
+        assert!(box_.start(1, &mut out).is_empty());
+        let _ = box_.went(&first[0].0, 2, &mut out);
+        let next = box_.start(2, &mut out);
+        assert_eq!(next.len(), 1);
+        assert_eq!(next[0].1, vec!["B"]);
     }
 }

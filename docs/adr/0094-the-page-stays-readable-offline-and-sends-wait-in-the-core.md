@@ -43,7 +43,8 @@ moment; a lost link is one more reason it is not current, not a reason to hide i
   Assistant destination (including delivery and the Assistant's page context). The core resolves the draft id,
   writes those words and enqueues the existing outbox row in one turn. A shell can send before a worker has returned
   the id of its preceding `Write`; it reads the input at the action instead of waiting for a model round trip.
-  This adds no browser queue, server RPC, authentication bypass or stored shape.
+  A box dispatches in order: the next message saves after its preceding send consumes the stored draft;
+  other agents dispatch independently. This adds no browser queue, server RPC, authentication bypass or stored shape.
 - **Replayed once.** A try whose answer never came (the session went) waits for the next session and goes with the same
   request id, so the server, which answers a request id it has seen as it did the first time (`orch::request`), acts once.
   A timeout fails the row but keeps its id for Try again; only a failure the server answered gets a new id.
