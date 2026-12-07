@@ -20,7 +20,6 @@ import CodeBlock from './CodeBlock.vue';
 import CopyButton from './CopyButton.vue';
 import Fold from './Fold.vue';
 import ReceiptLine from './ReceiptLine.vue';
-import ShowMore from './ShowMore.vue';
 import Sheen from './Sheen.vue';
 import StandingMark from './StandingMark.vue';
 import TaskRow from './TaskRow.vue';
@@ -30,7 +29,7 @@ import { Button } from '@/components/ui/button';
 
 // One card's stream, folded. `live` marks the card as still working, so its newest
 // thought stays open and its newest message carries a caret.
-const props = defineProps<{ blocks: Block[]; live: boolean; compact?: boolean; speaker?: { name: string; agent: string } }>();
+const props = defineProps<{ blocks: Block[]; live: boolean; speaker?: { name: string; agent: string } }>();
 
 const open = ref<Record<string, boolean>>({}); // runs of steps, turns' steps, tool groups and tool rows the owner opened
 // What the owner sent is a chat bubble (ownerSent); bootstrap prompts and lifecycle notes fold into one line. The owner's
@@ -108,12 +107,11 @@ const groupMs = (events: EventRead[]) => events.reduce((s, e) => s + Math.max(0,
   <template v-for="t in turns" :key="t.key">
   <component :is="t.turn ? 'div' : Bare" v-if="drawn(t)" :class="t.turn ? 'turn' : undefined" :data-turn="t.turn ? '' : undefined">
   <template v-for="{ b, i } in t.items" :key="b.key">
-    <component :is="speaker ? Button : ShowMore" v-if="foldOf(i)?.start === i"
-      v-bind="speaker ? { variant: 'ghost', size: 'sm', class: 'my-1 min-h-7 px-2 text-mut' } : { class: 'my-1.5' }"
+    <Button v-if="foldOf(i)?.start === i" variant="ghost" size="sm" class="my-1 min-h-7 px-2 text-mut"
       :aria-expanded="!folded(i)" @click="open[foldOf(i)!.key] = folded(i)">
-      <Icon v-if="speaker" :name="folded(i) ? 'chevron-right' : 'chevron-down'" :size="12" />
+      <Icon :name="folded(i) ? 'chevron-right' : 'chevron-down'" :size="12" />
       {{ folded(i) ? 'Show' : 'Hide' }} {{ plural(foldOf(i)!.end - i, 'step') }}<span v-if="foldOf(i)!.failed" class="text-red-text"> · {{ foldOf(i)!.failed }} failed</span>
-    </component>
+    </Button>
     <template v-if="inTurnFold(i) || folded(i)" />
 
     <div v-else-if="b.type === 'prompt' && ownerSent(b.event)" class="mine" :data-by="b.event.event.by!.kind"><div class="meta">{{ actorName(b.event.event.by!, stream.nameOf) }} · {{ hm(b.event.event.createdAt) }}</div>
@@ -134,12 +132,12 @@ const groupMs = (events: EventRead[]) => events.reduce((s, e) => s + Math.max(0,
     </div>
 
     <template v-else-if="b.type === 'prompt'">
-      <AgentMessage dir="from" :conversation="!!speaker" :who="senderName(b.event)" :label="short(b.event.event.title || b.event.event.text, compact ? 90 : 140)" :at="b.event.event.createdAt" :note="b.event.event.status === 'steered' ? 'read in this turn' : undefined">
+      <AgentMessage dir="from" :who="senderName(b.event)" :label="short(b.event.event.title || b.event.event.text, 140)" :at="b.event.event.createdAt" :note="b.event.event.status === 'steered' ? 'read in this turn' : undefined">
         <Markdown class="prompt-text" :text="b.event.event.text" />
       </AgentMessage>
     </template>
 
-    <AgentMessage v-else-if="b.type === 'sent'" dir="to" :conversation="!!speaker" :who="b.to ? nameOf(b.to) : 'Chair'" :kind="b.kind" :label="short(b.label, compact ? 90 : 140)" :at="b.event.event.createdAt" :data-sent="b.kind">
+    <AgentMessage v-else-if="b.type === 'sent'" dir="to" :who="b.to ? nameOf(b.to) : 'Chair'" :kind="b.kind" :label="short(b.label, 140)" :at="b.event.event.createdAt" :data-sent="b.kind">
       <Markdown class="prompt-text" :text="b.text" />
     </AgentMessage>
 
@@ -148,9 +146,9 @@ const groupMs = (events: EventRead[]) => events.reduce((s, e) => s + Math.max(0,
       <Markdown type="quiet" class="mt-1" :text="b.event.event.text" :writing="live && isLast(i)" />
     </Fold>
 
-    <div v-else-if="b.type === 'message'" class="message" :class="{ 'chat-reply': speaker }">
+    <div v-else-if="b.type === 'message'" class="message">
       <div v-if="speaker && blocks[i - 1]?.type !== 'message'" class="message-author"><AgentBadge :agent="speaker.agent" :size="22" aria-hidden="true" round /><span>{{ speaker.name }}</span><time :datetime="b.event.event.createdAt">{{ hm(b.event.event.createdAt) }}</time></div>
-      <Markdown :class="{ 'reply-body': speaker }" type="body" :text="b.event.event.text" :chain-tab="stream.chainTab" :writing="live && isLast(i)" />
+      <Markdown class="reply-body" type="body" :text="b.event.event.text" :chain-tab="stream.chainTab" :writing="live && isLast(i)" />
       <ReplyTeach v-if="!(live && isLast(i))" :event="b.event"><template #actions><CopyButton :text="b.event.event.text" label="Copy message" icon-only /></template></ReplyTeach>
     </div>
 
@@ -183,8 +181,8 @@ const groupMs = (events: EventRead[]) => events.reduce((s, e) => s + Math.max(0,
       </div>
     </div>
 
-    <TurnLine v-else-if="b.type === 'turnEnd'" v-model:open="open['s' + b.key]" class="mt-1.5 mb-0.5" :event="b.event" :ms="b.ms" :turn="b.turn" :steps="stepsOf.get(b.key)?.length ?? 0" :conversation="!!speaker">
-      <StreamBlocks :blocks="stepsOf.get(b.key) ?? []" :live="false" :compact="compact" />
+    <TurnLine v-else-if="b.type === 'turnEnd'" v-model:open="open['s' + b.key]" class="mt-1.5 mb-0.5" :event="b.event" :ms="b.ms" :turn="b.turn" :steps="stepsOf.get(b.key)?.length ?? 0">
+      <StreamBlocks :blocks="stepsOf.get(b.key) ?? []" :live="false" />
     </TurnLine>
 
     <TaskRow v-else-if="b.type === 'work' && b.event.event.kind === 'task'" :event="b.event" />
@@ -425,9 +423,6 @@ const groupMs = (events: EventRead[]) => events.reduce((s, e) => s + Math.max(0,
 }
 .message {
   position: relative;
-  margin: 6px 0;
-}
-.chat-reply {
   width: fit-content;
   max-width: 100%;
   margin: 8px 0 12px;

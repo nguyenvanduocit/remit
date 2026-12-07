@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { EventRead, Touched, TurnSummary } from '../core/generated/types.generated';
-import { durSec } from '../ui';
+import { durSec, plural } from '../ui';
 import Icon from './Icon.vue';
 import StandingMark from './StandingMark.vue';
 import Tip from './Tip.vue';
@@ -10,12 +10,14 @@ import Tip from './Tip.vue';
 // summed it up (`turn`, TurnSummary). The turn's steps are folded into this row by the stream; opened, they unfold right
 // under it (the default slot), where the owner clicked. What failed and what was refused stand under the row, never folded.
 // A turn the server recorded no row for says how long it took.
-const props = defineProps<{ event: EventRead; ms?: number; turn?: TurnSummary; steps: number; conversation?: boolean }>();
+const props = defineProps<{ event: EventRead; ms?: number; turn?: TurnSummary; steps: number }>();
 const open = defineModel<boolean>('open', { default: false });
 
 const ended = computed(() => props.event.event.status === 'end_turn');
+const instant = computed(() => ended.value && props.ms !== undefined && durSec(props.ms) === '0s');
 const headline = computed(() => {
   if (props.ms === undefined) return ended.value ? 'Turn ended' : `Stopped (${props.event.event.status})`;
+  if (instant.value) return props.steps ? `${open.value ? 'Hide' : 'Show'} ${plural(props.steps, 'step')}` : 'Turn ended';
   return ended.value ? `Worked for ${durSec(props.ms)}` : `Stopped (${props.event.event.status}) after ${durSec(props.ms)}`;
 });
 const times = (t: Touched) => (t.count > 1 ? ` ×${t.count}` : '');
@@ -26,8 +28,7 @@ const preview = computed(() => {
   const said = t.touched.map((x) => (x.summary || x.name) + times(x)).join(', ');
   return t.partial && said ? `${said}, …` : said;
 });
-const brief = computed(() => props.conversation && ended.value && props.ms !== undefined && durSec(props.ms) === '0s'
-  && !props.steps && !preview.value && !props.turn?.failures.length);
+const brief = computed(() => instant.value && !props.steps && !preview.value && !props.turn?.failures.length);
 </script>
 
 <template>

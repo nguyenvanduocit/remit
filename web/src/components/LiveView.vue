@@ -20,8 +20,8 @@ import JumpToLatest from './JumpToLatest.vue';
 import StreamBlocks from './StreamBlocks.vue';
 import ShowMore from './ShowMore.vue';
 
-// Every agent of the chain, interleaved, as it happens: each run of one agent's work a card, its badge, its name and when
-// the run began over what it did (StreamBlocks, each turn of it framed), and between the runs where they happened, each outcome
+// Every agent of the chain, interleaved, as it happens: each run opens with the agent's name, standing and time, followed by
+// its activity in the shared transcript. Between the runs, in time order, appear each outcome
 // of the chain with who and why (OutcomeLine) and each retrospective the coach wrote (RetrospectiveCard). Over it, as the owner
 // returns, what happened while he was away (ChainAway). Sticks to the bottom unless the owner scrolls up to
 // read, and then counts what arrived and who wrote it on the way back down (JumpToLatest), so its body is PageBody's (feed) with the element it scrolls held here; only the newest page of runs is drawn, the
@@ -74,25 +74,27 @@ const unseenFrom = computed(() => [...new Set(opened.events.slice(opened.events.
     <ChainAway v-if="view.away" :away="view.away" :chain-id="view.chain.chain.id" />
     <ModelStatus :status="opened.status" />
     <div class="relative flex min-h-0 flex-1">
-      <div ref="el" tabindex="0" role="region" aria-label="Work activity" class="feed min-h-0 flex-1 overflow-auto px-4 pt-4 pb-10 focus-visible:-outline-offset-2 [contain:content]" @scroll="onScroll">
-        <ShowMore v-if="older" @click="more">Show older ({{ older }})</ShowMore>
-        <EmptyState v-if="!items.length">No activity yet.</EmptyState>
-        <template v-for="(it, i) in items" :key="it.key">
-          <OutcomeLine v-if="it.type === 'outcome'" :decision="it.decision" />
-          <RetrospectiveCard v-else-if="it.type === 'retro'" :read="it.retrospective" />
-          <article v-else class="run" :class="{ writing: isLive(it.run.cardId, i) }" :data-run="it.run.cardId">
-            <header class="flex items-center gap-2 text-xs">
-              <button type="button" class="flex min-w-0 items-center gap-2 rounded-md text-left" :aria-label="`Open ${nameOf(it.run.cardId)}`" @click="pick(it.run.cardId)">
-                <AgentBadge :agent="cards.get(it.run.cardId)?.origin === 'chair' ? 'chair' : cards.get(it.run.cardId)?.agent ?? '?'" :size="22" />
-                <b class="truncate text-[12.5px]">{{ nameOf(it.run.cardId) }}</b>
-                <AgentStandingBadge v-if="needs(it.run.cardId)" :agent="needs(it.run.cardId)!" />
-                <StatusChip v-else-if="isLive(it.run.cardId, i)" :status="cards.get(it.run.cardId)!.status" />
-              </button>
-              <time class="ml-auto flex-none text-[11px] text-mut tabular-nums" :datetime="it.run.events[0].event.createdAt">{{ hm(it.run.events[0].event.createdAt) }}</time>
-            </header>
-            <div class="mt-1.5"><StreamBlocks :blocks="it.run.blocks" :live="isLive(it.run.cardId, i)" compact /></div>
-          </article>
-        </template>
+      <div ref="el" tabindex="0" role="region" aria-label="Work activity" class="min-h-0 flex-1 overflow-auto px-pane pt-4 pb-10 max-[640px]:px-pane-narrow focus-visible:-outline-offset-2 [contain:content]" @scroll="onScroll">
+        <div class="transcript mx-auto w-full max-w-[800px]">
+          <ShowMore v-if="older" @click="more">Show older ({{ older }})</ShowMore>
+          <EmptyState v-if="!items.length">No activity yet.</EmptyState>
+          <template v-for="(it, i) in items" :key="it.key">
+            <OutcomeLine v-if="it.type === 'outcome'" :decision="it.decision" />
+            <RetrospectiveCard v-else-if="it.type === 'retro'" :read="it.retrospective" />
+            <article v-else class="min-w-0 [contain:content]" :data-run="it.run.cardId">
+              <header class="flex items-center gap-2 text-xs">
+                <button type="button" class="flex min-h-7 min-w-0 items-center gap-2 rounded-md text-left focus-visible:-outline-offset-2" :aria-label="`Open ${nameOf(it.run.cardId)}`" @click="pick(it.run.cardId)">
+                  <AgentBadge :agent="cards.get(it.run.cardId)?.origin === 'chair' ? 'chair' : cards.get(it.run.cardId)?.agent ?? '?'" :size="22" />
+                  <b class="truncate text-[12.5px]">{{ nameOf(it.run.cardId) }}</b>
+                  <AgentStandingBadge v-if="needs(it.run.cardId)" :agent="needs(it.run.cardId)!" />
+                  <StatusChip v-else-if="isLive(it.run.cardId, i)" :status="cards.get(it.run.cardId)!.status" />
+                </button>
+                <time class="ml-auto flex-none text-[11px] text-mut tabular-nums" :datetime="it.run.events[0].event.createdAt">{{ hm(it.run.events[0].event.createdAt) }}</time>
+              </header>
+              <div class="mt-1.5"><StreamBlocks :blocks="it.run.blocks" :live="isLive(it.run.cardId, i)" /></div>
+            </article>
+          </template>
+        </div>
         <div v-if="items.length" ref="end" class="h-px" aria-hidden="true" data-feed-end></div>
       </div>
       <JumpToLatest v-if="!stuck" class="absolute right-4 bottom-3.5" :unseen="unseen" :who="unseenFrom" @click="jump" />
@@ -103,18 +105,7 @@ const unseenFrom = computed(() => [...new Set(opened.events.slice(opened.events.
 <style scoped>
 /* The feed flows as blocks, a margin between runs: a flex column with a gap here costs every wheel step a layout of all
    its runs (measured on 20,000 events: 38 ms a frame against 22). */
-.feed > * + * {
-  margin-top: 10px;
-}
-/* One agent's run of the feed, a card; the one being written says so by its surface, lit from the left. */
-.run {
-  contain: content;
-  padding: 10px 14px 8px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--panel);
-}
-.run.writing {
-  background: linear-gradient(90deg, var(--blue-wash), var(--panel) 60%);
+.transcript > * + * {
+  margin-top: 16px;
 }
 </style>

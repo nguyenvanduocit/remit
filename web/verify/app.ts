@@ -26,6 +26,7 @@ import { signedIn } from '../src/session';
 import { dataOf } from '../src/stream';
 import { appRouter } from '../src/router';
 import { fakeServer, snapshotOf } from './fake';
+import { duelStandings } from './duelsSeed';
 import { fakeNewWork } from './newWorkFixture';
 import { fakeDrafts } from './fakeDrafts';
 import { capabilities, contextOf, telemetryOf, processesOf } from './contextSeed';
@@ -458,6 +459,7 @@ const fake = fakeServer({
   },
   draftSave: drafts.draftSave,
   draftDelete: drafts.draftDelete,
+  duelStandings: async () => structuredClone(empty || params.get('duels') === 'none' ? [] : duelStandings),
   appSnapshot: async () => (await new Promise((done) => setTimeout(done, Number(params.get('load') ?? 0))), snapshotOf({
     newWork: await newWork.get(),
     objectives: [], projects: params.get('projects') === '0' ? [] : projectsSeed(now), focus: focus.focus, employees: [], mentors: [], mentorStandings: [],
