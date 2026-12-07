@@ -108,6 +108,7 @@ pub struct Replica {
     /// The tabs served, each with what it opened.
     tabs: BTreeMap<Tab, Page>,
     drafts: Drafts,
+    new_work: crate::new_work::NewWork,
     outbox: Outbox,
     /// The records, by model, and the models the shell shows.
     models: Models,
@@ -256,6 +257,7 @@ impl Replica {
             held: HeldChains::default(),
             tabs: BTreeMap::new(),
             drafts: Drafts::default(),
+            new_work: crate::new_work::NewWork::default(),
             outbox: Outbox::default(),
             models: Models::default(),
             fresh: Fresh::default(),
@@ -345,6 +347,14 @@ impl Replica {
                 self.redial_at = None;
                 self.dial();
             }
+            Ask::OpenNewWork { project } => self.new_work.open(tab, project, &mut self.out),
+            Ask::WriteNewWork { intent, project } => {
+                self.new_work.write(intent, project, &mut self.calls, &mut self.out)
+            }
+            Ask::RetryNewWork => self.new_work.retry(tab, &mut self.calls, &mut self.out),
+            Ask::StartNewWork => self.new_work.start(tab, &mut self.calls, &mut self.out),
+            Ask::NewWorkStartedSeen { chain } => self.new_work.seen(tab, &chain, &mut self.out),
+            Ask::ReloadNewWork => self.new_work.reload(&mut self.calls, &mut self.out),
             Ask::Call { ticket, retry, call } => self.shell_call(Asker { tab, ticket }, retry, call),
             Ask::OpenChain { id } => self.open_chain(tab, id, None),
             Ask::LoadStream { card } => {
@@ -411,6 +421,7 @@ impl Replica {
     /// The tab is gone: what it opened and showed goes, a reload a sync waited for in it counts as done, and with the
     /// last tab the session closes.
     fn leave(&mut self, tab: Tab) {
+        self.new_work.forget(tab);
         let Some(page) = self.tabs.remove(&tab) else {
             return;
         };
@@ -474,6 +485,7 @@ impl Replica {
             Stage::Waiting { until } if until <= now => self.begin_load(),
             _ => {}
         }
+        self.new_work.tick(&mut self.calls, &mut self.out);
         self.drafts.tick(&mut self.calls, self.outbox.holds(), &mut self.out);
         self.outbox.tick(now, &mut self.out);
         self.calls.report();
@@ -731,6 +743,7 @@ impl Replica {
         }
         self.assistant.set_feed(take(&mut json, "assistantFeed"), &mut self.out);
         let owner = matches!(snap.who, Who::Owner);
+        self.new_work.arrived(snap.new_work.clone(), &mut self.out);
         self.catalog.apply_snapshot(snap, json, &mut self.out);
         for page in self.tabs.values_mut() {
             page.archived.forget(&mut self.out);
@@ -825,6 +838,9 @@ impl Replica {
     }
 
     fn apply_push(&mut self, push: &Push, record: &Value) {
+        if let Push::new_work_updated { draft } = push {
+            self.new_work.arrived(draft.clone(), &mut self.out);
+        }
         // Said once, however many tabs show the chain whose agent finished.
         if let Some(notice) = self.held.turn_finished(push) {
             self.out.notice(notice);
@@ -1102,6 +1118,9 @@ impl Replica {
                     repos.answered(generation, result, &mut self.out);
                 }
             }
+            Purpose::NewWorkStart => self.new_work.started(result, &mut self.calls, &mut self.out),
+            Purpose::NewWorkSave => self.new_work.saved(result, &mut self.calls, &mut self.out),
+            Purpose::NewWorkLoad => self.new_work.loaded(result, &mut self.out),
             Purpose::DraftSave(saving) => self.draft_answered(saving, result),
             Purpose::Discard { id } => self
                 .drafts
@@ -1174,6 +1193,7 @@ impl Replica {
             self.calls.conn.as_ref().and_then(Conn::next_deadline),
             sync,
             self.drafts.next_deadline(),
+            self.new_work.deadline().filter(|_| self.calls.live()),
             self.outbox.next_deadline(),
             self.dialling,
             self.redial_at,

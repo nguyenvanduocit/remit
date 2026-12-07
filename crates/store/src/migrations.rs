@@ -135,4 +135,5 @@ pub(crate) const MIGRATIONS: &[&str] = &[
     include_str!("../migrations/0131.sql"),
     include_str!("../migrations/0132.sql"),
     include_str!("../migrations/0133.sql"),
+    include_str!("../migrations/0134.sql"),
 ];

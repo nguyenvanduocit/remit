@@ -30,6 +30,8 @@
   <!-- Started again whenever it ends, as systemd's Restart=always. -->
   <key>KeepAlive</key>
   <true/>
+  <key>ThrottleInterval</key>
+  <integer>30</integer>
   <!-- Remit ends the agent processes it started itself, cancelling their turns so the next start resumes them:
        launchd must signal only the server, as systemd's KillMode=process. -->
   <key>AbandonProcessGroup</key>

@@ -244,3 +244,26 @@ One JSON row per check, `{name, ok, detail, fix}`; exit 1 when one fails.
 - On macOS a session can read the server's environment (ADR-0021): start the server with no secret in its environment.
 - No container image is provided. Agents run as the OS user with that user's `claude` login, `glab` token and SSH key, and work in git worktrees of checkouts on the host; an image has to mount all of them.
 - The package is the working tree, not a release. A release is what GitHub publishes from a push to `master` (*Install a release*).
+
+## Automatic recovery on macOS
+
+`deploy/remit.plist` keeps the server alive and throttles crash restarts to thirty seconds. For hangs and unhealthy runtime connections, install a separate verified copy of the built binary as `bin/remit-watchdog`, signed with identifier `remit-watchdog`, and install `deploy/remit-watchdog.plist` with its absolute paths and `YOUR_UID` replaced. Keep this binary independent of routine server binary replacement. Bootstrap the watchdog in the same user's GUI domain as the server.
+
+The watchdog runs once every ten seconds and needs no owner key. It reads `/healthz` and requires HTTP 200, `ok=true` and `runtime.connected=true`. A new PID gets ninety seconds to start; an already healthy process that fails three consecutive checks gets SIGTERM and fifteen seconds to drain, then SIGKILL if still stuck. Retry delays are 30, 60, 120, 240 and 300 seconds, kept across watchdog invocations; two continuously healthy minutes reset them. `watchdog.json` holds the last observation, reason and next retry time; `watchdog.log` records transitions and failed recovery. It never bootstraps an unloaded job or changes application pause/stop/authentication state, credentials, data or schema.
+
+For an install using the default data directory and job label, begin maintenance **before** stopping the app:
+
+```sh
+touch ~/.remit/maintenance
+launchctl bootout gui/$(id -u)/remit
+```
+
+Resume with the existing configured plist, check health, then remove the marker:
+
+```sh
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/remit.plist
+curl -fsS http://127.0.0.1:4320/healthz
+unlink ~/.remit/maintenance
+```
+
+A disabled service also stays stopped (`launchctl disable gui/$(id -u)/remit`; enable it before bootstrapping again). To disable health recovery alone, unload `gui/$(id -u)/remit-watchdog`; its configured plist can be bootstrapped again. Killing a loaded server without maintenance requests fault recovery, consistent with KeepAlive. If recovery cannot make the server healthy, inspect the status and watchdog log; install a verified viable binary through the same deployment procedure. No automatic schema or binary rollback is attempted.

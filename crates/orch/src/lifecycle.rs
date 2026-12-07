@@ -50,6 +50,44 @@ const CHAIR_HIRE_CAPS: crew::employee_rules::HireCaps = crew::employee_rules::Hi
 };
 
 impl Orchestrator {
+    /// Consumes the saved draft with the chain's creation. A second tab or a delayed save cannot
+    /// create another chain from the same revision, including after the process restarts.
+    pub async fn start_new_work(self: &Arc<Self>, req: Request, base_rev: i64) -> Result<Chain> {
+        let by = req.by.clone();
+        self.act(req, "StartNewWork", move |o| async move {
+            let draft = o.store.read(|r| r.new_work_draft()).await?;
+            if draft.rev != base_rev {
+                return Err(store::Error::Conflict.into());
+            }
+            let ch = o
+                .queue_chain_if(
+                    NewChain {
+                        // Concurrent starts prepare the same workplace before their transaction competes.
+                        id: format!("ch_{}", draft.id),
+                        goal: draft.intent,
+                        project: draft.project,
+                        kind: model::ChainKind::Work,
+                        origin: ChainOrigin::Owner,
+                        by,
+                        ..NewChain::default()
+                    },
+                    move |tx| {
+                        tx.put_new_work_draft(model::NewWorkDraft {
+                            rev: base_rev,
+                            ..model::NewWorkDraft::default()
+                        })?;
+                        Ok(())
+                    },
+                )
+                .await?;
+            let cleared = o.store.read(|r| r.new_work_draft()).await?;
+            o.notify.new_work_updated(&cleared);
+            o.start_ready().await;
+            Ok(o.chain(&ch.id).await.unwrap_or(ch))
+        })
+        .await
+    }
+
     pub async fn create_chain(self: &Arc<Self>, req: Request, input: CreateChain) -> Result<Chain> {
         let by = req.by.clone();
         self.act(req, "CreateChain", move |o| async move {

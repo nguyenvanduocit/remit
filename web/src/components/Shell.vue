@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, provide, ref, watch, watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useElementSize, useEventListener } from '@vueuse/core';
+import { useElementSize, useEventListener, useMediaQuery } from '@vueuse/core';
 import { CHORD_MS, keyAct, typingAt } from '../appKeys';
 import { backToRow, walkRows } from '../listKeys';
 import { toast } from '../act';
@@ -17,7 +17,7 @@ import { assistant } from '../assistant';
 import { said } from '../banner';
 import { ask } from '../replica';
 import { session } from '../session';
-import { assistantColumn, cardDrawer, DETAILS_MIN_WIDTH, singlePane, useNarrowViewport } from '../panels';
+import { assistantColumn, cardDrawer, COMPACT_BELOW, DETAILS_MIN_WIDTH, singlePane, useNarrowViewport } from '../panels';
 import AssistantPanel from './AssistantPanel.vue';
 import CommandPalette from './CommandPalette.vue';
 import KeysHelp from './KeysHelp.vue';
@@ -62,12 +62,14 @@ const waits = ref('');
 watch(toReview, (n, was) => (waits.value = n > was ? `${n} now need you` : ''));
 const main = ref<HTMLElement>();
 const { width: mainWidth } = useElementSize(main);
-provide(singlePane, computed(() => single.value || (mainWidth.value > 0 && mainWidth.value < DETAILS_MIN_WIDTH + cardDrawer.minSize + 1)));
 const assistantContent = ref<HTMLElement>();
 const { open: creating, close: closeNew } = useNewChain();
 const { open: assisting, show: showAssistant } = useAssistant();
 const showsAssistant = computed(() => assisting.value && !!assistant.view);
 const assistantOnly = computed(() => single.value && showsAssistant.value);
+const compactViewport = useMediaQuery(`(width < ${COMPACT_BELOW}px)`);
+provide(singlePane, computed(() => single.value || (showsAssistant.value && compactViewport.value)
+  || (mainWidth.value > 0 && mainWidth.value < DETAILS_MIN_WIDTH + cardDrawer.minSize + 1)));
 const offline = computed(() => session.link.phase === 'offline');
 // Nothing to show: no session, and no snapshot had yet.
 const blank = computed(() => offline.value && !catalog.loaded);
@@ -140,7 +142,7 @@ useWaitNotifications();
       </ResizablePanelGroup>
     </div>
     <div role="status" class="sr-only">{{ waits }}</div>
-    <NewChain v-if="creating && !offline" @close="closeNew()" />
+    <NewChain v-if="creating && !offline && catalog.loaded" @close="closeNew()" />
     <CommandPalette v-if="!blank" v-model:open="finding" />
     <KeysHelp v-if="!blank" v-model:open="listingKeys" />
     <Toaster :duration="2800" position="bottom-center" />

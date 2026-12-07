@@ -13,6 +13,7 @@ use model::{
 use serde::{Deserialize, Serialize};
 
 use crate::Ack;
+use model::NewWorkDraft;
 
 /// A chain's watch on a signal, as the owner's pages read it: a reading that meets `condition` wakes its Chair, else the
 /// deadline `until` does.
@@ -1794,6 +1795,8 @@ pub struct Snapshot {
     pub objectives: Vec<ObjectiveView>,
     /// Every project, archived ones too, by name (ADR-0108).
     pub projects: Vec<Project>,
+    /// The owner's unsent New work; empty in a mentor's snapshot.
+    pub new_work: NewWorkDraft,
     /// The project the owner works on, what a view he opens fresh is narrowed to (ADR-0144); none in a mentor's snapshot.
     pub focus: Focus,
     /// Oldest first.
@@ -2339,6 +2342,7 @@ link::contract! {
         /// What a mentor taught, as their own memory keeps it.
         mentor_memory(id: String) -> MemoryBook, why = "reads what one mentor taught";
         duel_standings() -> Vec<WorkDuels>, why = "reads where duels between lineages stand in every kind of work";
+        new_work_get() -> NewWorkDraft, why = "reads the owner's unsent New work";
         /// Lays out the chains whose seats were not laid out since the server started, then answers.
         at_work() -> AtWork, why = "reads every seat at work now";
         employee_runs(id: String) -> EmployeeRuns, why = "reads one employee's runs across chains";
@@ -2355,6 +2359,8 @@ link::contract! {
         /// No agent is placed on it, its login is signed out and its config dir removed. The default account stays.
         account_remove(id: String) -> Ack;
         chain_create(input: NewChain) -> Chain;
+        new_work_save(draft: NewWorkDraft) -> NewWorkDraft;
+        new_work_start(base_rev: i64) -> Chain;
         chain_pause(id: String, why: String) -> Ack, order = id;
         chain_resume(id: String, why: String) -> Ack, order = id;
         /// Wakes a waiting chain's Chair now instead of at its check-back time.
@@ -2490,6 +2496,7 @@ link::contract! {
         project_updated(project: Project);
         /// The project the owner works on, as last stored (ADR-0144). The owner's alone.
         focus_updated(focus: Focus);
+        new_work_updated(draft: NewWorkDraft);
         employee_updated(employee: EmployeeRead);
         mentor_updated(mentor: Mentor);
         help_updated(help: Help);

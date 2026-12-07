@@ -54,6 +54,7 @@ pub mod landings;
 pub mod lifecycle;
 pub mod live;
 pub mod mailbox;
+pub mod new_work;
 pub mod notify;
 pub mod outbox;
 pub mod outside_decisions;

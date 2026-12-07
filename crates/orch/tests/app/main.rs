@@ -13,6 +13,7 @@ mod hire_choice_tests;
 mod inbox_prior_tests;
 mod judge_tests;
 mod memory_tests;
+mod new_work_tests;
 mod page_fault_tests;
 mod permission_tests;
 mod screen_tests;

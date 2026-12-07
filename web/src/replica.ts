@@ -29,6 +29,8 @@ const COULD_NOT: Record<What, string> = {
   readArchived: 'Could not load the archived chains',
   readRepos: 'Could not load the repositories',
   saveDraft: 'Your words were not saved',
+  saveNewWork: 'The New work draft was not saved',
+  startNewWork: 'Could not start the chain',
   deleteDraft: 'Could not delete the draft',
 };
 

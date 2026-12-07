@@ -203,6 +203,10 @@ impl chains::Notifier for Watched {
         self.inner.project_updated(p);
     }
 
+    fn new_work_updated(&self, draft: &model::NewWorkDraft) {
+        self.inner.new_work_updated(draft);
+    }
+
     fn focus_updated(&self, f: &model::Focus) {
         self.inner.focus_updated(f);
     }

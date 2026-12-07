@@ -80,6 +80,10 @@ async fn a_rounds_pick_lands_and_the_other_attempt_never_does() {
     let clone = dir.path().join("repos").join(HOST).join(PROJECT);
     std::fs::create_dir_all(clone.parent().unwrap()).unwrap();
     sh(dir.path(), &["clone", "-q", &s(&origin), &s(&clone)]);
+    // The fake forge owns its gates; the host's personal hook policy is outside this fixture.
+    let hooks = dir.path().join("hooks");
+    std::fs::create_dir(&hooks).unwrap();
+    sh(&clone, &["config", "core.hooksPath", &s(&hooks)]);
 
     let forge = Arc::new(FakeForge::default());
     forge.backed_by(&s(&origin));

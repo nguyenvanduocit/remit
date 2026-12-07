@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Replace /Users/YOU/remit, /Users/YOU and YOUR_UID, then bootstrap in that user's gui domain.
+     Keep this separately installed, verified watchdog binary independent of server binary replacement. -->
+<plist version="1.0"><dict>
+  <key>Label</key><string>remit-watchdog</string>
+  <key>ProgramArguments</key><array>
+    <string>/Users/YOU/remit/bin/remit-watchdog</string><string>watchdog</string>
+    <string>-addr</string><string>127.0.0.1:4320</string>
+    <string>-service</string><string>gui/YOUR_UID/remit</string>
+    <string>-state</string><string>/Users/YOU/.remit/watchdog.json</string>
+    <string>-maintenance</string><string>/Users/YOU/.remit/maintenance</string>
+  </array>
+  <key>StartInterval</key><integer>10</integer>
+  <key>RunAtLoad</key><true/>
+  <key>ProcessType</key><string>Background</string>
+  <key>StandardOutPath</key><string>/Users/YOU/.remit/watchdog.log</string>
+  <key>StandardErrorPath</key><string>/Users/YOU/.remit/watchdog.log</string>
+</dict></plist>

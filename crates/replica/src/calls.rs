@@ -21,6 +21,9 @@ pub(crate) enum Purpose {
         asker: Asker,
         retry: Option<(String, String, Request)>,
     },
+    NewWorkSave,
+    NewWorkStart,
+    NewWorkLoad,
     Snapshot {
         attempt: u64,
     },

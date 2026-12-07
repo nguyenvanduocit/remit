@@ -4,6 +4,7 @@
 // does not answer fails, saying so. A verify page runs the core's `fake` build in the SharedWorker its tabs share, as the
 // app does (verify/fake.ts, verify/worker.ts); a test runs the same build, read from disk, in the page itself
 // (verify/fakeNode.ts); the rest is here.
+import { emptyNewWork } from './newWorkFixture';
 import { createApi, type Api, type PushArgs } from '../src/core/generated/api.generated';
 import { createCore, createPage, type Binding, type Keeping, type Open } from '../src/core/client';
 import type { Boards, GroupColumn, Snapshot } from '../src/core/generated/types.generated';
@@ -48,7 +49,7 @@ const PUSH_FIELD: { [K in keyof PushArgs]: keyof PushArgs[K] } = {
   chain_updated: 'chain', chain_deleted: 'gone', card_updated: 'card', card_shown: 'shown', edge_added: 'edge',
   decision_added: 'decision', landing_updated: 'landing', repo_updated: 'view', workflow_updated: 'workflow', insight_added: 'insight', assistant_feed_updated: 'feed',
   at_work_updated: 'atWork',
-  draft_updated: 'draft', draft_deleted: 'gone', event_added: 'event', event_updated: 'event',
+  draft_updated: 'draft', new_work_updated: 'draft', draft_deleted: 'gone', event_added: 'event', event_updated: 'event',
   event_deleted: 'gone', event_delta: 'delta', health_updated: 'health', workload_updated: 'workload',
   signal_board_updated: 'board', boards_updated: 'boards', event_read: 'event', event_signal_updated: 'eventSignal', event_signal_deleted: 'gone',
   sensor_updated: 'sensor', sensor_deleted: 'gone', client_key_updated: 'key', client_key_deleted: 'gone',
@@ -258,6 +259,7 @@ export function snapshotOf(seed: Partial<Snapshot>): Snapshot {
   const standing = { cardId: card.id, home: card.home, label: '', tone: 'idle', doing: '', doingTone: 'idle', work: '', warms: false, waiting: [], children: [], with: [], peers: [], branch: { agents: 0, turns: 0, working: false }, asks: [], stopSays: '', remembers: true, rev: 1 } as const;
   return {
     who: { kind: 'owner' },
+    newWork: emptyNewWork(),
     chains: [], inbox: [], standings: [], playbooks: [], agents: [], skills: [], sources: [], capabilities: [], insights: [], events: [], eventSignals: [],
     sensors: [], clientKeys: [], extensions: [], feedback: [], objectives: [], projects: [], focus: { why: '', rev: 0 }, employees: [], mentors: [], mentorStandings: [],
     board: { columns: [], archived: 0, needsYou: 0, waiting: [], rev: 1 },

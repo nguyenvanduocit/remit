@@ -69,11 +69,11 @@ const evidence = computed(() => insights.value.map((decision) => {
         </details>
         <div v-if="chains.length" class="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11.5px] text-mut" data-chains>
           <Icon name="link" :size="11" /><span>Found in</span>
-          <RouterLink v-for="id in chains" :key="id" class="rounded bg-panel3 px-1.5 text-blue-text hover:underline [overflow-wrap:anywhere]" :to="{ name: 'chain', params: { id, tab: 'verification' } }" :data-chain="id">{{ listedChain(id)?.title ?? id }} · Verification</RouterLink>
+          <RouterLink v-for="id in chains" :key="id" class="inline-flex min-h-6 min-w-6 items-center rounded bg-panel3 px-1.5 text-blue-text hover:underline [overflow-wrap:anywhere]" :to="{ name: 'chain', params: { id, tab: 'verification' } }" :data-chain="id">{{ listedChain(id)?.title ?? id }} · Verification</RouterLink>
         </div>
         <div v-if="feedback.length" class="mt-2 flex flex-wrap items-center gap-1.5 text-[11.5px] text-mut" data-related-feedback>
           <span>Feedback from these chains</span>
-          <RouterLink v-for="item in feedback" :key="item.id" class="rounded bg-panel3 px-1.5 text-blue-text hover:underline [overflow-wrap:anywhere]" :to="{ name: 'feedback', params: { id: item.id } }">{{ item.name }} · {{ item.kind }}</RouterLink>
+          <RouterLink v-for="item in feedback" :key="item.id" class="inline-flex min-h-6 min-w-6 items-center rounded bg-panel3 px-1.5 text-blue-text hover:underline [overflow-wrap:anywhere]" :to="{ name: 'feedback', params: { id: item.id } }">{{ item.name }} · {{ item.kind }}</RouterLink>
         </div>
       </li>
     </ol>

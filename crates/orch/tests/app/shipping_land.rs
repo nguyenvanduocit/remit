@@ -62,6 +62,10 @@ pub(crate) async fn chain_seeded(
     let clone = repos.join(HOST).join(PROJECT);
     std::fs::create_dir_all(clone.parent().unwrap()).unwrap();
     sh(dir.path(), &["clone", "-q", &s(&origin), &s(&clone)]);
+    // This fake forge tests Remit's gates; the host's personal pre-push policy is not part of its repository.
+    let hooks = dir.path().join("hooks");
+    std::fs::create_dir(&hooks).unwrap();
+    sh(&clone, &["config", "core.hooksPath", &s(&hooks)]);
 
     let forge = Arc::new(FakeForge::default());
     forge.backed_by(&s(&origin));

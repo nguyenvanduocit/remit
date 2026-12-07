@@ -4,6 +4,7 @@
 // streaming, an agent asking leave and one that failed, chains waiting for the owner (a question, the Engineer
 // asking leave and an item about the whole chain, which waits with the Chair), one waiting
 // to check back, a paused one whose approvals are of an earlier version of its change, a queue of three behind an author chain the owner waits on (the Assistant's credential requests for sources, which only a typed value answers, wait in its Chair: ?at=/chains/author/tree?card=author-chair), finished ones and an archived one with an open MR (on no board, in no badge).
+// ?draftCase=<key> keeps New work across reloads or tabs, ?draftSlow=1 delays saves, ?draftLose=1 holds the first Start reply, and ?draftFailSave=1 or conflict refuses one edit.
 // The Assistant (?assistant=1 opens its panel, e.g. ?at=/chains/busy/tree?assistant=1): a long conversation (?talk=<turns>)
 // with its answer streaming and the owner's next message waiting; ?as=ready has it idle, ?as=failed has a failed turn wait on
 // the owner. Its message and a decision it caused show in the busy chain. Its Decisions panel (?assistantPanel=decisions) is
@@ -25,6 +26,7 @@ import { signedIn } from '../src/session';
 import { dataOf } from '../src/stream';
 import { appRouter } from '../src/router';
 import { fakeServer, snapshotOf } from './fake';
+import { fakeNewWork } from './newWorkFixture';
 import { fakeDrafts } from './fakeDrafts';
 import { capabilities, contextOf, telemetryOf, processesOf } from './contextSeed';
 import { agentStands, boardSeed, itemWait, needs, placed, stands } from './standingSeed';
@@ -213,7 +215,7 @@ const inbox: InboxItem[] = [
   ...credentialItems(now),
   // And two writes that move a rail, which the owner has to let through.
   ...changeItems(now),
-  inboxRecord({ id: 'i4', home: 'arch', cardId: 'arch-chair', kind: 'question', title: 'A question on an archived chain', detail: 'It is on no board.', options: [], status: 'open', createdAt: iso(now - 900 * MIN), rev: 1 }),
+  inboxRecord({ id: 'i4', home: 'arch', cardId: 'arch-chair', kind: 'question', title: 'A question on an archived chain', detail: 'It is on no board.', options: [], ownerOnly: true, status: 'open', createdAt: iso(now - 900 * MIN), rev: 1 }),
 ];
 // ?key=1: what waits is only a credential (ADR-0087), so Needs you, the palette and the title count hold that alone.
 if (params.get('key')) inbox.splice(0, inbox.length, ...inbox.filter((i) => i.kind === 'credential').slice(0, 1));
@@ -274,7 +276,7 @@ const standings: ChainStanding[] = [
   stands('unv', 'Not done · not proven: nobody calls the endpoint', 'notdone', { verification: { label: 'Goal met', tone: 'done' } }),
   ...['done1', 'done2', 'arch'].map((id) => stands(id, id === 'done1' ? 'Done' : 'Not done · ended by you before it was checked', id === 'done1' ? 'done' : 'notdone', { verification: id === 'done1' ? { label: 'Goal met', tone: 'done' } : undefined })),
 ].map((st) => ({ ...st, ...offered(chains.find((c) => c.id === st.chainId)), project: chainProjects[st.chainId] }));
-const ITEMS: Record<string, string[]> = { qc: ['i2'], eng2: ['i3'], 'ask-chair': ['i1', 'i6'], 'ask-eng': ['i5'], 'author-chair': ['i7', 'i8', 'i12', 'i10'] };
+const ITEMS: Record<string, string[]> = { qc: ['i2'], eng2: ['i3'], 'ask-chair': ['i1', 'i6'], 'arch-chair': ['i4'], 'ask-eng': ['i5'], 'author-chair': ['i7', 'i8', 'i12', 'i10'] };
 function agentsOf(c: Chain): AgentStanding[] {
   return placed(c.chairId, cardsOf(c), standsOf(c), c.id === 'busy' ? { rev: 'eng', qc: 'eng' } : {});
 }
@@ -295,6 +297,7 @@ function standsOf(c: Chain): AgentStanding[] {
     if (k.id === 'qc') return own('Needs you', 'needs', 'Approve: Run psql against staging', 'needs');
     if (k.id === 'eng2') return own('Needs you', 'failed', 'Failed: Engineer — migration stopped', 'error');
     if (k.id === 'ask-chair') return own('Needs you', 'failed', 'Failed: Could not remove an old worktree', 'error');
+    if (k.id === 'arch-chair') return own('Needs you', 'needs', 'Asks: A question on an archived chain', 'needs');
     if (k.id === 'ask-eng') return own('Needs you', 'needs', 'Approve: Delete events older than 90 days on staging', 'needs');
     if (k.agent === 'judge' && k.status === 'stopped') {
       const j = judges.find((x) => x.cardId === k.id);
@@ -362,6 +365,10 @@ function moveChain(id: string, status: 'paused' | 'running', why: string) {
   for (const agent of agentsOf(chain)) fake.push('agentStandingUpdated', { ...agent, rev: Date.now() });
   return {};
 }
+const newWork = fakeNewWork(params, (draft) => fake.push('newWorkUpdated', draft));
+const startedDrafts = new Map<number, { chain: Chain; request: string | undefined }>();
+let refuseNewWorkSave = params.get('draftFailSave');
+let refuseNewWorkStart = params.has('draftFailStart');
 const fake = fakeServer({
   focusSet: focus.focusSet,
   seenMark: (subject) => {
@@ -381,6 +388,7 @@ const fake = fakeServer({
   draftSave: drafts.draftSave,
   draftDelete: drafts.draftDelete,
   appSnapshot: async () => (await new Promise((done) => setTimeout(done, Number(params.get('load') ?? 0))), snapshotOf({
+    newWork: await newWork.get(),
     objectives: [], projects: params.get('projects') === '0' ? [] : projectsSeed(now), focus: focus.focus, employees: [], mentors: [], mentorStandings: [],
     // The archived chains are left out, as the server leaves them: chainsArchived reads them.
     chains: chains.filter((c) => !c.archivedAt).map(readOf), inbox, playbooks, capabilities, board, standings: standings.filter((st) => !chains.find((c) => c.id === st.chainId)?.archivedAt),
@@ -516,7 +524,10 @@ const fake = fakeServer({
     if (params.get('fail')) throw new Error('the agent has no session to resume');
     const d = drafts.get(draftId);
     if (!d) throw new Error('this message was sent or deleted already');
+    const history = histories.get(d.home);
+    if (!history) throw new Error('the chain is missing from the fixture');
     const e = ev(d.home, d.cardId!, 'prompt', Date.now(), { by: OWNER, status: 'queued', title: 'Your message', text: `${d.text}` });
+    history.push(e);
     drafts.end([draftId]);
     fake.push('eventAdded', e);
     return e;
@@ -574,10 +585,34 @@ const fake = fakeServer({
     return {};
   },
   chainDelete: async (id) => (fake.push('chainDeleted', { id }), {}),
-  chainCreate: async (input) => {
+  newWorkGet: newWork.get,
+  newWorkSave: (draft) => {
+    if (refuseNewWorkSave && draft.intent.trim()) {
+      const code = refuseNewWorkSave === 'conflict' ? 'CONFLICT' : 'FAILED';
+      refuseNewWorkSave = null;
+      const message = code === 'CONFLICT' ? 'The saved draft has changed' : 'The draft could not be saved this time';
+      throw { code, message };
+    }
+    return newWork.save(draft);
+  },
+  newWorkStart: async (rev) => {
     if (params.get('fail')) throw new Error('the server is busy');
-    calls.push({ chainCreate: input });
-    return newChain(input.intent, input.project);
+    calls.push({ newWorkStart: rev });
+    if (refuseNewWorkStart) {
+      refuseNewWorkStart = false;
+      throw { code: 'FAILED', message: 'The chain could not start this time' };
+    }
+    const request = fake.requests.at(-1);
+    const previous = startedDrafts.get(rev);
+    if (previous) {
+      if (previous.request !== request) throw { code: 'CONFLICT', message: 'That draft was already started' };
+      return previous.chain;
+    }
+    const draft = await newWork.start(rev);
+    const made = newChain(draft.intent, draft.project);
+    startedDrafts.set(rev, { chain: made, request });
+    if (params.has('draftLose')) return new Promise<Chain>(() => {});
+    return made;
   },
   healthCheck: async () => ({ ok: true, error: '', accounts: [accountHealth({ id: 'default', kind: 'machine', ok: true })], checkedAt: iso(Date.now()), unreadable: 0, rev: 2 }),
 });
@@ -638,7 +673,7 @@ createApp(Shell).use(router).provide(apiKey, api).mount('#app');
 // For looking at a lost connection: window.lose() plays the session going under (the core dials again); for looking at a
 // change that arrives while a page is open: window.push(name, arg) is the server pushing it; window.asked lists the calls
 // the page made; window.where() is the app's address (in memory unless ?history is set).
-Object.assign(window, { router, lose: fake.lose, push: fake.push, asked: fake.asked, where: () => router.currentRoute.value.fullPath });
+Object.assign(window, { router, lose: fake.lose, push: fake.push, asked: fake.asked, requests: fake.requests, where: () => router.currentRoute.value.fullPath });
 
 // The busy chain's engineer (or ?to=) keeps writing, as a streaming agent does.
 if (!params.get('still')) {
