@@ -293,8 +293,9 @@ function asksOf(c: Chain, k: Card): Ask[] {
 function standsOf(c: Chain): AgentStanding[] {
   const judges = verificationOf(c).judges;
   return cardsOf(c).map((k) => {
-    const waiting = ITEMS[k.id] ?? [];
+    const waiting = c.status === 'done' ? [] : ITEMS[k.id] ?? [];
     const own = (label: string, tone: AgentTone, doing: string, doingTone: DoingTone) => agentStands(c.id, k.id, label, tone, doing, doingTone, waiting, { asks: asksOf(c, k), remembers: !!k.employee });
+    if (c.unjudged === 'owner') return own('Done', 'done', 'Chain is done', 'done');
     if (k.id === 'qc') return own('Needs you', 'needs', 'Approve: Run psql against staging', 'needs');
     if (k.id === 'eng2') return own('Needs you', 'failed', 'Failed: Engineer — migration stopped', 'error');
     if (k.id === 'ask-chair') return own('Needs you', 'failed', 'Failed: Could not remove an old worktree', 'error');
@@ -347,18 +348,42 @@ const appSubscriptions: SubscriptionLine[] = [
 const feed = assistantFeedSeed(now, Number(params.get('unseen') ?? 2));
 const pushFeed = () => fake.push('assistantFeedUpdated', structuredClone(feed));
 const focus = fakeFocus((f) => fake.push('focusUpdated', f));
-function moveChain(id: string, status: 'paused' | 'running', why: string) {
+function moveChain(id: string, status: 'paused' | 'running' | 'done', reason: string) {
   const index = chains.findIndex((c) => c.id === id);
   if (index < 0) throw new Error(`Chain ${id} is missing from the fixture`);
   const before = chains[index];
-  const action = status === 'paused' ? 'pause' : 'resume';
+  const action = status === 'done' ? 'finish' : status === 'paused' ? 'pause' : 'resume';
   if (!offered(before).asks.includes(action)) throw new Error(`Chain ${id} cannot ${action}`);
-  calls.push(status === 'paused' ? { chainPause: id, why } : { chainResume: id, why });
-  const chain = { ...before, status, rev: before.rev + 1 };
+  const chain = { ...before, status, updatedAt: iso(Date.now()), rev: before.rev + 1 };
+  if (action === 'finish') {
+    calls.push({ chainFinish: id, summary: reason });
+    chain.summary = reason.trim() || 'finished by the owner';
+    chain.unjudged = 'owner';
+    chain.finishing = undefined;
+    for (const card of cardsOf(before)) {
+      const stopped: Card = { ...card, status: 'stopped', updatedAt: chain.updatedAt, rev: card.rev + 1 };
+      stoppedCards.set(card.id, stopped);
+      fake.push('cardUpdated', stopped);
+    }
+    const closed = new Set<string>();
+    for (const [i, item] of inbox.entries()) {
+      if (item.home !== id || item.status !== 'open') continue;
+      inbox[i] = { ...item, status: 'cancelled', rev: item.rev + 1 };
+      closed.add(item.id);
+      fake.push('inboxUpdated', inbox[i]);
+    }
+    const columns = board.columns.map((column) => ({ ...column, chains: column.key === 'finished' ? [id, ...column.chains] : column.chains.filter((chainId) => chainId !== id), items: column.items.filter((itemId) => !closed.has(itemId)) }));
+    const needs = columns.find((column) => column.key === 'needs');
+    board = { ...board, columns, needsYou: (needs?.chains.length ?? 0) + (needs?.items.length ?? 0), waiting: board.waiting.filter((wait) => wait.chainId !== id), rev: board.rev + 1 };
+    fake.push('boardUpdated', board);
+  } else {
+    calls.push(action === 'pause' ? { chainPause: id, why: reason } : { chainResume: id, why: reason });
+  }
   chains[index] = chain;
   const standingIndex = standings.findIndex((st) => st.chainId === id);
-  const standing = stands(id, status === 'paused' ? 'Paused' : 'Running', status, {
-    ...offered(chain), rev: Date.now(), why, project: chainProjects[id], working: status === 'running',
+  const label = status === 'done' ? 'Not done · ended by you before it was checked' : status === 'paused' ? 'Paused' : 'Running';
+  const standing = stands(id, label, status === 'done' ? 'notdone' : status, {
+    ...offered(chain), rev: Date.now(), why: action === 'finish' ? chain.summary : reason, project: chainProjects[id], working: status === 'running',
   });
   if (standingIndex < 0) standings.push(standing);
   else standings[standingIndex] = standing;
@@ -440,6 +465,7 @@ const fake = fakeServer({
   chainGet: async (id) => view(id),
   chainPause: async (id, why) => moveChain(id, 'paused', why),
   chainResume: async (id, why) => moveChain(id, 'running', why),
+  chainFinish: async (id, summary) => moveChain(id, 'done', summary),
   cardStop: async (id, why) => {
     const card = chains.flatMap(cardsOf).find((c) => c.id === id);
     const chain = chains.find((c) => c.id === card?.home);
@@ -554,16 +580,32 @@ const fake = fakeServer({
   repoViews: async () => repoViews(),
   repoGet: async (repo) => repoViews().find((v) => v.repo === repo) ?? { repo, queues: [], releases: [], projects: {} },
   landingDiff: async (landingId) => ({ landingId, from: 'abc', files: [{ path: 'internal/store/store.go', added: 3, removed: 1, diff: '@@ -10,3 +10,6 @@\n func (s *Store) Chain(id string) (Chain, error) {\n-\treturn s.get(id)\n+\tc, err := s.get(id)\n+\tif err != nil {\n+\t\treturn c, fmt.Errorf("chain %s: %w", id, err)\n+\t}\n }\n' }] }),
-  cardPrompt: async (draftId) => {
-    if (params.get('fail')) throw new Error('the agent has no session to resume');
+  cardPrompt: async (draftId, delivery) => {
     const d = drafts.get(draftId);
     if (!d) throw new Error('this message was sent or deleted already');
     const history = histories.get(d.home);
-    if (!history) throw new Error('the chain is missing from the fixture');
-    const e = ev(d.home, d.cardId!, 'prompt', Date.now(), { by: OWNER, status: 'queued', title: 'Your message', text: `${d.text}` });
+    const chain = chains.find((chain) => chain.id === d.home);
+    const to = chain && cardsOf(chain).find((card) => card.id === d.cardId);
+    if (!history || !to) throw new Error('the recipient is missing from the fixture');
+    const at = Date.now();
+    const text = d.text.trim();
+    calls.push({ cardPrompt: { draftId, home: d.home, cardId: to.id, text, delivery } });
+    if (params.get('fail')) throw new Error('the agent has no session to resume');
+    const canSteer = to.status === 'running' && !history.some(({ event }) => event.cardId === to.id && event.status === 'queued');
+    const e = ev(d.home, to.id, 'prompt', at, { by: OWNER, status: 'queued', title: 'Your message', text });
     history.push(e);
     drafts.end([draftId]);
     fake.push('eventAdded', e);
+    if (delivery === 'steer' && canSteer) {
+      const steered: EventRead = { ...e, event: { ...e.event, kind: 'prompt', status: 'steered', rev: e.event.rev + 1 } };
+      history[history.length - 1] = steered;
+      fake.push('eventUpdated', steered);
+    }
+    if (delivery === 'interrupt' && to.status === 'running') {
+      const note = ev(d.home, to.id, 'system', at, { by: OWNER, text: 'The owner interrupted the turn.' });
+      history.push(note);
+      fake.push('eventAdded', note);
+    }
     return e;
   },
   cardPromptWithdraw: (id) => {
