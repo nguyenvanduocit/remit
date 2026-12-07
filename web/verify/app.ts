@@ -556,13 +556,15 @@ const fake = fakeServer({
     return {};
   },
   assistantPrompt: async (draftId, where, delivery) => {
-    calls.push({ assistantPrompt: { draftId, where, delivery } });
     const d = drafts.get(draftId);
     if (!d) throw new Error('this message was sent or deleted already');
     const label = where.page === 'chain' ? `chain ${where.chainId}, its ${where.tab} tab${where.cardId ? `, with agent ${where.cardId} open` : ''}` : `the ${where.page} page`;
     const o = otherOf(d.cardId);
     const to = o ? o.conversation.card : asCard;
-    const e = ev(ASSISTANT, to.id, 'prompt', Date.now(), { by: OWNER, status: to.status === 'running' ? 'queued' : 'delivered', title: 'Your message', text: `${d.text}`, data: { placed: { where, label } } });
+    const { attachments } = d;
+    const text = d.text.trim();
+    calls.push({ assistantPrompt: { draftId, where, delivery, home: d.home, cardId: to.id, text, attachments } });
+    const e = ev(ASSISTANT, to.id, 'prompt', Date.now(), { by: OWNER, status: to.status === 'running' ? 'queued' : 'delivered', title: 'Your message', text, data: { placed: { where, label }, attachments } });
     (o ? o.events : asEvents).push(e);
     if (o && to.name === 'Untitled') {
       o.conversation.card = { ...to, name: d.text.trim().split('\n')[0].slice(0, 60), rev: to.rev + 1 };
@@ -615,10 +617,11 @@ const fake = fakeServer({
     if (!history || !to) throw new Error('the recipient is missing from the fixture');
     const at = Date.now();
     const text = d.text.trim();
-    calls.push({ cardPrompt: { draftId, home: d.home, cardId: to.id, text, delivery } });
+    const { attachments } = d;
+    calls.push({ cardPrompt: { draftId, home: d.home, cardId: to.id, text, delivery, attachments } });
     if (params.get('fail')) throw new Error('the agent has no session to resume');
     const canSteer = to.status === 'running' && !history.some(({ event }) => event.cardId === to.id && event.status === 'queued');
-    const e = ev(d.home, to.id, 'prompt', at, { by: OWNER, status: 'queued', title: 'Your message', text });
+    const e = ev(d.home, to.id, 'prompt', at, { by: OWNER, status: 'queued', title: 'Your message', text, data: { attachments } });
     history.push(e);
     drafts.end([draftId]);
     fake.push('eventAdded', e);
