@@ -17,13 +17,13 @@ export const badgeVariants = cva(
         // Where something stands (statusTone in ui.ts picks one): an outline in the colour of its state. One that opens more
         // (a button) lights up under the pointer.
         quiet: 'border-border bg-secondary text-muted-foreground [button]:hover:bg-muted [button]:hover:text-foreground',
-        info: 'border-info/30 bg-info/10 text-info',
-        success: 'border-success/30 bg-success/10 text-success [a]:hover:border-success',
-        warning: 'border-warning/30 bg-warning/10 text-warning',
-        gate: 'border-sand/30 bg-sand/10 text-sand [button]:hover:bg-sand/20',
-        danger: 'border-destructive/30 bg-destructive/10 text-destructive',
+        info: 'border-cyan-line bg-cyan-bg text-cyan-text',
+        success: 'border-green-line bg-green-bg text-green-text [a]:hover:border-success',
+        warning: 'border-amber-line bg-amber-bg text-warning',
+        gate: 'border-sand-line bg-sand-bg text-sand [button]:hover:bg-amber-bg2',
+        danger: 'border-red-line bg-red-bg text-red-text',
         // an agent something waits on the owner with (standing's `needs` tone), as its drawer's header and its lane mark it
-        needs: 'border-orange/30 bg-orange-tint text-orange-text',
+        needs: 'border-orange-line bg-orange-bg text-orange-text',
         // Who acted (ActorTag), where it matters that it was not an agent: the owner in ink, as people are, the Assistant in
         // its violet (ADR-0090).
         owner: 'border-line2 bg-panel3 text-text',

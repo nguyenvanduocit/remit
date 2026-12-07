@@ -27,7 +27,7 @@ const Heading = useHeadingTag();
       <Tabs class="-mb-0.5 max-w-full min-w-0 overflow-x-auto pb-0.5" :model-value="tab" @update:model-value="tab = String($event)">
         <TabsList variant="line" class="h-10 gap-4"><slot name="tabs" /></TabsList>
       </Tabs>
-      <div v-if="$slots.aside" class="flex min-w-0 flex-1 justify-end gap-2"><slot name="aside" /></div>
+      <div v-if="$slots.aside" class="ml-auto flex shrink-0 justify-end gap-2"><slot name="aside" /></div>
     </div>
   </div>
 </template>

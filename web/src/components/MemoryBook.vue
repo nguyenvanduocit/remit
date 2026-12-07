@@ -137,8 +137,8 @@ const forget = (m: Memory) => sayToAssistant(`Forget memory ${m.id} of ${props.w
       <Tabs v-model="view" class="gap-2">
         <div ref="bar" class="bar sticky top-0 z-10" data-memory-bar>
           <div class="flex flex-wrap items-center gap-2 pb-2" :class="surface === 'panel' ? 'bg-panel' : 'bg-bg2'">
-            <TabsList :aria-label="`What ${who} remembers`" class="max-w-full">
-              <TabsTrigger v-for="t in tabs" :key="t.value" :value="t.value" class="px-2.5" :data-memory-tab="t.value">
+            <TabsList :aria-label="`What ${who} remembers`" class="max-w-full flex-wrap justify-start group-data-horizontal/tabs:h-auto">
+              <TabsTrigger v-for="t in tabs" :key="t.value" :value="t.value" class="min-h-7 flex-none px-2.5" :data-memory-tab="t.value">
                 {{ t.label }}<Badge variant="quiet" size="count" class="tabular-nums">{{ t.count }}</Badge>
               </TabsTrigger>
             </TabsList>

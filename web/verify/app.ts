@@ -37,7 +37,7 @@ import { eventsSeed, listed } from './eventsSeed';
 import { verificationSeed } from './verificationSeed';
 import { agentsSeed, changeItems, changesSeed, credentialItems, givenOf, skillFileSeed, skillsSeed, toolsSeed } from './librarySeed';
 import { ASSISTANT, ASSISTANT_CARD, assistantCard, assistantError, assistantEvents, assistantFeedSeed, assistantStanding, assistantView, otherConversations } from './assistantSeed';
-import type { Actor, AgentStanding, AgentTone, Ask, Card, Chain, Change, ChainStanding, ChainView, CheckBack, DecisionRead, DoingTone, Edge, EventKind, EventRead, InboxItem, Landing, LandingState, Playbook, RepoView, SubscriptionLine, ToolSource, Verification } from '../src/core/generated/types.generated';
+import type { Actor, AgentStanding, AgentTone, Ask, Card, Chain, Change, ChainStanding, ChainView, CheckBack, DecisionRead, DoingTone, Edge, EventKind, EventRead, InboxItem, Landing, LandingState, Memory, Playbook, RepoView, SubscriptionLine, ToolSource, Verification } from '../src/core/generated/types.generated';
 import { accountHealth, subscriptionLine, actorOf, cardRecord, chainRead, chainRecord, changeRecord, decisionRead, decisionRecord, inboxRecord, landingRead, landingRecord, optionOf, permissionAsk, playbookRecord, repoRecord, seedEvent, seedRecord, type EventSeed } from './records';
 import { signalSourcesSeed } from './signalSourcesSeed';
 import { chainProjects, fakeFocus, projectChangesSeed, projectsSeed } from './projectsSeed';
@@ -130,7 +130,7 @@ function seededCards(c: Chain): Card[] {
     { content: 'Find where zones lose their group', priority: 'high', status: 'completed' },
     { content: 'Backfill the missing groups', priority: 'high', status: 'in_progress' },
     { content: 'Have QC verify the counts', priority: 'medium', status: 'pending' },
-  ] });
+  ], employee: c.id === 'busy' ? 'storefront-chair' : '' });
   const eng = card(c.id, `${c.id}-eng`, 'engineer', 'Engineer', { createdAt: iso(now - 80 * MIN), status: c.status === 'done' ? 'stopped' : c.id === 'ask' ? 'permission' : 'idle', output: 'done' });
   // Remit's checks of a finish: goal judges, cards outside the team. The finished chain was refused once, then passed;
   // the Playbook author chain was refused and its Chair is back at work.
@@ -294,7 +294,7 @@ function standsOf(c: Chain): AgentStanding[] {
   const judges = verificationOf(c).judges;
   return cardsOf(c).map((k) => {
     const waiting = ITEMS[k.id] ?? [];
-    const own = (label: string, tone: AgentTone, doing: string, doingTone: DoingTone) => agentStands(c.id, k.id, label, tone, doing, doingTone, waiting, { asks: asksOf(c, k) });
+    const own = (label: string, tone: AgentTone, doing: string, doingTone: DoingTone) => agentStands(c.id, k.id, label, tone, doing, doingTone, waiting, { asks: asksOf(c, k), remembers: !!k.employee });
     if (k.id === 'qc') return own('Needs you', 'needs', 'Approve: Run psql against staging', 'needs');
     if (k.id === 'eng2') return own('Needs you', 'failed', 'Failed: Engineer — migration stopped', 'error');
     if (k.id === 'ask-chair') return own('Needs you', 'failed', 'Failed: Could not remove an old worktree', 'error');
@@ -371,8 +371,27 @@ const newWork = fakeNewWork(params, (draft) => fake.push('newWorkUpdated', draft
 const startedDrafts = new Map<number, { chain: Chain; request: string | undefined }>();
 let refuseNewWorkSave = params.get('draftFailSave');
 let refuseNewWorkStart = params.has('draftFailStart');
+function remembered(holder: string, title: string, body: string): Memory {
+  return {
+    id: `memory-${holder}`, holder, template: '', project: '', work: '', chain: '', card: '',
+    kind: 'lesson', scope: 'own', trust: 'confirmed', status: 'active', title, body, evidence: '',
+    source: '', sourceLabel: '', teacher: '', about: [], links: [], supersededBy: '', retaught: [],
+    recalled: 0, lastRecalledAt: null, helped: 0, misled: 0, createdAt: iso(now - 60 * MIN),
+    updatedAt: iso(now - 60 * MIN), endedAt: null, endedWhy: '',
+  };
+}
+
 const fake = fakeServer({
   focusSet: focus.focusSet,
+  cardMemory: async (id) => {
+    if (id === 'busy-chair') return {
+      memories: [remembered('storefront-chair', 'Verify the zone count after backfill', 'Ask QC to compare the counts after migration and confirm that every zone has a group.')], teachings: [],
+    };
+    if (id === ASSISTANT_CARD || otherOf(id)) return {
+      memories: [remembered(ASSISTANT, 'Wait for the zone count before closing work', 'Read the Chair’s verification result before reporting the backfill complete.')], teachings: [],
+    };
+    throw new Error(`card ${id} has no memory`);
+  },
   seenMark: (subject) => {
     calls.push(['seenMark', subject]);
     if (subject.kind === 'assistant_feed') (feed.unseen = 0), pushFeed();
