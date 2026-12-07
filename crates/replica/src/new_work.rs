@@ -11,6 +11,9 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use wire::app::client;
 
+#[cfg(test)]
+mod tests;
+
 #[derive(Debug)]
 struct Saving {
     draft: NewWorkDraft,
@@ -47,11 +50,13 @@ impl Problem {
     fn reloads(&self) -> bool {
         matches!(self.failure().code, ErrorCode::Conflict | ErrorCode::Ended)
     }
-    fn retries(&self, tab: Tab) -> bool {
+    fn retries(&self, tab: Tab, edited: Option<&NewWorkDraft>) -> bool {
         !self.reloads()
             && match self {
                 Self::Save(_) => true,
-                Self::Start { tab: owner, .. } => *owner == tab,
+                Self::Start { tab: owner, draft, .. } => {
+                    *owner == tab && !edited.unwrap_or(draft).intent.trim().is_empty()
+                }
             }
     }
 }
@@ -91,7 +96,11 @@ impl NewWork {
                     .problem
                     .as_ref()
                     .map_or_else(String::new, |p| p.failure().message.clone()),
-                can_retry: self.reading.is_none() && self.problem.as_ref().is_some_and(|p| p.retries(*tab)),
+                can_retry: self.reading.is_none()
+                    && self
+                        .problem
+                        .as_ref()
+                        .is_some_and(|p| p.retries(*tab, self.typed.as_ref())),
                 can_reload: self.problem.is_some()
                     && self.reading.is_none()
                     && self.starting.is_none()
@@ -270,11 +279,20 @@ impl NewWork {
         }
     }
     pub(crate) fn retry(&mut self, tab: Tab, calls: &mut Calls, out: &mut Out) {
-        if self.reading.is_some() || !self.problem.as_ref().is_some_and(|p| p.retries(tab)) {
+        if self.reading.is_some()
+            || !self
+                .problem
+                .as_ref()
+                .is_some_and(|p| p.retries(tab, self.typed.as_ref()))
+        {
             return;
         }
         match self.problem.take() {
             Some(Problem::Save(_)) => self.due = Some(calls.now),
+            Some(Problem::Start { tab, .. }) if self.typed.is_some() => {
+                self.start(tab, calls, out);
+                return;
+            }
             Some(Problem::Start { tab, draft, .. }) => self.starting = Some(Starting::Saving { tab, draft }),
             None => {}
         }
