@@ -15,7 +15,7 @@ const left = computed(() => (share.value >= 0.8 ? ` · ${tokens(props.size - pro
 </script>
 
 <template>
-  <div v-if="size > 0" class="@container flex min-w-0 flex-1 justify-end">
+  <div v-if="size > 0" class="@container flex min-w-12 flex-1 justify-end">
     <Tip :text="`Context: ${tokens(used)} / ${tokens(size)} tokens${left} · what fills it`">
       <button type="button" class="meter" :class="{ warn: share >= 0.8 }" :aria-label="`Context ${tokens(used)} of ${tokens(size)}`" @click="$emit('show')">
         <span class="hidden text-[11px] text-mut @[176px]:inline"><b class="font-semibold text-text2">{{ tokens(used) }}</b>/{{ tokens(size) }}</span>

@@ -68,10 +68,14 @@ const main = ref<HTMLElement>();
 const { width: mainWidth } = useElementSize(main);
 const assistantContent = ref<HTMLElement>();
 const frame = ref<HTMLElement>();
+const workspace = ref<HTMLElement>();
+const { width: workspaceWidth } = useElementSize(workspace);
 const { open: creating, close: closeNew } = useNewChain();
 const { open: assisting, show: showAssistant, toggle: toggleAssistant } = useAssistant();
-const showsAssistant = computed(() => assisting.value && !!assistant.view);
 const { compact: compactViewport, open: contextShown, toggle: toggleContext } = useWorkContext();
+const assistantPane = { ...assistantColumn, defaultSize: 300, minSize: 280, maxSize: 360 };
+// The splitter resolves its pixel constraints when the second pane registers. The navigator's initial layout must be measured first.
+const showsAssistant = computed(() => assisting.value && !!assistant.view && (compactViewport.value || workspaceWidth.value > DETAILS_MIN_WIDTH + assistantPane.minSize));
 const assistantOnly = computed(() => compactViewport.value && showsAssistant.value);
 const navigatorOnly = computed(() => single.value && (route.query.nav === '1' || (route.name === 'chain' && route.query.list === '1')));
 const navigatorVisible = computed(() => single.value ? navigatorOnly.value : !compactViewport.value || route.query.nav !== '0');
@@ -169,21 +173,23 @@ useWaitNotifications();
           </TopBar>
           <ConnectionBanner />
           <HealthBar />
-          <ResizablePanelGroup direction="horizontal" :auto-save-id="compactViewport ? undefined : 'shell'" class="min-h-0 flex-1">
-            <ResizablePanel v-show="!assistantOnly" id="shell-view" :order="1" class="flex" size-unit="px" :min-size="single ? 0 : DETAILS_MIN_WIDTH">
-              <main :id="assistantOnly ? undefined : 'main'" ref="main" tabindex="-1" class="flex min-h-0 min-w-0 flex-1 flex-col outline-none" :aria-busy="catalog.loaded ? undefined : true">
-                <RouterView v-if="catalog.loaded" />
-                <PageBody v-else><EmptyState class="flex items-center gap-2"><Spinner :size="12" />Loading…</EmptyState></PageBody>
-              </main>
-            </ResizablePanel>
-            <template v-if="showsAssistant">
-              <ResizableHandle v-if="!assistantOnly" aria-label="Resize the Assistant" />
-              <ResizablePanel id="shell-assistant" :order="2" class="flex" :class="{ 'basis-full!': assistantOnly }" v-bind="assistantOnly ? {} : { ...assistantColumn, defaultSize: 300, minSize: 280, maxSize: 360 }">
-                <main v-if="assistantOnly" id="main" ref="assistantContent" tabindex="-1" class="flex min-w-0 flex-1" aria-label="Assistant"><AssistantPanel :view="assistant.view!" /></main>
-                <AssistantPanel v-else :view="assistant.view!" />
+          <div ref="workspace" class="flex min-h-0 min-w-0 flex-1">
+            <ResizablePanelGroup direction="horizontal" :auto-save-id="compactViewport ? undefined : 'shell'" class="min-h-0 flex-1">
+              <ResizablePanel v-show="!assistantOnly" id="shell-view" :order="1" class="flex" size-unit="px" :min-size="single ? 0 : DETAILS_MIN_WIDTH">
+                <main :id="assistantOnly ? undefined : 'main'" ref="main" tabindex="-1" class="flex min-h-0 min-w-0 flex-1 flex-col outline-none" :aria-busy="catalog.loaded ? undefined : true">
+                  <RouterView v-if="catalog.loaded" />
+                  <PageBody v-else><EmptyState class="flex items-center gap-2"><Spinner :size="12" />Loading…</EmptyState></PageBody>
+                </main>
               </ResizablePanel>
-            </template>
-          </ResizablePanelGroup>
+              <template v-if="showsAssistant">
+                <ResizableHandle v-if="!assistantOnly" aria-label="Resize the Assistant" />
+                <ResizablePanel id="shell-assistant" :order="2" class="flex" :class="{ 'basis-full!': assistantOnly }" v-bind="assistantOnly ? {} : assistantPane">
+                  <main v-if="assistantOnly" id="main" ref="assistantContent" tabindex="-1" class="flex min-w-0 flex-1" aria-label="Assistant"><AssistantPanel :view="assistant.view!" /></main>
+                  <AssistantPanel v-else :view="assistant.view!" />
+                </ResizablePanel>
+              </template>
+            </ResizablePanelGroup>
+          </div>
           <nav v-if="single && onChain" class="flex shrink-0 items-center justify-around gap-1 border-t border-line bg-bg2 px-1" aria-label="Workspace panes">
             <Button variant="ghost" class="min-h-10 px-2" @click="showNavigator">Work</Button>
             <Button variant="ghost" class="min-h-10 px-2" :aria-pressed="!assistantOnly && route.query.context !== '1' && !!route.query.card && route.query.workview !== 'tab'" @click="showAgent">Agent</Button>
