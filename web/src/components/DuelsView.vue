@@ -80,7 +80,7 @@ const askToResume = (w: WorkDuels) => sayToAssistant(`Duels of ${w.work} are pau
           <h2 class="section-label flex items-center gap-[7px] px-1.5 pt-1 pb-2.5">
             <Icon class="text-blue-mark" name="scale" :size="12" />
             <Tip :text="w.work" when-clipped><span class="min-w-0 truncate">{{ w.work }}</span></Tip>
-            <Badge variant="quiet" size="count" class="ml-auto tracking-normal" data-count>
+            <Badge variant="quiet" size="count" class="relative ml-auto tracking-normal" data-count>
               <span aria-hidden="true">{{ w.ratings.length }}</span><span class="sr-only">{{ plural(w.ratings.length, 'lineage') }}</span>
             </Badge>
           </h2>
