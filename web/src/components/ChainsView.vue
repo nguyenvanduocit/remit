@@ -105,7 +105,7 @@ function showPanel(panel: string) {
       <template v-if="viewingAgent && selectedCard" #identity>
         <div class="flex min-w-0 items-center gap-2">
           <AgentBadge :agent="selectedCard.agent" :size="28" />
-          <h2 class="min-w-0 truncate text-panel-title font-semibold">{{ agentName(selectedCard) }}</h2>
+          <h2 class="min-w-0 truncate text-panel-title font-semibold" tabindex="-1" data-pane-focus>{{ agentName(selectedCard) }}</h2>
           <AgentStandingBadge :agent="agentOf(selectedCard.id)" />
         </div>
       </template>
