@@ -12,6 +12,7 @@
 // (?unseen=<n>); Overturn and opening the feed answer as the server would, pushing the feed whole. What the page was asked is in window.calls.
 // ?load=<ms> delays the first snapshot; ?empty=1 shows an empty Board and Signals through the shell. /feedback is the Feedback tab (?quiet=1: none). ?health=bad shows agents that cannot run; ?fail=1 makes the server refuse a message; ?still=1 stops the streaming;
 // ?left=1 adds what a deleted chain left on disk; ?quiet=1 is a first week: no analyst, no insights, few figures on /outcomes; ?title=<ms> is how long a new chain's Chair takes to title it. window.lose() plays a lost connection (the core dials again); window.push(name, arg) plays the server pushing a change, e.g. 'chainUpdated' with a chain finished.
+// ?holdBlankSave=1 pauses the first blank message save until window.releaseBlankSave() resumes it.
 // For measuring: ?events=<n> sizes the busy chain (default 20,000), ?chunks=<n> streams n chunks a second (default one per 700 ms),
 // ?arrive=<ms> has the engineer add a new event that often. ?to=<card> has another agent of the busy chain do the writing
 // and the arriving, e.g. ?to=qc, which asks leave.
@@ -38,7 +39,7 @@ import { eventsSeed, listed } from './eventsSeed';
 import { verificationSeed } from './verificationSeed';
 import { agentsSeed, changeItems, changesSeed, credentialItems, givenOf, skillFileSeed, skillsSeed, toolsSeed } from './librarySeed';
 import { ASSISTANT, ASSISTANT_CARD, assistantCard, assistantError, assistantEvents, assistantFeedSeed, assistantStanding, assistantView, otherConversations } from './assistantSeed';
-import type { Actor, AgentStanding, AgentTone, Ask, AtWork, Card, Chain, Change, ChainStanding, ChainView, CheckBack, DecisionRead, DoingTone, Edge, EventKind, EventRead, InboxItem, Landing, LandingState, Memory, Playbook, RepoView, Seat, SubscriptionLine, ToolSource, Verification } from '../src/core/generated/types.generated';
+import type { Actor, AgentStanding, AgentTone, Ask, AtWork, Attachment, Card, Chain, Change, ChainStanding, ChainView, CheckBack, DecisionRead, DoingTone, Edge, EventKind, EventRead, InboxItem, Landing, LandingState, Memory, Playbook, RepoView, Seat, SubscriptionLine, ToolSource, Verification } from '../src/core/generated/types.generated';
 import { accountHealth, subscriptionLine, actorOf, cardRecord, chainRead, chainRecord, changeRecord, decisionRead, decisionRecord, inboxRecord, landingRead, landingRecord, optionOf, permissionAsk, playbookRecord, repoRecord, seedEvent, seedRecord, type EventSeed } from './records';
 import { signalSourcesSeed } from './signalSourcesSeed';
 import { chainProjects, fakeFocus, projectChangesSeed, projectsSeed } from './projectsSeed';
@@ -359,6 +360,16 @@ const view = (id: string): ChainView => {
 };
 // The owner's drafts (a message half written in a composer) outlive a reload of the page and show in its other tabs.
 const drafts = fakeDrafts('app', (name, arg) => fake.push(name as never, arg as never));
+const attachmentData = new Map<string, Attachment>();
+let holdBlankSave = params.get('holdBlankSave') === '1';
+let resumeBlankSave: (() => void) | undefined;
+
+function draftForPrompt(method: 'assistantPrompt' | 'cardPrompt', draftId: string) {
+  const draft = drafts.get(draftId);
+  if (draft) return draft;
+  calls.push({ endedPrompt: { method, draftId } });
+  throw { code: 'ENDED', message: 'this message was sent or deleted already' };
+}
 // What the chains wait for, as the Signals board lists it.
 const appSubscriptions: SubscriptionLine[] = [
   ...(traceEvent ? [subscriptionLine({ kind: 'event', id: 'sub_trace', title: 'Start the export investigation', key: 'event:gitlab', source: 'event', what: 'Investigate the failing export', state: 'waiting', group: 'coming', control: '' })] : []),
@@ -457,8 +468,22 @@ const fake = fakeServer({
     pushFeed();
     return {};
   },
-  draftSave: drafts.draftSave,
+  draftSave: (draft, baseRev) => {
+    if (!holdBlankSave || draft.text.trim() || draft.attachments.length) return drafts.draftSave(draft, baseRev);
+    holdBlankSave = false;
+    return new Promise<void>((resolve) => { resumeBlankSave = resolve; }).then(() => drafts.draftSave(draft, baseRev));
+  },
   draftDelete: drafts.draftDelete,
+  attachmentPut: (id, home, attachment) => {
+    attachmentData.set(id, attachment);
+    calls.push({ attachmentPut: { id, home, name: attachment.name } });
+    return {};
+  },
+  attachmentGet: (id) => {
+    const attachment = attachmentData.get(id);
+    if (!attachment) throw new Error('This attachment is not in the fixture');
+    return attachment;
+  },
   duelStandings: async () => structuredClone(empty || params.get('duels') === 'none' ? [] : duelStandings),
   appSnapshot: async () => (await new Promise((done) => setTimeout(done, Number(params.get('load') ?? 0))), snapshotOf({
     newWork: await newWork.get(),
@@ -558,8 +583,7 @@ const fake = fakeServer({
     return {};
   },
   assistantPrompt: async (draftId, where, delivery) => {
-    const d = drafts.get(draftId);
-    if (!d) throw new Error('this message was sent or deleted already');
+    const d = draftForPrompt('assistantPrompt', draftId);
     const label = where.page === 'chain' ? `chain ${where.chainId}, its ${where.tab} tab${where.cardId ? `, with agent ${where.cardId} open` : ''}` : `the ${where.page} page`;
     const o = otherOf(d.cardId);
     const to = o ? o.conversation.card : asCard;
@@ -611,8 +635,7 @@ const fake = fakeServer({
   repoGet: async (repo) => repoViews().find((v) => v.repo === repo) ?? { repo, queues: [], releases: [], projects: {} },
   landingDiff: async (landingId) => ({ landingId, from: 'abc', files: [{ path: 'internal/store/store.go', added: 3, removed: 1, diff: '@@ -10,3 +10,6 @@\n func (s *Store) Chain(id string) (Chain, error) {\n-\treturn s.get(id)\n+\tc, err := s.get(id)\n+\tif err != nil {\n+\t\treturn c, fmt.Errorf("chain %s: %w", id, err)\n+\t}\n }\n' }] }),
   cardPrompt: async (draftId, delivery) => {
-    const d = drafts.get(draftId);
-    if (!d) throw new Error('this message was sent or deleted already');
+    const d = draftForPrompt('cardPrompt', draftId);
     const history = histories.get(d.home);
     const chain = chains.find((chain) => chain.id === d.home);
     const to = chain && cardsOf(chain).find((card) => card.id === d.cardId);
@@ -781,7 +804,15 @@ createApp(Shell).use(router).provide(apiKey, api).mount('#app');
 // For looking at a lost connection: window.lose() plays the session going under (the core dials again); for looking at a
 // change that arrives while a page is open: window.push(name, arg) is the server pushing it; window.asked lists the calls
 // the page made; window.where() is the app's address (in memory unless ?history is set).
-Object.assign(window, { router, lose: fake.lose, push: fake.push, asked: fake.asked, requests: fake.requests, where: () => router.currentRoute.value.fullPath });
+Object.assign(window, {
+  router, lose: fake.lose, push: fake.push, asked: fake.asked, requests: fake.requests, where: () => router.currentRoute.value.fullPath,
+  blankSavePending: () => !!resumeBlankSave,
+  releaseBlankSave: () => {
+    const resume = resumeBlankSave;
+    resumeBlankSave = undefined;
+    resume?.();
+  },
+});
 
 // The busy chain's engineer (or ?to=) keeps writing, as a streaming agent does.
 if (!params.get('still')) {
