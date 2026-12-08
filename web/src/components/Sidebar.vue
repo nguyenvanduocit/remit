@@ -6,8 +6,8 @@
 </script>
 
 <template>
-  <aside class="flex min-w-0 flex-1 flex-col bg-bg2">
-    <div v-if="$slots.head" class="px-1.5 pt-3 pb-2"><slot name="head" /></div>
-    <div class="overflow-auto px-1.5 pb-[18px]" :class="{ 'pt-3': !$slots.head }"><div class="flex flex-col gap-1" data-rows><slot /></div></div>
+  <aside class="flex min-h-0 min-w-0 flex-1 flex-col bg-bg2">
+    <div v-if="$slots.head" class="shrink-0 border-b border-line bg-well px-3 py-2.5"><slot name="head" /></div>
+    <div class="min-h-0 flex-1 overflow-auto px-2.5 pt-2 pb-4"><div class="flex flex-col gap-1" data-rows><slot /></div></div>
   </aside>
 </template>

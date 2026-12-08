@@ -26,22 +26,21 @@ defineProps<{ to: RouteLocationRaw; on: boolean; description?: string }>();
   position: relative;
   isolation: isolate;
   padding: 10px 12px;
-  border: 1px solid transparent;
+  border-bottom: 1px solid var(--line);
   border-radius: 8px;
 }
 .row:hover {
   background: var(--panel);
 }
-/* the chosen row is pressed into the list, as the open card is (ItemCard) */
 .row.sel {
-  background: var(--well);
-  box-shadow: var(--shadow-pressed);
+  background: var(--panel3);
 }
 .link {
   display: block;
   color: inherit;
   text-decoration: none;
 }
+.link:focus-visible { outline-offset: -2px; }
 .link::after {
   content: '';
   position: absolute;
