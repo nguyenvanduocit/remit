@@ -21,6 +21,7 @@ import SignalsFilter from './SignalsFilter.vue';
 import SubscriptionActions from './SubscriptionActions.vue';
 import SubscriptionBadge from './SubscriptionBadge.vue';
 import SubscriptionColumn from './SubscriptionColumn.vue';
+import GroupedBoard from './GroupedBoard.vue';
 import SubscriptionHoldSection from './SubscriptionHoldSection.vue';
 import SubscriptionsSidebar from './SubscriptionsSidebar.vue';
 import SubscriptionKindIcon from './SubscriptionKindIcon.vue';
@@ -71,9 +72,11 @@ const WHEN: Record<SubscriptionKind, string> = { check_back: 'Checks back', watc
 <template>
   <section v-if="!line" class="flex min-h-0 flex-1 flex-col overflow-hidden" data-board>
     <PageTabs group="signals"><template #end><SignalsFilter v-model:query="query" v-model:kinds="kinds" :kind-counts="kindCounts" class="w-[400px] max-w-full" /></template></PageTabs>
-    <div class="grid min-h-0 flex-1 auto-cols-[minmax(240px,1fr)] grid-flow-col gap-2.5 overflow-x-auto px-4 pt-2.5 pb-3.5">
-      <SubscriptionColumn v-for="col in columns" :key="col.key" class="rounded-lg bg-bg2 p-2" :column="col" @more="more(col.key)" />
-    </div>
+    <GroupedBoard :columns="columns">
+      <template #column="{ column: col }">
+        <SubscriptionColumn class="flex-1 rounded-xl border border-line bg-bg2 p-2.5" :column="col" @more="more(col.key)" />
+      </template>
+    </GroupedBoard>
   </section>
   <ListPage v-else name="subscriptions" open :title="line.title" @keydown.esc.capture="onEsc">
     <template #tabs><PageTabs group="signals" /></template>

@@ -5,6 +5,7 @@ import type { Area } from '../router';
 import AuthoringChains from './AuthoringChains.vue';
 import CrewColumn from './CrewColumn.vue';
 import CrewSidebar from './CrewSidebar.vue';
+import GroupedBoard from './GroupedBoard.vue';
 import ListPage from './ListPage.vue';
 import PageTabs from './PageTabs.vue';
 import SearchBox from './SearchBox.vue';
@@ -40,13 +41,13 @@ const onEsc = (e: KeyboardEvent) => {
       </template>
     </PageTabs>
     <div v-if="!total" class="flex min-h-0 min-w-0 flex-1 flex-col"><slot name="empty" /></div>
-    <template v-else>
-      <div class="grid min-h-0 flex-1 auto-cols-[minmax(240px,1fr)] grid-flow-col gap-2.5 overflow-x-auto px-4 pt-2.5 pb-3.5">
-        <CrewColumn v-for="col in columns" :key="col.key" class="rounded-lg bg-bg2 p-2" :column="col" :key-of="board.keyOf" @more="more(col.key)">
+    <GroupedBoard v-else :columns="columns">
+      <template #column="{ column: col }">
+        <CrewColumn class="flex-1 rounded-xl border border-line bg-bg2 p-2.5" :column="col" :key-of="board.keyOf" @more="more(col.key)">
           <template #row="p"><slot name="row" v-bind="p" /></template>
         </CrewColumn>
-      </div>
-    </template>
+      </template>
+    </GroupedBoard>
     <AuthoringChains />
   </section>
   <ListPage v-else :name="name" :open="open" :title="title" :mono="mono" :empty="gone" @keydown.esc.capture="onEsc">

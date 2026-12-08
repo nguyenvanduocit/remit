@@ -10,6 +10,7 @@ import { modelEffort } from '../ui';
 import Ago from './Ago.vue';
 import EmptyPage from './EmptyPage.vue';
 import FeedbackColumn from './FeedbackColumn.vue';
+import GroupedBoard from './GroupedBoard.vue';
 import FeedbackKindIcon from './FeedbackKindIcon.vue';
 import FeedbackSidebar from './FeedbackSidebar.vue';
 import KeyValues from './KeyValues.vue';
@@ -68,9 +69,11 @@ const onEsc = (e: KeyboardEvent) => {
     </EmptyPage>
     </div>
     <template v-else>
-      <div class="grid min-h-0 flex-1 auto-cols-[minmax(240px,1fr)] grid-flow-col gap-2.5 overflow-x-auto px-4 pt-2.5 pb-3.5">
-        <FeedbackColumn v-for="col in columns" :key="col.key" class="rounded-lg bg-bg2 p-2" :column="col" @more="more(col.key)" />
-      </div>
+      <GroupedBoard :columns="columns">
+        <template #column="{ column: col }">
+          <FeedbackColumn class="flex-1 rounded-xl border border-line bg-bg2 p-2.5" :column="col" @more="more(col.key)" />
+        </template>
+      </GroupedBoard>
       <p v-if="catalog.feedback.length >= FEEDBACK_KEPT" class="flex-none px-4 pb-2 text-center text-xs text-faint" data-kept>The newest {{ FEEDBACK_KEPT }} are listed.</p>
     </template>
   </section>
