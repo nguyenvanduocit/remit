@@ -35,7 +35,8 @@ defineProps<{ dir: 'from' | 'to'; who: string; label: string; kind?: string; at?
   margin: 8px 0;
   padding: 6px 10px;
   border-radius: 8px;
-  background: var(--panel2);
+  border-inline-start: 2px solid var(--blue-line);
+  background: var(--blue-wash);
   font-size: 12px;
 }
 /* The arrow, then who it is with (and the time at the right) over what it is about, in the column under the name. */
@@ -45,6 +46,7 @@ defineProps<{ dir: 'from' | 'to'; who: string; label: string; kind?: string; at?
   align-items: center;
   gap: 2px 8px;
 }
+.agent-msg[data-dir="to"] { border-inline-start-color: var(--cyan-line); }
 .head {
   display: flex;
   min-width: 0;

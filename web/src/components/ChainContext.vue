@@ -25,24 +25,24 @@ const panels = [
 
 <template>
   <aside id="chain-context" class="flex min-h-0 min-w-0 flex-col border-l border-line bg-bg2" aria-label="Work context" @keydown.esc.stop="$emit('close')">
-    <header class="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-2.5">
+    <header class="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-well px-4 py-2.5">
       <h2 class="text-panel-title font-semibold">Work context</h2>
       <Button variant="ghost" size="icon-sm" aria-label="Close work context" data-pane-focus @click="$emit('close')"><Icon name="x" :size="14" /></Button>
     </header>
     <div class="min-h-0 flex-1 overflow-auto px-4">
       <section v-if="chain.goal" class="grid gap-2 border-b border-line py-4">
         <h3 class="text-sm font-semibold">Goal</h3>
-        <p class="text-sm text-text2 [overflow-wrap:anywhere]">{{ chain.goal }}</p>
+        <p class="rounded-lg border border-line bg-panel px-3 py-2 text-sm text-text2 [overflow-wrap:anywhere]">{{ chain.goal }}</p>
       </section>
       <section class="grid gap-2 border-b border-line py-4">
         <h3 class="text-sm font-semibold">Agents <span class="text-xs text-mut">{{ view.cards.length }}</span></h3>
         <ul v-if="view.cards.length" class="grid grid-cols-[minmax(0,1fr)] gap-1">
           <li v-for="card in view.cards" :key="card.id" class="min-w-0">
-            <button type="button" class="grid min-h-10 w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-panel2 aria-pressed:bg-panel3"
+            <button type="button" class="grid min-h-10 w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-panel2 aria-pressed:bg-panel3"
               :aria-pressed="card.id === selected?.id" @click="$emit('select', card.id)">
               <AgentBadge :agent="card.agent" :size="24" />
-              <span class="truncate font-medium" :title="agentName(card)">{{ agentName(card) }}</span>
-              <AgentStandingBadge class="max-w-28 shrink-0 truncate" :agent="agentOf(card.id)" />
+              <span class="break-words font-medium">{{ agentName(card) }}</span>
+              <AgentStandingBadge class="col-start-2 w-fit max-w-full" :agent="agentOf(card.id)" />
             </button>
           </li>
         </ul>

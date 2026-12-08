@@ -63,7 +63,7 @@ function chainLink(id: string) {
 
 <template>
   <aside id="workspace-navigation" class="flex min-h-0 min-w-0 flex-1 flex-col border-r border-line bg-bg2" aria-label="Workspace navigation" @keydown="moveThroughWork">
-    <header class="flex min-h-16 items-center gap-2 border-b border-line p-3">
+    <header class="flex min-h-16 items-center gap-2 border-b border-line bg-well p-3">
       <ProjectFilter workspace />
       <Button v-if="narrow" variant="ghost" size="icon-sm" aria-label="Close workspace navigation" data-pane-focus @click="$emit('close')"><Icon name="x" /></Button>
     </header>
@@ -94,7 +94,7 @@ function chainLink(id: string) {
         <Button variant="ghost" size="sm" :disabled="!!session.blocked" @click="newWork()"><Icon name="plus" :size="13" />New</Button>
       </div>
       <div class="min-h-0 flex-1 overflow-auto px-2 pb-3">
-        <ul ref="workLinks" class="grid grid-cols-[minmax(0,1fr)] gap-1.5" aria-label="Chains">
+        <ul ref="workLinks" class="grid grid-cols-[minmax(0,1fr)] gap-0.5 pt-0.5" aria-label="Chains">
           <li v-for="chain in work" :key="chain.id" class="min-w-0">
             <RouterLink class="work-link" :to="chainLink(chain.id)" :aria-current="route.params.id === chain.id && route.name === 'chain' ? 'page' : undefined">
               <strong class="line-clamp-2 text-sm font-semibold [overflow-wrap:anywhere]">{{ chain.title }}</strong>
@@ -139,6 +139,11 @@ function chainLink(id: string) {
   padding: 8px 10px;
 }
 .page-link { grid-template-columns: 1fr auto; }
-.work-link { grid-template-columns: minmax(0, 1fr); color: var(--text); }
+.work-link {
+  grid-template-columns: minmax(0, 1fr);
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+}
+.work-link:focus-visible { outline-offset: -2px; }
 .section-link:hover, .page-link:hover, .work-link:hover { background: var(--panel2); }
 </style>

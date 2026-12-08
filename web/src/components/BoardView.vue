@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useEventListener, useResizeObserver } from '@vueuse/core';
 import { useRoute } from 'vue-router';
 import { useBoard } from '../board';
-import { defaultTab, useNewChain } from '../nav';
+import { defaultTab, useNewChain, useQueryRef } from '../nav';
 import { catalog, projectOf, standingOf } from '../catalog';
 import { session } from '../session';
 import BoardColumn from './BoardColumn.vue';
@@ -32,7 +32,10 @@ const { columns, query, more } = useBoard(() => true);
 const { show: startWork } = useNewChain();
 const route = useRoute();
 const allWork = computed(() => route.query.list === '1');
-const rows = computed(() => columns.value.flatMap((col) => col.chains));
+const listGroup = useQueryRef<string>('group', '');
+const selectedColumn = computed(() => columns.value.find((col) => col.key === listGroup.value));
+const listColumns = computed(() => selectedColumn.value ? [selectedColumn.value] : columns.value);
+const rows = computed(() => listColumns.value.flatMap((col) => col.chains));
 const agentsByWork = computed(() => {
   const names = new Map<string, Set<string>>();
   for (const seat of catalog.atWork?.seats ?? []) {
@@ -75,13 +78,23 @@ function goTo(i: number) {
   <section class="@container flex min-h-0 flex-1 flex-col overflow-hidden">
     <PageTabs group="work">
       <template #end>
-        <SearchBox v-model="query" size="sm" class="w-[320px] min-w-0 max-w-full" placeholder="Search chains…" label="Search chains" />
-        <Tip v-if="!allWork || rows.length || query" :text="session.blocked ?? 'Start a chain by asking its Chair'">
-          <Button size="sm" class="shrink-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-[640px]:min-h-11" :aria-disabled="!!session.blocked" @click="!session.blocked && startWork()"><Icon name="plus" :size="14" />New work</Button>
-        </Tip>
+        <div class="flex w-full min-w-0 flex-wrap items-center gap-2 py-1.5">
+          <nav class="flex shrink-0 items-center gap-1 rounded-lg bg-well p-1" aria-label="Work layout">
+            <Button as-child size="sm" :variant="allWork ? 'secondary' : 'ghost'">
+              <RouterLink :to="{ query: { ...route.query, list: '1' } }" :aria-current="allWork ? 'page' : undefined">List</RouterLink>
+            </Button>
+            <Button as-child size="sm" :variant="!allWork ? 'secondary' : 'ghost'">
+              <RouterLink :to="{ query: { ...route.query, list: undefined, group: undefined } }" :aria-current="!allWork ? 'page' : undefined">Board</RouterLink>
+            </Button>
+          </nav>
+          <SearchBox v-model="query" size="sm" class="ml-auto w-[320px] min-w-0 max-w-full max-[640px]:order-last max-[640px]:w-full" placeholder="Search chains…" label="Search chains" />
+          <Tip v-if="!allWork || rows.length || query || selectedColumn" :text="session.blocked ?? 'Start a chain by asking its Chair'">
+            <Button size="sm" class="ml-auto shrink-0 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 max-[640px]:min-h-11" :aria-disabled="!!session.blocked" @click="!session.blocked && startWork()"><Icon name="plus" :size="14" />New work</Button>
+          </Tip>
+        </div>
       </template>
     </PageTabs>
-    <EmptyPage v-if="allWork && !rows.length && !query" title="No work yet" icon="list" data-work-list>
+    <EmptyPage v-if="allWork && !rows.length && !query && !selectedColumn" title="No work yet" icon="list" data-work-list>
       <template #what>Tell an agent what you want done.</template>
       <template #actions>
         <Tip :text="session.blocked ?? 'Start a chain by asking its Chair'">
@@ -91,10 +104,17 @@ function goTo(i: number) {
     </EmptyPage>
     <div v-else-if="allWork" class="min-h-0 flex-1 overflow-auto px-pane py-4 max-[640px]:px-pane-narrow" data-work-list>
       <div class="mx-auto max-w-[1160px]">
-        <Table v-if="rows.length" class="table-fixed">
+        <label class="mb-4 inline-flex items-center gap-2 text-sm text-text2">
+          Board column
+          <select v-model="listGroup" class="min-h-9 max-w-full rounded-md border border-line3 bg-panel px-2 text-sm text-text">
+            <option value="">All columns</option>
+            <option v-for="column in columns" :key="column.key" :value="column.key">{{ column.label }}</option>
+          </select>
+        </label>
+        <Table v-if="rows.length" class="work-table table-fixed">
           <TableCaption class="sr-only">All work</TableCaption>
           <TableHeader>
-            <TableRow class="border-line hover:bg-transparent">
+            <TableRow class="border-line bg-panel hover:bg-panel">
               <TableHead scope="col" class="w-[60%] @min-[42rem]:w-[46%]">Work</TableHead>
               <TableHead scope="col" class="w-[40%] @min-[42rem]:w-[22%]">Status</TableHead>
               <TableHead scope="col" class="hidden w-[20%] @min-[42rem]:table-cell">Agents at work</TableHead>
@@ -117,10 +137,10 @@ function goTo(i: number) {
             </TableRow>
           </TableBody>
         </Table>
-        <p v-else class="py-8 text-center text-sm text-mut" role="status">No work matches this search.</p>
+        <p v-else class="py-8 text-center text-sm text-mut" role="status">{{ selectedColumn ? 'No work matches these filters.' : 'No work matches this search.' }}</p>
       </div>
       <div class="mx-auto mt-3 flex max-w-[1040px] flex-wrap gap-2">
-        <Button v-for="column in columns.filter((col) => col.hidden > 0)" :key="column.key" variant="outline" size="sm" @click="more(column.key)">More {{ column.label.toLowerCase() }}</Button>
+        <Button v-for="column in listColumns.filter((col) => col.hidden > 0)" :key="column.key" variant="outline" size="sm" @click="more(column.key)">More {{ column.label.toLowerCase() }}</Button>
       </div>
     </div>
     <template v-else>
@@ -131,7 +151,7 @@ function goTo(i: number) {
       </nav>
       <div class="relative flex min-h-0 flex-1">
         <div ref="strip" class="strip grid min-h-0 flex-1 grid-flow-col gap-gutter overflow-x-auto px-pane max-[640px]:px-pane-narrow pt-2.5 pb-3.5" data-strip>
-          <BoardColumn v-for="col in columns" :key="col.key" class="rounded-lg bg-bg2 p-2" :column="col" @more="more(col.key)" />
+          <BoardColumn v-for="col in columns" :key="col.key" class="lane rounded-xl border border-line bg-bg2 p-2.5" :column="col" @more="more(col.key)" />
         </div>
         <div v-if="before.length" class="cue left-0" data-cue="before">
           <Tip :text="`Out of view: ${names(before)}`"><Button variant="outline" size="icon-sm" :aria-label="`Show the column before: ${before.at(-1)?.label}`" @click="goTo(first - 1)"><Icon name="chevron-left" /></Button></Tip>
@@ -145,6 +165,11 @@ function goTo(i: number) {
 </template>
 
 <style scoped>
+.work-table :deep(th) { height: 2.75rem; font-weight: 600; color: var(--text2); }
+.work-table :deep(th:first-child) { border-top-left-radius: var(--control-radius); }
+.work-table :deep(th:last-child) { border-top-right-radius: var(--control-radius); }
+.lane { background-image: linear-gradient(var(--panel), var(--bg2) 7rem); }
+
 /* As many whole columns as the board's width holds, each at least 300px: the strip's width W holds n when W >= 312n + 28
    (n columns, n - 1 gutters, the strip's padding on both sides). Seven fit, they share the width. */
 .strip {

@@ -26,12 +26,12 @@ const waited = computed(() => (oldest.value ? span(now.value.getTime() - new Dat
 
 <template>
   <section class="@container flex min-h-0 flex-col" :aria-label="column.label">
-    <div class="flex items-center gap-[7px] px-1.5 pt-1 pb-2.5">
+    <div class="flex items-center gap-[7px] px-1.5 pt-1 pb-3">
       <h2 class="flex flex-none items-center gap-icon text-panel-title font-[650]">{{ column.label }}</h2>
       <Tip v-if="oldest" text="How long the oldest has waited. Press n to open the next."><span class="oldest ml-auto flex min-w-0 items-center gap-1 overflow-hidden whitespace-nowrap" data-oldest><Icon class="flex-none" name="clock" :size="11" /><span class="sr-only">oldest</span>{{ waited }} · <Kbd>n</Kbd><span class="@max-[250px]:sr-only">next</span></span></Tip>
       <Badge variant="quiet" size="count" class="flex-none tracking-normal" :class="{ 'ml-auto': !oldest }">{{ column.count }}</Badge><slot name="nav" />
     </div>
-    <div class="flex flex-1 flex-col gap-2 overflow-auto" data-rows>
+    <div class="flex flex-1 flex-col gap-2 overflow-auto px-0.5 pt-0.5" data-rows>
       <InboxCallout v-for="i in column.items" :key="i.id" :item="i" />
       <ChainCard v-for="c in column.chains" :key="c.id" :chain="c" :finished="column.key === 'finished' || column.key === 'archived'" :on="openId === c.id" />
       <ShowMore v-if="column.hidden > 0" @click="$emit('more')">Show {{ column.hidden }} more</ShowMore>

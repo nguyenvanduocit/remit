@@ -11,12 +11,12 @@ from `style.css` by `make gen` (`scripts/design_tokens.sh`) and checked by `make
 ## 1. Visual Theme & Atmosphere
 
 Remit is a working console, not a marketing site. An owner watches a board of cards, a tree of agents and their chains,
-and steps in when an agent needs them. The screen is dense and quiet: a near-black, blue-cool canvas (`#0b0d11`) with
-panels stepped up by luminance (`--bg` → `--panel` → `--panel2` → `--panel3`), hairline borders (`--line #262d3a`) and
+and steps in when an agent needs them. The screen is dense and quiet: a ink-blue canvas (`#161821`) with
+panels stepped up by luminance (`--bg` → `--panel` → `--panel2` → `--panel3`), hairline borders (`--line #363d55`) and
 faint dashed rules between rows (`--rule`). Depth comes from surface steps and half-pixel white rings, not from big
 shadows.
 
-Colour carries meaning, one job per hue (ADR-0090). Blue (`#6aa3ff`) is what the owner can act on: the main button, a
+Colour carries meaning, one job per hue (ADR-0090). Blue (`#8bbcff`) is what the owner can act on: the main button, a
 link, the focus ring. Cyan is work going on that needs no one. The owner himself is ink, not a hue. Every other hue is a
 state, shown in a chip or a badge (an icon or a word on the hue's tint), never as a tinted card or a coloured border.
 Nothing is coloured for decoration.
@@ -39,34 +39,34 @@ ids, keys, values and code. Small uppercase labels (`caps`: 11px, 500, +0.04em, 
 ### Surfaces (darkest to lightest)
 | Token | Value | Role |
 |---|---|---|
-| `--bg` | `#0b0d11` | page canvas, code block fill |
-| `--bg2` | `#0f1218` | sunken areas, sidebars |
-| `--panel` | `#13171e` | cards, columns, drawers (`--card`) |
-| `--panel2` | `#181d26` | popovers, secondary buttons (`--popover`, `--secondary`) |
-| `--panel3` | `#1e2430` | hover / muted fills, `code-chip` (`--muted`, `--accent`) |
-| `--line` | `#262d3a` | borders (`--border`) |
-| `--line2` | `#323b4b` | strong hairlines, the owner's bubble border |
-| `--line3` | `#6c7890` | the edge of a field the owner types into (`--input`), 3:1 on every surface |
-| `--well` | `#08090c` | the pressed surface: the open card, the chosen row (with `--shadow-pressed`) |
-| `--rule` | `#1f2531` | faint dashed rules between rows |
+| `--bg` | `#161821` | page canvas, code block fill |
+| `--bg2` | `#1c1f2b` | sunken areas, sidebars |
+| `--panel` | `#24283a` | cards, columns, drawers (`--card`) |
+| `--panel2` | `#2a3045` | popovers, secondary buttons (`--popover`, `--secondary`) |
+| `--panel3` | `#313854` | hover / muted fills, `code-chip` (`--muted`, `--accent`) |
+| `--line` | `#363d55` | borders (`--border`) |
+| `--line2` | `#495371` | strong hairlines, the owner's bubble border |
+| `--line3` | `#8c98b9` | the edge of a field the owner types into (`--input`), 3:1 on every surface |
+| `--well` | `#12141c` | the pressed surface: the open card, the chosen row (with `--shadow-pressed`) |
+| `--rule` | `#333950` | faint dashed rules between rows |
 
 ### Text
 | Token | Value | Role |
 |---|---|---|
-| `--text` | `#e7eaf0` | primary text (`--foreground`) |
-| `--text2` | `#b7bfcc` | body under a title, code text |
-| `--mut` | `#8993a4` | labels, metadata, `caps` (`--muted-foreground`) |
-| `--faint` | `#838d9e` | timestamps, scrollbar thumb |
+| `--text` | `#f0f2fc` | primary text (`--foreground`) |
+| `--text2` | `#d3d9ef` | body under a title, code text |
+| `--mut` | `#b0bad5` | labels, metadata, `caps` (`--muted-foreground`) |
+| `--faint` | `#a3aecb` | timestamps, scrollbar thumb |
 | `--on-primary` | `#0b1020` | text on a blue fill |
 
 ### Hues and their state roles
 | Hue | Base | Role | Quiet forms |
 |---|---|---|---|
-| Blue | `#6aa3ff` | what the owner can act on: main button, link, focus ring | `-tint` `rgba(0,143,245,.13)`, `-bg #162544`, `-line #2b4776`, `-text #6fb4ff`, `-hi #8fbaff`, `-mark #4d8ff0` |
+| Blue | `#8bbcff` | what the owner can act on: main button, link, focus ring | `-tint` `rgba(0,143,245,.13)`, `-bg #162544`, `-line #2b4776`, `-text #a2c9ff`, `-hi #8fbaff`, `-mark #4d8ff0` |
 | Cyan | `#45c8d8` | at work, needs no one: running, in progress, new (`--info`) | `-tint`, `-bg #0f2226`, `-line #22525a`, `-text #7fdde8` |
 | Green | `#43c38a` | success, done | `-tint`, `-bg #10211a`, `-line #285a43`, `-text #7fdcae` |
 | Amber | `#f0b44c` | warning, waiting | `-bg #1d160b`, `-bg2 #3a2a0e`, `-line #6b5022` |
-| Red | `#f06a6a` | danger, failed (`--destructive`) | `-tint`, `-bg #1d1012`, `-bg2 #2a1212`, `-line #6b2a2a`, `-text #ff9a9a`, `-hi #ffd0d0` |
+| Red | `#ff9292` | danger, failed (`--destructive`) | `-tint`, `-bg #1d1012`, `-bg2 #2a1212`, `-line #6b2a2a`, `-text #ff9a9a`, `-hi #ffd0d0` |
 | Orange | `#f08c3c` | an agent that needs the owner | `-tint`, `-bg #21160d`, `-line #6e4422`, `-text #f3a35c` |
 | Sand | `#e9cf94` | a gate, a Chair's note, decided | `-tint`, `-bg #191710`, `-line #62553a` |
 | Violet | `#a98bff` | the Assistant, QA | `-bg #241d3d`, `-line #4a3a7a`, `-text #c7b6ff` |
@@ -242,10 +242,10 @@ area. The control ruler is 24–36px. The Board’s New work action reaches 44px
 ## 9. Agent Prompt Guide
 
 ### Quick reference
-- Canvas `#0b0d11`, panel `#13171e`, popover `#181d26`, hover `#1e2430`, border `#262d3a`, rule `#1f2531`.
-- Text `#e7eaf0`, body `#b7bfcc`, label `#8993a4`, faint `#838d9e`.
-- Action blue `#6aa3ff` with text `#0b1020` on it; at-work cyan `#45c8d8`; the owner in ink.
-- States: green `#43c38a`, amber `#f0b44c`, red `#f06a6a`, orange `#f08c3c` (needs owner), sand `#e9cf94` (gate),
+- Canvas `#161821`, panel `#24283a`, popover `#2a3045`, hover `#313854`, border `#363d55`, rule `#333950`.
+- Text `#f0f2fc`, body `#d3d9ef`, label `#b0bad5`, faint `#a3aecb`.
+- Action blue `#8bbcff` with text `#0b1020` on it; at-work cyan `#45c8d8`; the owner in ink.
+- States: green `#43c38a`, amber `#f0b44c`, red `#ff9292`, orange `#f08c3c` (needs owner), sand `#e9cf94` (gate),
   violet `#a98bff` (Assistant).
 - Inter Variable 14px/1.5, JetBrains Mono 11.5px, caps labels 11px / 500 / .04em.
 - 8px radius, the control ruler 24/28/32/36, 20px pill badges, 4px grid.
