@@ -309,7 +309,7 @@ impl Drafts {
     pub(crate) fn sent(&mut self, calls: &mut Calls, homes: &mut Homes<'_>, ids: &[Key], went: bool, out: &mut Out) {
         for id in ids {
             if went {
-                self.ended(calls, homes, id, out);
+                let _ = self.ended(calls, homes, id, out);
             }
             self.sending.remove(id);
             if self.typed.contains_key(id) {
@@ -400,7 +400,7 @@ impl Drafts {
         saving: Saving,
         result: Result<Value, Failure>,
         out: &mut Out,
-    ) {
+    ) -> Option<(Key, Key)> {
         let Saving {
             id,
             version,
@@ -408,13 +408,18 @@ impl Drafts {
             deleted,
             removed,
         } = saving;
+        let mut target = None;
         let id = id.as_str();
         let saved = match result {
             Ok(_) if deleted => {
-                if self.typed.contains_key(id) {
-                    homes.drop(id, out);
-                }
                 self.settle_version(id, version, out);
+                if let Some(newer) = self.typed.get_mut(id) {
+                    newer.removed.retain(|id, version| removed.get(id) != Some(version));
+                }
+                let fresh = self.ended(calls, homes, id, out);
+                if !self.sending.contains(id) {
+                    target = fresh;
+                }
                 true
             }
             Ok(json) => match read::<Draft>(&json) {
@@ -428,12 +433,36 @@ impl Drafts {
                     }
                     true
                 }
-                Err(failure) => self.save_failed(calls, homes, id, failure, out),
+                Err(failure) => {
+                    target = self.save_failed(calls, homes, id, failure, out);
+                    false
+                }
             },
-            Err(failure) => self.save_failed(calls, homes, id, failure, out),
+            Err(failure) => {
+                target = self.save_failed(calls, homes, id, failure, out);
+                false
+            }
         };
-        self.saved(send, id, saved);
-        self.next(calls, id, out);
+        if let Some(to) = &target {
+            if let Some(mut turn) = self.turns.remove(id) {
+                if !turn.ops.is_empty() {
+                    self.timers.remove(to);
+                }
+                self.turns.entry(to.clone()).or_default().ops.append(&mut turn.ops);
+            }
+            for waiting in self.waiting.values_mut() {
+                if waiting.left.remove(id) {
+                    waiting.left.insert(to.clone());
+                }
+            }
+            self.saved(send, to, saved);
+            // Another save of the canonical id may already be in flight; its turn stays busy.
+            self.pump(calls, to, out);
+        } else {
+            self.saved(send, id, saved);
+            self.next(calls, id, out);
+        }
+        target.map(|to| (id.to_owned(), to))
     }
 
     /// The deletion the owner's discard asked for was answered.
@@ -470,14 +499,12 @@ impl Drafts {
     /// The server refused words made on a copy another page has saved over since (or a page's first in a box that
     /// holds a draft already), and sent the draft as it is: it is shown, and what is typed goes on from it, keeping the
     /// words of both pages (`joined`), saved after a pause.
-    fn rebase(&mut self, now: Millis, homes: &mut Homes<'_>, id: &str, current: Draft, out: &mut Out) {
+    fn rebase(&mut self, now: Millis, homes: &mut Homes<'_>, id: &str, current: Draft, out: &mut Out) -> Option<Key> {
         if let Ok(record) = serde_json::to_value(&current) {
             homes.put(&current, record, out);
         }
         self.timers.remove(id);
-        let Some(typed) = self.forget_typed(id, out) else {
-            return;
-        };
+        let typed = self.forget_typed(id, out)?;
         let text = joined(&current.text, &typed.draft.text);
         let mut attachments = joined_attachments(&current.attachments, &typed.draft.attachments);
         attachments.retain(|a| !typed.removed.contains_key(&a.id));
@@ -488,7 +515,9 @@ impl Drafts {
             fields.insert("text".to_owned(), Value::String(text));
             fields.insert("attachments".to_owned(), serde_json::json!(attachments));
         }
+        let target = (current.id != id && !self.sending.contains(id)).then_some(current.id);
         self.hold(now, draft, json, current.rev, typed.removed, out);
+        target
     }
 
     fn save_failed(
@@ -498,12 +527,12 @@ impl Drafts {
         id: &str,
         failure: Failure,
         out: &mut Out,
-    ) -> bool {
+    ) -> Option<Key> {
         if failure.code == ErrorCode::Ended {
             // Sent or deleted, here or on another page.
-            self.ended(calls, homes, id, out);
+            let _ = self.ended(calls, homes, id, out);
         } else if let Some(FailureDetail::DraftConflict { current }) = failure.detail_as() {
-            self.rebase(calls.now, homes, id, current, out);
+            return self.rebase(calls.now, homes, id, current, out);
         } else if !calls.live() {
             self.timers.insert(id.to_owned(), calls.now.saturating_add(RETRY));
         } else {
@@ -512,12 +541,12 @@ impl Drafts {
                 failure,
             });
         }
-        false
+        None
     }
 
     /// The server ended the draft (sent, or deleted): it goes from the page, and words typed in it since stay, as a new
     /// draft in the same place.
-    fn ended(&mut self, calls: &mut Calls, homes: &mut Homes<'_>, id: &str, out: &mut Out) {
+    fn ended(&mut self, calls: &mut Calls, homes: &mut Homes<'_>, id: &str, out: &mut Out) -> Option<Key> {
         self.timers.remove(id);
         let left = self.forget_typed(id, out);
         homes.drop(id, out);
@@ -527,6 +556,9 @@ impl Drafts {
             let fresh = calls.request().id;
             let (draft, json) = with_id(left.draft, left.json, &fresh);
             self.hold(calls.now, draft, json, 0, left.removed, out);
+            Some(fresh)
+        } else {
+            None
         }
     }
 

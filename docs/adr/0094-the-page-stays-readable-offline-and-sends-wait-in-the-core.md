@@ -53,6 +53,11 @@ moment; a lost link is one more reason it is not current, not a reason to hide i
   reload, and save answers refresh that kept image. A blank autosave uses the same revision-checked save path:
   the server saves and ends that blank revision in one transaction, notifying deletion. A stale blank save returns
   the current draft for rebase, preserving concurrent attachments; only explicit Discard uses unconditional deletion.
+  When that clear is acknowledged with newer input already queued, the core renews the input under a fresh draft id
+  and moves its save queue and waiting send together. The outbox updates both its draft reference and typed RPC payload,
+  preserving its request, delivery and Assistant context; the existing kept image carries the renewed target through reload.
+  A conflict that supplies a different canonical draft id uses that same transition before Retry. Requests already
+  on the wire keep their captured target; a draft ended elsewhere retains its existing semantics.
   This changes no server schema or attachment ownership.
 - **Replayed once.** A try whose answer never came (the session went) waits for the next session and goes with the same
   request id, so the server, which answers a request id it has seen as it did the first time (`orch::request`), acts once.

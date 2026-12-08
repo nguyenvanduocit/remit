@@ -9,9 +9,26 @@ use wire::app::{Call, FrameKind, decode_answer};
 
 use crate::drafts::Saving;
 use crate::io::Tab;
-use crate::records::Asker;
+use crate::records::{Asker, read};
 use crate::shell::Key;
 use crate::tally::Tally;
+
+/// A call of the contract as the shell wrote it, with the request id the core gives a changing one.
+pub(crate) fn call_of(mut call: Value, request: Option<&Request>) -> Result<Call, Failure> {
+    if let Some(request) = request {
+        let fields = call
+            .as_object_mut()
+            .ok_or_else(|| Failure::new(ErrorCode::InvalidArgument, "a call is an object"))?;
+        let args = fields
+            .entry("args")
+            .or_insert_with(|| Value::Object(serde_json::Map::new()));
+        let args = args
+            .as_object_mut()
+            .ok_or_else(|| Failure::new(ErrorCode::InvalidArgument, "a call's args are an object"))?;
+        args.insert("request".to_owned(), serde_json::json!({ "id": request.id }));
+    }
+    read(&call)
+}
 
 /// What a call was for.
 #[derive(Debug, Clone, PartialEq)]

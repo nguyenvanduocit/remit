@@ -6,10 +6,11 @@
 
 use std::collections::{HashMap, HashSet};
 
-use link::{Failure, Millis, Request};
+use link::{ErrorCode, Failure, Millis, Request};
 use serde_json::Value;
+use wire::app::Call;
 
-use crate::calls::Calls;
+use crate::calls::{Calls, call_of};
 use crate::drafts::Drafts;
 use crate::index::Index;
 use crate::records::{Asker, Out};
@@ -140,6 +141,51 @@ impl Outbox {
         self.show(&id, out);
     }
 
+    /// A save resolved queued input to another live draft id: its pending message follows that draft,
+    /// keeping the request and destination captured when the owner pressed Send.
+    pub(crate) fn retarget_draft(&mut self, from: &str, to: &str, out: &mut Out) -> Vec<(Key, Failure)> {
+        let pending: Vec<Key> = self
+            .entries
+            .iter()
+            .filter(|(_, e)| e.status != PendingStatus::Sent && e.ids.iter().any(|id| id == from))
+            .map(|(id, _)| id.clone())
+            .collect();
+        let mut failed = Vec::new();
+        for id in pending {
+            let Some(entry) = self.entries.get_mut(&id) else {
+                continue;
+            };
+            for draft in &mut entry.ids {
+                if draft == from {
+                    to.clone_into(draft);
+                }
+            }
+            let rebound = call_of(entry.call.clone(), Some(&entry.request)).and_then(|mut call| {
+                match &mut call {
+                    Call::card_prompt { draft_id, .. } | Call::assistant_prompt { draft_id, .. }
+                        if draft_id == from =>
+                    {
+                        to.clone_into(draft_id)
+                    }
+                    _ => {
+                        return Err(Failure::new(
+                            ErrorCode::InvalidArgument,
+                            "the pending call does not send this draft",
+                        ));
+                    }
+                }
+                serde_json::to_value(call)
+                    .map_err(|e| Failure::new(ErrorCode::InternalError, format!("encode message call: {e}")))
+            });
+            match rebound {
+                Ok(call) => entry.call = call,
+                Err(failure) => failed.push((id.clone(), failure)),
+            }
+            self.show(&id, out);
+        }
+        failed
+    }
+
     /// The rows waiting to go, oldest first, now asked of the server: what each sends.
     pub(crate) fn start(&mut self, now: Millis, out: &mut Out) -> Vec<(Key, Vec<Key>)> {
         // A composer has one stored draft. Its next message saves only after the preceding send consumes it.
@@ -167,13 +213,16 @@ impl Outbox {
         started
     }
 
-    /// What a row asks of the server, once its drafts are saved; none for a row taken back meanwhile.
+    /// What an active send asks once its drafts are saved; a row failed or taken back meanwhile cannot dispatch.
     pub(crate) fn going(&self, id: &str) -> Option<Going> {
-        self.entries.get(id).map(|e| Going {
-            ids: e.ids.clone(),
-            call: e.call.clone(),
-            request: e.request.clone(),
-        })
+        self.entries
+            .get(id)
+            .filter(|e| matches!(e.status, PendingStatus::Going | PendingStatus::Slow))
+            .map(|e| Going {
+                ids: e.ids.clone(),
+                call: e.call.clone(),
+                request: e.request.clone(),
+            })
     }
 
     /// The drafts a row sends.

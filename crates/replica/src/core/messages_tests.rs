@@ -366,20 +366,36 @@ fn save_reply(
     result: Result<model::Draft, Failure>,
     while_saving: impl FnOnce(&mut Replica),
 ) -> link::Conn {
+    save_with(core, acceptor, |_, _| result, while_saving)
+}
+
+fn save_with(
+    core: &mut Replica,
+    acceptor: link::Conn,
+    reply: impl FnOnce(DraftInput, i64) -> Result<model::Draft, Failure>,
+    while_saving: impl FnOnce(&mut Replica),
+) -> link::Conn {
     core.calls.now = core.calls.now.saturating_add(crate::drafts::PAUSE);
     core.drafts.tick(&mut core.calls, false, &mut core.out);
     let mut pair = link::memory::Pair::new(core.calls.conn.take().unwrap(), acceptor);
-    let incoming = pair
+    let (incoming, draft, base_rev) = pair
         .acceptor_events
         .iter()
         .find_map(|e| match e {
-            Event::Call { id, method, .. } if method == "draft_save" => Some(*id),
+            Event::Call { id, method, body, .. } if method == "draft_save" => {
+                let Call::draft_save { draft, base_rev, .. } = link::decode_call::<Call>(method, body).unwrap() else {
+                    panic!("draft save")
+                };
+                Some((*id, draft, base_rev))
+            }
             _ => None,
         })
         .expect("a draft save reaches the server");
     while_saving(core);
-    pair.acceptor
-        .reply(incoming, result.map(|draft| link::Payload::encode(&draft).unwrap()));
+    pair.acceptor.reply(
+        incoming,
+        reply(draft, base_rev).map(|draft| link::Payload::encode(&draft).unwrap()),
+    );
     pair.settle();
     let (id, result) = std::mem::take(&mut pair.dialer_events)
         .into_iter()
@@ -570,14 +586,261 @@ fn a_new_attachment_added_while_a_blank_save_ends_the_old_draft_survives() {
         rev: 1,
         ..Default::default()
     };
-    let acceptor = save_reply(&mut core, admitted.acceptor, Ok(saved), |core| add(core, &box_, "d"));
-    let _acceptor = save_reply(
-        &mut core,
-        acceptor,
-        Err(Failure::new(ErrorCode::Ended, "draft was cleared")),
-        |_| {},
-    );
+    let _acceptor = save_reply(&mut core, admitted.acceptor, Ok(saved), |core| add(core, &box_, "d"));
     let latest = core.message_draft(&box_);
     assert_ne!(latest.id, blank.id);
     assert_eq!(latest.attachments, vec![attachment("d")]);
+}
+
+fn dispatch_sends(core: &mut Replica) {
+    loop {
+        let started = core.outbox.start(core.calls.now, &mut core.out);
+        let ready = std::mem::take(&mut core.drafts.ready);
+        if started.is_empty() && ready.is_empty() {
+            break;
+        }
+        for (id, ids) in started {
+            core.drafts.send(&mut core.calls, id, &ids, &mut core.out);
+        }
+        for saved in ready {
+            core.send_ready(saved);
+        }
+    }
+}
+
+#[test]
+fn input_sent_during_a_clear_follows_the_renewed_draft_without_retry() {
+    for target in [
+        MessageTarget::Card {
+            delivery: Delivery::Queue,
+        },
+        MessageTarget::Assistant {
+            r#where: Box::new(model::Where {
+                page: "chain".to_owned(),
+                chain_id: Some("home".to_owned()),
+                card_id: Some("card".to_owned()),
+                ..Default::default()
+            }),
+            delivery: Delivery::Steer,
+        },
+    ] {
+        for text in ["", "Latest words after clearing"] {
+            let admitted = link::memory::Pair::admitted(link::Config::default(), &[wire::app::CAPABILITY], &[]);
+            let mut core = replica();
+            core.calls.conn = Some(admitted.dialer);
+            let box_ = composer_box();
+            add(&mut core, &box_, "a");
+            remove(&mut core, &box_, "a");
+            let blank = core.message_draft(&box_);
+            let saved = model::Draft {
+                id: blank.id.clone(),
+                home: blank.home.clone(),
+                card_id: blank.card_id.clone(),
+                rev: 1,
+                ..Default::default()
+            };
+            let mut request = String::new();
+            let acceptor = save_reply(&mut core, admitted.acceptor, Ok(saved), |core| {
+                add(core, &box_, "d");
+                core.ask(
+                    1,
+                    Ask::SendMessage {
+                        ticket: 77,
+                        r#box: box_.clone(),
+                        text: text.to_owned(),
+                        target: target.clone(),
+                    },
+                );
+                dispatch_sends(core);
+                request = core.outbox.kept(&core.drafts).unwrap().sends[0].request.clone();
+            });
+            let image = core.outbox.kept(&core.drafts).unwrap();
+            assert_eq!(image.sends.len(), 1);
+            let row = &image.sends[0];
+            let renewed: DraftInput = serde_json::from_value(row.typed[0].draft.clone()).unwrap();
+            assert_ne!(
+                renewed.id, blank.id,
+                "clear acknowledgement gives newer input a live id"
+            );
+            assert_eq!(renewed.attachments, vec![attachment("d")]);
+            assert_eq!(renewed.text, text);
+            assert!(
+                row.typed[0].removed_attachments.is_empty(),
+                "the acknowledged removal is complete"
+            );
+            assert_eq!(row.row.drafts, vec![renewed.id.clone()]);
+            assert_eq!(row.request, request);
+            let restored = kept(ask(
+                &mut replica(),
+                Ask::Restore {
+                    kept: serde_json::from_value(json!(image)).unwrap(),
+                },
+            ));
+            assert_eq!(restored.sends[0].request, request);
+            assert_eq!(restored.sends[0].row.drafts, vec![renewed.id.clone()]);
+            assert_eq!(restored.sends[0].call, image.sends[0].call);
+            assert_eq!(restored.sends[0].typed, image.sends[0].typed);
+            let acceptor = save_with(
+                &mut core,
+                acceptor,
+                |draft, base_rev| {
+                    assert_ne!(draft.id, blank.id, "a cleared id must not be saved again");
+                    assert_eq!(base_rev, 0);
+                    assert_eq!(draft, renewed);
+                    Ok(model::Draft {
+                        id: draft.id,
+                        home: draft.home,
+                        card_id: draft.card_id,
+                        text: draft.text,
+                        attachments: draft.attachments,
+                        rev: 1,
+                        ..Default::default()
+                    })
+                },
+                |_| {},
+            );
+            dispatch_sends(&mut core);
+            let pair = link::memory::Pair::new(core.calls.conn.take().unwrap(), acceptor);
+            let prompts: Vec<Call> = pair
+                .acceptor_events
+                .iter()
+                .filter_map(|event| match event {
+                    Event::Call { method, body, .. }
+                        if matches!(method.as_str(), "card_prompt" | "assistant_prompt") =>
+                    {
+                        Some(link::decode_call::<Call>(method, body).unwrap())
+                    }
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(prompts.len(), 1, "the queued input goes once, without an owner Retry");
+            match (&target, &prompts[0]) {
+                (
+                    MessageTarget::Card { delivery: wanted },
+                    Call::card_prompt {
+                        request: sent,
+                        draft_id,
+                        delivery,
+                    },
+                ) => {
+                    assert_eq!(draft_id, &renewed.id);
+                    assert_eq!(sent.id, request);
+                    assert_eq!(delivery, wanted);
+                }
+                (
+                    MessageTarget::Assistant {
+                        r#where: wanted_where,
+                        delivery: wanted,
+                    },
+                    Call::assistant_prompt {
+                        request: sent,
+                        draft_id,
+                        r#where,
+                        delivery,
+                    },
+                ) => {
+                    assert_eq!(draft_id, &renewed.id);
+                    assert_eq!(sent.id, request);
+                    assert_eq!(delivery, wanted);
+                    assert_eq!(r#where, wanted_where.as_ref());
+                }
+                _ => panic!("the destination captured at Send must stay the same"),
+            }
+        }
+    }
+}
+
+#[test]
+fn a_pending_send_follows_the_authoritative_draft_id_after_conflict() {
+    let admitted = link::memory::Pair::admitted(link::Config::default(), &[wire::app::CAPABILITY], &[]);
+    let mut core = replica();
+    core.calls.conn = Some(admitted.dialer);
+    let box_ = composer_box();
+    core.ask(
+        1,
+        Ask::WriteMessage {
+            r#box: box_.clone(),
+            text: "Old plus latest words".to_owned(),
+        },
+    );
+    add(&mut core, &box_, "d");
+    core.ask(
+        1,
+        Ask::SendMessage {
+            ticket: 88,
+            r#box: box_.clone(),
+            text: "Old plus latest words".to_owned(),
+            target: MessageTarget::Card {
+                delivery: Delivery::Queue,
+            },
+        },
+    );
+    dispatch_sends(&mut core);
+    let current = model::Draft {
+        id: "other-page-draft".to_owned(),
+        home: box_.home.clone(),
+        card_id: box_.card_id.clone(),
+        text: "Old".to_owned(),
+        attachments: vec![attachment("c")],
+        rev: 1,
+        ..Default::default()
+    };
+    let failure = Failure::new(ErrorCode::Conflict, "another page opened this draft first")
+        .with_detail(&model::FailureDetail::DraftConflict { current });
+    let acceptor = save_reply(&mut core, admitted.acceptor, Err(failure), |_| {});
+    dispatch_sends(&mut core);
+    let image = core.outbox.kept(&core.drafts).unwrap();
+    let pending = &image.sends[0];
+    assert_eq!(pending.row.drafts, vec!["other-page-draft".to_owned()]);
+    let request = pending.request.clone();
+    core.ask(
+        1,
+        Ask::Resend {
+            id: pending.row.id.clone(),
+        },
+    );
+    dispatch_sends(&mut core);
+    let acceptor = save_with(
+        &mut core,
+        acceptor,
+        |draft, base_rev| {
+            assert_eq!(draft.id, "other-page-draft");
+            assert_eq!(base_rev, 1);
+            assert_eq!(draft.text, "Old plus latest words");
+            assert_eq!(draft.attachments, vec![attachment("c"), attachment("d")]);
+            Ok(model::Draft {
+                id: draft.id,
+                home: draft.home,
+                card_id: draft.card_id,
+                text: draft.text,
+                attachments: draft.attachments,
+                rev: 2,
+                ..Default::default()
+            })
+        },
+        |_| {},
+    );
+    dispatch_sends(&mut core);
+    let pair = link::memory::Pair::new(core.calls.conn.take().unwrap(), acceptor);
+    let calls: Vec<Call> = pair
+        .acceptor_events
+        .iter()
+        .filter_map(|event| match event {
+            Event::Call { method, body, .. } if method == "card_prompt" => {
+                Some(link::decode_call::<Call>(method, body).unwrap())
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(calls.len(), 1);
+    let Call::card_prompt {
+        request: sent,
+        draft_id,
+        ..
+    } = &calls[0]
+    else {
+        panic!("card prompt")
+    };
+    assert_eq!(draft_id, "other-page-draft");
+    assert_eq!(sent.id, request);
 }
