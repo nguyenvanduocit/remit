@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import { useRoute } from 'vue-router';
 import { assistant, assistantStanding } from '../assistant';
 import { useBoard } from '../board';
@@ -35,6 +35,24 @@ const activeSeats = computed(() => {
 });
 const moreWork = computed(() => columns.value.filter((column) => column.key !== 'archived' && column.hidden > 0));
 const assistantCount = computed(() => assistant.feed?.unseen ?? 0);
+const workSearch = useTemplateRef<HTMLElement>('workSearch');
+const workLinks = useTemplateRef<HTMLUListElement>('workLinks');
+
+function moveThroughWork(event: KeyboardEvent) {
+  if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+  const search = workSearch.value?.querySelector('input');
+  const links = Array.from(workLinks.value?.querySelectorAll('a[href]') ?? []);
+  const current = links.findIndex((link) => link === event.target);
+  const target = event.target === search && event.key === 'ArrowDown' ? links[0]
+    : current < 0 ? undefined
+    : current === 0 && event.key === 'ArrowUp' ? search
+    : links[current + (event.key === 'ArrowDown' ? 1 : -1)];
+  if (!(target instanceof HTMLElement)) return;
+  event.preventDefault();
+  target.focus();
+}
+
 function chainLink(id: string) {
   if (route.name === 'chain' && route.params.id === id) {
     return { name: 'chain', params: route.params, query: { ...route.query, nav: undefined, list: undefined, context: undefined, assistant: undefined, assistantCard: undefined, assistantPanel: undefined } };
@@ -44,14 +62,16 @@ function chainLink(id: string) {
 </script>
 
 <template>
-  <aside id="workspace-navigation" class="flex min-h-0 min-w-0 flex-1 flex-col border-r border-line bg-bg2" aria-label="Workspace navigation">
+  <aside id="workspace-navigation" class="flex min-h-0 min-w-0 flex-1 flex-col border-r border-line bg-bg2" aria-label="Workspace navigation" @keydown="moveThroughWork">
     <header class="flex min-h-16 items-center gap-2 border-b border-line p-3">
       <ProjectFilter workspace />
       <Button v-if="narrow" variant="ghost" size="icon-sm" aria-label="Close workspace navigation" data-pane-focus @click="$emit('close')"><Icon name="x" /></Button>
     </header>
     <WorkspaceRail v-if="narrow" inline />
     <div class="grid gap-2 border-b border-line p-3">
-      <SearchBox v-if="area === 'work'" v-model="query" placeholder="Find work…" label="Find work" />
+      <div v-if="area === 'work'" ref="workSearch">
+        <SearchBox v-model="query" placeholder="Find work…" label="Find work" />
+      </div>
       <nav v-if="area === 'work'" aria-label="Work views" class="flex flex-wrap gap-1">
         <RouterLink class="section-link" :to="{ name: 'board', query: { list: '1', q: query || undefined } }" :aria-current="route.name === 'board' && route.query.list === '1' ? 'page' : undefined">All work</RouterLink>
         <RouterLink class="section-link" :to="{ name: 'board', query: { q: query || undefined } }" :aria-current="route.name === 'board' && route.query.list !== '1' ? 'page' : undefined">Board</RouterLink>
@@ -74,7 +94,7 @@ function chainLink(id: string) {
         <Button variant="ghost" size="sm" :disabled="!!session.blocked" @click="newWork()"><Icon name="plus" :size="13" />New</Button>
       </div>
       <div class="min-h-0 flex-1 overflow-auto px-2 pb-3">
-        <ul class="grid grid-cols-[minmax(0,1fr)] gap-1.5" aria-label="Chains">
+        <ul ref="workLinks" class="grid grid-cols-[minmax(0,1fr)] gap-1.5" aria-label="Chains">
           <li v-for="chain in work" :key="chain.id" class="min-w-0">
             <RouterLink class="work-link" :to="chainLink(chain.id)" :aria-current="route.params.id === chain.id && route.name === 'chain' ? 'page' : undefined">
               <strong class="line-clamp-2 text-sm font-semibold [overflow-wrap:anywhere]">{{ chain.title }}</strong>
