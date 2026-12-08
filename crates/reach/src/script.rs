@@ -37,28 +37,26 @@ impl ProgramRunner {
             return Err("the job names no connection to reach".into());
         };
         run_behind(program, limits_of(j), |mut program| async move {
-            let proxy = Injector::new(
-                InjectConfig {
-                    upstreams: vec![Upstream {
-                        base: inject.base.clone(),
-                        headers: inject.headers.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
-                        sign: inject.sign.clone(),
-                        read_posts: inject.read_posts.clone(),
-                        // A script reads its source; what it may say is what the source's rules admit.
-                        writes: false,
-                        scrub: inject.scrub.clone(),
-                        max_request_body: inject.max_body,
-                        max_answer: inject.max_answer,
-                    }],
-                    deadline: j.timeout,
-                    max_bytes: SCRIPT_MAX_BYTES,
-                    max_requests: inject.max_requests,
-                    max_tunnels: GATE_MAX_TUNNELS,
-                    roots: self.upstream_roots.clone(),
-                    resolver: None,
-                    now: self.now.clone(),
-                },
-            )
+            let proxy = Injector::new(InjectConfig {
+                upstreams: vec![Upstream {
+                    base: inject.base.clone(),
+                    headers: inject.headers.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
+                    sign: inject.sign.clone(),
+                    read_posts: inject.read_posts.clone(),
+                    // A script reads its source; what it may say is what the source's rules admit.
+                    writes: false,
+                    scrub: inject.scrub.clone(),
+                    max_request_body: inject.max_body,
+                    max_answer: inject.max_answer,
+                }],
+                deadline: j.timeout,
+                max_bytes: SCRIPT_MAX_BYTES,
+                max_requests: inject.max_requests,
+                max_tunnels: GATE_MAX_TUNNELS,
+                roots: self.upstream_roots.clone(),
+                resolver: None,
+                now: self.now.clone(),
+            })
             .await?;
             let authority = j.dir.join(SCRIPT_CA_FILE);
             if let Err(e) = write_private(&authority, &proxy.certificate_pem()) {

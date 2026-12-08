@@ -508,7 +508,10 @@ impl Shipping {
         }
         let change = patch_id(&dir, &base, &from).await?;
         if change.is_empty() {
-            return Err(format!("the worktree changes nothing beyond {}: nothing to land", w.base));
+            return Err(format!(
+                "the worktree changes nothing beyond {}: nothing to land",
+                w.base
+            ));
         }
         let rails = rails_of(&dir, &base).await?;
         let gates = gates_of(change_gates(s), &dir, &base, &from, &rails).await?;
@@ -665,7 +668,11 @@ impl Shipping {
         let at = l.created_at;
         let judging = l.clone();
         let approved = approve(&mut l, &approvals, self.cfg.require_approvals, round.as_ref(), at);
-        let committed = if approved { self.commit_in_folder(chain, &mut l).await } else { Ok(()) };
+        let committed = if approved {
+            self.commit_in_folder(chain, &mut l).await
+        } else {
+            Ok(())
+        };
         let text = if let Err(err) = committed {
             l = judging;
             uncommitted_text(&l, &err)
@@ -685,7 +692,9 @@ impl Shipping {
                 format!(" Remit runs the change reviewers at {e} effort, as the change was judged risky.")
             });
             let read = self.read_command(chain, &l).map_or_else(String::new, |c| {
-                format!(" The folder has no branch to diff: a reviewer reads the change between its checkpoints with `{c}`.")
+                format!(
+                    " The folder has no branch to diff: a reviewer reads the change between its checkpoints with `{c}`."
+                )
             });
             format!(
                 "Version {} of {} is checked and waits for its gates:\n- {}\nHire a judge for each gate listed (a \

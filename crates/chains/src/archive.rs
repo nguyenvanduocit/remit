@@ -290,9 +290,7 @@ impl Core {
         tokio::time::timeout(RESTORE_TIMEOUT, async {
             ensure_clone(Path::new(&clone), "").await?;
             git(&clone, &["worktree", "prune"]).await?;
-            git(&clone, &["worktree", "add", &w.path, &w.branch])
-                .await
-                .map(|_| ())
+            git(&clone, &["worktree", "add", &w.path, &w.branch]).await.map(|_| ())
         })
         .await
         .map_err(|_| format!("bringing back {} took over {}", w.path, seconds_text(RESTORE_TIMEOUT)))?

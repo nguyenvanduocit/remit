@@ -183,7 +183,8 @@ impl Shadow {
         let built = self.fold_in(base, &edits, &index).await;
         tokio::fs::remove_file(&index).await.ok();
         let commit = built?;
-        self.git(&["update-ref", &format!("refs/bases/{commit}"), &commit]).await?;
+        self.git(&["update-ref", &format!("refs/bases/{commit}"), &commit])
+            .await?;
         Ok(commit)
     }
 
@@ -212,9 +213,19 @@ impl Shadow {
         }
         let tree = self.git_with(&["write-tree"], &idx).await?;
         let date = self.git(&["log", "-1", "--format=%cI", base]).await?;
-        let dated = [("GIT_AUTHOR_DATE", date.as_str()), ("GIT_COMMITTER_DATE", date.as_str())];
+        let dated = [
+            ("GIT_AUTHOR_DATE", date.as_str()),
+            ("GIT_COMMITTER_DATE", date.as_str()),
+        ];
         self.git_with(
-            &["commit-tree", &tree, "-p", base, "-m", "base: commits on the folder's branch"],
+            &[
+                "commit-tree",
+                &tree,
+                "-p",
+                base,
+                "-m",
+                "base: commits on the folder's branch",
+            ],
             &dated,
         )
         .await

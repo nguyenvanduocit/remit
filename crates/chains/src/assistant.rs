@@ -387,7 +387,11 @@ pub fn conversations(cards: Vec<Card>, main: &str) -> Vec<Card> {
 /// What a conversation is called after the owner's first message to it, text: its first line that says anything, cut
 /// to what a list shows. Pure.
 fn title_of(text: &str) -> String {
-    let line = text.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or(NEW_CONVERSATION);
+    let line = text
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .unwrap_or(NEW_CONVERSATION);
     if line.chars().count() <= TITLE_CHARS {
         return line.to_owned();
     }
@@ -506,7 +510,11 @@ impl Core {
     /// Closes conversation card_id with the Assistant, for the owner: its session ends, the messages waiting for it and
     /// the words left unsent in its box with it, and it is shown no longer. Its stream stays recorded. The main conversation is never closed, and one with an
     /// item open in the inbox is closed once the item is answered, as nothing else would take its answer.
-    pub async fn close_assistant_conversation(self: &Arc<Self>, req: Request, card_id: String) -> Result<crate::request::Done> {
+    pub async fn close_assistant_conversation(
+        self: &Arc<Self>,
+        req: Request,
+        card_id: String,
+    ) -> Result<crate::request::Done> {
         self.act_done(req, "CloseAssistantConversation", move |o| async move {
             if o.the_assistant()?.card_id == card_id {
                 return Err(Error::refused("the Assistant's main conversation is never closed"));
@@ -517,12 +525,16 @@ impl Core {
                 .store
                 .read(move |r| {
                     let c = r.card(&id)?;
-                    let unsent: Vec<model::Draft> = r.drafts(&c.home)?.into_iter().filter(|d| d.card_id == c.id).collect();
+                    let unsent: Vec<model::Draft> =
+                        r.drafts(&c.home)?.into_iter().filter(|d| d.card_id == c.id).collect();
                     Ok::<_, store::Error>((c, r.open_inbox()?, unsent))
                 })
                 .await?;
             if !c.open_conversation() {
-                return Err(Error::refused(format!("{} is no open conversation with the Assistant", c.name)));
+                return Err(Error::refused(format!(
+                    "{} is no open conversation with the Assistant",
+                    c.name
+                )));
             }
             if let Some(it) = open.iter().find(|it| it.card_id == c.id) {
                 return Err(Error::refused(format!(
@@ -547,12 +559,17 @@ impl Core {
             return Err(Error::refused("the main conversation keeps its name"));
         }
         if name.trim().is_empty() {
-            return Err(Error::refused("name is empty: say the conversation's subject in a few words"));
+            return Err(Error::refused(
+                "name is empty: say the conversation's subject in a few words",
+            ));
         }
         let id = card_id.to_owned();
         let c = self.store.read(move |r| r.card(&id)).await?;
         if !c.open_conversation() {
-            return Err(Error::refused(format!("{} is no open conversation with the Assistant", c.name)));
+            return Err(Error::refused(format!(
+                "{} is no open conversation with the Assistant",
+                c.name
+            )));
         }
         let title = title_of(name);
         let stored = title.clone();
@@ -609,7 +626,10 @@ impl Core {
                 let read = id.clone();
                 let card = o.store.read(move |r| r.card(&read)).await?;
                 if !card.open_conversation() {
-                    return Err(Error::refused(format!("{} is no open conversation with the Assistant", card.name)));
+                    return Err(Error::refused(format!(
+                        "{} is no open conversation with the Assistant",
+                        card.name
+                    )));
                 }
                 let model = model.unwrap_or_else(|| card.model.clone());
                 let effort = effort.unwrap_or_else(|| card.effort.clone());
@@ -702,7 +722,10 @@ impl Core {
                 return Err(Error::refused(format!("draft {draft_id} is not to the Assistant")));
             }
             if to.archived_at.is_some() {
-                return Err(Error::refused(format!("{} is closed: open a new conversation", to.name)));
+                return Err(Error::refused(format!(
+                    "{} is closed: open a new conversation",
+                    to.name
+                )));
             }
             let mut cards = Vec::new();
             if to.name == NEW_CONVERSATION {

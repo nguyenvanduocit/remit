@@ -33,12 +33,17 @@ fn event(id: i64, card: &str) -> EventRead {
         card_id: card.to_owned(),
         ..Event::default()
     };
-    EventRead { event: e, activity: None }
+    EventRead {
+        event: e,
+        activity: None,
+    }
 }
 
 /// The ids the stream of conversation card holds once every patch written so far is applied, and whether it was let go.
 fn stream(out: &Out, card: &str) -> (Vec<Key>, bool) {
-    let mine = |slot: &crate::models::Slot| slot.owner == Owner::Every && slot.model == Model::AssistantEvents(card.to_owned());
+    let mine = |slot: &crate::models::Slot| {
+        slot.owner == Owner::Every && slot.model == Model::AssistantEvents(card.to_owned())
+    };
     let (mut ids, mut gone) = (Vec::new(), false);
     for patch in &out.patches {
         match patch {
@@ -87,9 +92,27 @@ fn push(a: &mut Assistant, p: Push, out: &mut Out) {
 #[test]
 fn each_conversation_takes_its_own_events_and_a_closed_one_is_let_go() {
     let (mut a, mut out) = held();
-    push(&mut a, Push::event_added { event: event(1, "other") }, &mut out);
-    push(&mut a, Push::event_added { event: event(2, "main") }, &mut out);
-    push(&mut a, Push::event_added { event: event(3, "c_child") }, &mut out);
+    push(
+        &mut a,
+        Push::event_added {
+            event: event(1, "other"),
+        },
+        &mut out,
+    );
+    push(
+        &mut a,
+        Push::event_added {
+            event: event(2, "main"),
+        },
+        &mut out,
+    );
+    push(
+        &mut a,
+        Push::event_added {
+            event: event(3, "c_child"),
+        },
+        &mut out,
+    );
     assert_eq!(stream(&out, "main").0, vec![events::key(2)]);
     assert_eq!(stream(&out, "other").0, vec![events::key(1)]);
 

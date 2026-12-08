@@ -678,7 +678,12 @@ impl Shipping {
                     rec.messages.push(chains::outbox::Message {
                         to: held.chain.chair_id.clone(),
                         home: chain_id.to_owned(),
-                        title: if l.state == LandingState::Landed { "Landed" } else { "Not committed" }.to_owned(),
+                        title: if l.state == LandingState::Landed {
+                            "Landed"
+                        } else {
+                            "Not committed"
+                        }
+                        .to_owned(),
                         text,
                         by: chains::outbox::by_remit(),
                         ..chains::outbox::Message::default()

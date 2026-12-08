@@ -549,9 +549,14 @@ async fn a_conversation_the_owner_opens_takes_its_own_replies_until_he_closes_it
         ..model::Draft::default()
     };
     core.save_draft(owner("draft"), draft, 0).await.unwrap();
-    core.prompt_assistant(owner("say"), "d_conv".to_owned(), model::Where::default(), wire::app::Delivery::Queue)
-        .await
-        .unwrap();
+    core.prompt_assistant(
+        owner("say"),
+        "d_conv".to_owned(),
+        model::Where::default(),
+        wire::app::Delivery::Queue,
+    )
+    .await
+    .unwrap();
     agents.until(&format!("prompt {}", opened.id)).await;
     let id = opened.id.clone();
     let named = r.o.store.read(move |s| s.card(&id)).await.unwrap();
@@ -561,7 +566,10 @@ async fn a_conversation_the_owner_opens_takes_its_own_replies_until_he_closes_it
     let name = |args: serde_json::Value| Some(args.as_object().cloned().unwrap());
     let tools = r.o.tools_for(&opened.id).await.unwrap();
     tools
-        .call("name_conversation", name(serde_json::json!({"name": "Q3 retention: cohorts"})))
+        .call(
+            "name_conversation",
+            name(serde_json::json!({"name": "Q3 retention: cohorts"})),
+        )
         .await
         .unwrap()
         .unwrap();
@@ -595,7 +603,11 @@ async fn a_conversation_the_owner_opens_takes_its_own_replies_until_he_closes_it
         .await
         .unwrap();
     assert_eq!(open_ids().await, vec![main.id.clone()]);
-    assert_eq!(reply_to(&opened.id).await[0].to, main.id, "a closed conversation takes no reply");
+    assert_eq!(
+        reply_to(&opened.id).await[0].to,
+        main.id,
+        "a closed conversation takes no reply"
+    );
 }
 
 // The owner's chain is queued with its own task objective, starts on the Tick its creation runs, and its Chair is

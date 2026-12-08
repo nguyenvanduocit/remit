@@ -52,7 +52,10 @@ pub(crate) fn named_clone(have: &[RepoRemote], q: &str) -> Result<RepoRemote, St
 /// path or its last element, with what to clone it from; none when no repository does, so q resolves as any other name.
 /// Several is a refusal naming them: the project says which product q means, so another clone of that name is not it.
 /// Pure.
-pub(crate) fn project_repo(repos: &[ProjectRepo], q: &str) -> std::result::Result<Option<(RepoRemote, String)>, String> {
+pub(crate) fn project_repo(
+    repos: &[ProjectRepo],
+    q: &str,
+) -> std::result::Result<Option<(RepoRemote, String)>, String> {
     let q = q.trim_matches('/');
     let mut hits: Vec<(RepoRemote, String)> = repos
         .iter()
@@ -92,7 +95,8 @@ pub(crate) fn in_place_named<'a>(folders: &'a [InPlace], q: &str) -> std::result
             (Some(_), None) => false,
             (None, o) => {
                 q == last_element(&f.path)
-                    || o.as_ref().is_some_and(|o| q == o.project || q == last_element(&o.project))
+                    || o.as_ref()
+                        .is_some_and(|o| q == o.project || q == last_element(&o.project))
             }
         })
         .map(|f| f.path.as_str())
@@ -117,7 +121,10 @@ async fn in_place_of(repos: &[ProjectRepo]) -> Vec<InPlace> {
                 .ok()
                 .and_then(|url| parse_remote(url.trim()))
                 .map(|(r, _)| r);
-            folders.push(InPlace { path: path.clone(), origin });
+            folders.push(InPlace {
+                path: path.clone(),
+                origin,
+            });
         }
     }
     folders

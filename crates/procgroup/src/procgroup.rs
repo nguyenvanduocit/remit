@@ -145,7 +145,12 @@ impl Drop for Child {
 /// pid, and so the group's id, may then be another process's, and nothing is killed: only a command still running is
 /// ended. A pid past i32 is not one the kernel hands out; there is then no group to kill.
 pub(crate) fn kill_group(c: &Child) {
-    if let Some(pid) = c.inner.id().and_then(|id| i32::try_from(id).ok()).and_then(Pid::from_raw) {
+    if let Some(pid) = c
+        .inner
+        .id()
+        .and_then(|id| i32::try_from(id).ok())
+        .and_then(Pid::from_raw)
+    {
         #[expect(
             clippy::let_underscore_must_use,
             reason = "no caller acts on it; ESRCH means the group already ended, which is what was wanted"

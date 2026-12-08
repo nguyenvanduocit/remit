@@ -53,7 +53,10 @@ pub async fn db_answers(store: &Store) -> bool {
         }
         Err(_) => {
             // `err` is what the issue a chain starts from carries: the stage the ping stood at names what to look at.
-            tracing::error!(err = waited_on(progress.stage()), "healthz: database does not answer in time");
+            tracing::error!(
+                err = waited_on(progress.stage()),
+                "healthz: database does not answer in time"
+            );
             false
         }
     }

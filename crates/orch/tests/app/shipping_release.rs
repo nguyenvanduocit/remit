@@ -258,10 +258,7 @@ async fn a_breached_release_runs_back_reverts_and_releases_forward_with_no_turn(
     );
     let home = publish.env.iter().find_map(|v| v.strip_prefix("HOME=")).unwrap();
     let scratch = Path::new(home).parent().unwrap();
-    assert!(
-        publish.dir.starts_with(scratch),
-        "a step works in its own checkout"
-    );
+    assert!(publish.dir.starts_with(scratch), "a step works in its own checkout");
 
     // the guard breaches: Remit takes the release back by itself
     t.health(false).await;

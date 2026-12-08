@@ -67,7 +67,9 @@ async fn change_of(chain_id: &str, rw: &RepoWork, landings: &[Landing], folders_
         WorkPlace::Worktree(w) => patch_id(&w.path, &format!("origin/{}", w.base), "HEAD").await,
         WorkPlace::Folder { .. } => {
             let shadow = Shadow::new(folders_dir, rw.dir());
-            shadow.patch_id(measured_from(chain_id, rw, landings), &shadow.head().await?).await
+            shadow
+                .patch_id(measured_from(chain_id, rw, landings), &shadow.head().await?)
+                .await
         }
     }
 }

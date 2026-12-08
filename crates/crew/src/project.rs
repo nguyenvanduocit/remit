@@ -254,7 +254,10 @@ mod tests {
         let checked = input.checked().unwrap();
         assert_eq!(
             checked.repos,
-            [in_place("/work/Storefront experiments"), worktree("github.com/owner/storefront")]
+            [
+                in_place("/work/Storefront experiments"),
+                worktree("github.com/owner/storefront")
+            ]
         );
         assert_eq!(checked.checked().unwrap(), checked);
     }

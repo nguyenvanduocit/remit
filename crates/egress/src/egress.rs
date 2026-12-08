@@ -149,7 +149,9 @@ impl Drop for Gate {
 /// `Gate::new`, for a Gate that injects when inj is set.
 pub(crate) async fn start(cfg: Config, inject: Option<Injection>) -> Result<Gate, Error> {
     let policy = cfg.validate()?;
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.map_err(Error::Listen)?;
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .map_err(Error::Listen)?;
     let addr = listener.local_addr().map_err(Error::Listen)?;
     let resolver = cfg.resolver.clone().unwrap_or_else(|| Arc::new(SystemResolver));
     let inner = Arc::new(Inner {

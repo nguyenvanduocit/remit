@@ -319,7 +319,8 @@ fn program_detail(spec: ProgramSpec) -> Detail {
 }
 
 /// The line that heads a program's answer: the honest effect of this form (ADR-0018, invariant 4).
-pub(crate) const PROGRAM_FORM: &str = "form: program (credential in its environment; read-only is the credential's rights)";
+pub(crate) const PROGRAM_FORM: &str =
+    "form: program (credential in its environment; read-only is the credential's rights)";
 
 /// What an agent reads of a finished program: its output under the form and the command, or an error that says how it
 /// failed. The program's secrets are removed first. Pure.

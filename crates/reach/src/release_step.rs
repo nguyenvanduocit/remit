@@ -11,9 +11,9 @@
 use std::path::Path;
 
 use egress::{InjectConfig, Injector, Scrub, Upstream};
-use procgroup::{Limits, Program};
 use grant::{Action, Decision, Effect, decide};
 use model::{GrantHolder, HolderKind};
+use procgroup::{Limits, Program};
 use source::{BoxError, Output};
 
 use crate::Reach;
@@ -119,18 +119,16 @@ impl ProgramRunner {
         let upstreams = way.upstreams.clone();
         let authority = home.join(STEP_CA_FILE);
         let mut out = run_behind(program, limits, |mut program| async move {
-            let proxy = Injector::new(
-                InjectConfig {
-                    upstreams,
-                    deadline: limits.timeout,
-                    max_bytes: STEP_MAX_BYTES,
-                    max_requests: STEP_REQUESTS,
-                    max_tunnels: GATE_MAX_TUNNELS,
-                    roots: self.upstream_roots.clone(),
-                    resolver: None,
-                    now: self.now.clone(),
-                },
-            )
+            let proxy = Injector::new(InjectConfig {
+                upstreams,
+                deadline: limits.timeout,
+                max_bytes: STEP_MAX_BYTES,
+                max_requests: STEP_REQUESTS,
+                max_tunnels: GATE_MAX_TUNNELS,
+                roots: self.upstream_roots.clone(),
+                resolver: None,
+                now: self.now.clone(),
+            })
             .await?;
             if let Err(e) = std::fs::write(&authority, proxy.certificate_pem()) {
                 proxy.close().await; // the write error is the one worth returning

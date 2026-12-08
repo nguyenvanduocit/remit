@@ -16,10 +16,10 @@ use std::sync::PoisonError;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use procgroup::{Limits, Program, Ran};
 use model::{
     Actor, DecisionKind, Landing, Release, ReleaseLift, ReleasePause, ReleaseState, ReleaseStep, RevertCause, by_remit,
 };
+use procgroup::{Limits, Program, Ran};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use telemetry::Child;

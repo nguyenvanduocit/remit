@@ -223,18 +223,41 @@ async fn a_version_of_a_git_folder_lands_as_a_commit_on_its_branch() {
         .await;
 
     let head = sh(f, &["rev-parse", "HEAD"]);
-    assert_eq!(landed.commit.as_deref(), Some(head.as_str()), "the landing names its commit");
-    assert_eq!(sh(f, &["rev-parse", "HEAD^"]), start, "one commit on the branch the folder is on");
-    assert_eq!(sh(f, &["symbolic-ref", "--short", "HEAD"]), "main", "the checkout did not move");
-    assert_eq!(sh(f, &["log", "-1", "--format=%s%n%n%b"]), "docs: second draft\n\nRewrites the plan.");
+    assert_eq!(
+        landed.commit.as_deref(),
+        Some(head.as_str()),
+        "the landing names its commit"
+    );
+    assert_eq!(
+        sh(f, &["rev-parse", "HEAD^"]),
+        start,
+        "one commit on the branch the folder is on"
+    );
+    assert_eq!(
+        sh(f, &["symbolic-ref", "--short", "HEAD"]),
+        "main",
+        "the checkout did not move"
+    );
+    assert_eq!(
+        sh(f, &["log", "-1", "--format=%s%n%n%b"]),
+        "docs: second draft\n\nRewrites the plan."
+    );
     assert_eq!(
         sh(f, &["show", "--name-status", "--format=", "HEAD"]),
         "A\textra.txt\nD\told.txt\nM\tplan.txt",
         "exactly the version's paths"
     );
     assert_eq!(sh(f, &["show", "HEAD:plan.txt"]), "two");
-    assert_eq!(sh(f, &["diff", "--cached", "--name-only"]), "todo.md", "the user's staged edit stays staged");
-    assert_eq!(sh(f, &["status", "--porcelain", "--", "plan.txt", "extra.txt", "old.txt"]), "", "the commit matches the folder");
+    assert_eq!(
+        sh(f, &["diff", "--cached", "--name-only"]),
+        "todo.md",
+        "the user's staged edit stays staged"
+    );
+    assert_eq!(
+        sh(f, &["status", "--porcelain", "--", "plan.txt", "extra.txt", "old.txt"]),
+        "",
+        "the commit matches the folder"
+    );
     assert_eq!(std::fs::read_to_string(f.join("todo.md")).unwrap(), "a\nb\n");
     assert!(!f.join("hook-ran").exists(), "no hook runs");
 }
@@ -290,22 +313,24 @@ fn short(commit: &str) -> String {
 async fn a_repository_its_project_works_in_place_opens_in_its_folder() {
     let t = notes().await;
     sh(&t.folder, &["init", "-q"]);
-    sh(&t.folder, &["remote", "add", "origin", "https://github.com/acme/notes.git"]);
+    sh(
+        &t.folder,
+        &["remote", "add", "origin", "https://github.com/acme/notes.git"],
+    );
     let by = model::by_assistant("as_card");
-    let p = t
-        .r
-        .o
-        .crew
-        .create_project(
-            crew::project::ProjectInput {
-                name: "Notes".into(),
-                repos: vec![model::ProjectRepo::InPlace { path: s(&t.folder) }],
-                ..Default::default()
-            },
-            by.clone(),
-        )
-        .await
-        .unwrap();
+    let p =
+        t.r.o
+            .crew
+            .create_project(
+                crew::project::ProjectInput {
+                    name: "Notes".into(),
+                    repos: vec![model::ProjectRepo::InPlace { path: s(&t.folder) }],
+                    ..Default::default()
+                },
+                by.clone(),
+            )
+            .await
+            .unwrap();
     let a = chains::project::Assignment {
         project: Some(p.id),
         by,
@@ -314,8 +339,17 @@ async fn a_repository_its_project_works_in_place_opens_in_its_folder() {
     };
     t.r.o.core.assign(&t.chain.id, a).await.unwrap();
 
-    let opened = t.r.o.shipping.open_repo(&t.chair, "github.com/acme/notes").await.unwrap();
-    assert_eq!(opened.dir(), s(&t.folder), "named by its remote, the repository opens in its folder: {opened:?}");
+    let opened =
+        t.r.o
+            .shipping
+            .open_repo(&t.chair, "github.com/acme/notes")
+            .await
+            .unwrap();
+    assert_eq!(
+        opened.dir(),
+        s(&t.folder),
+        "named by its remote, the repository opens in its folder: {opened:?}"
+    );
     assert!(opened.in_place(), "with no worktree");
     let again = t.r.o.shipping.open_repo(&t.chair, "notes").await.unwrap();
     assert_eq!(again, opened, "named by its short name, it is the same folder");
