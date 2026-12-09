@@ -4,9 +4,8 @@ import { useRoute, type RouteLocationRaw } from 'vue-router';
 import { assistant, assistantStanding } from '../assistant';
 import { useBoard } from '../board';
 import { catalog, feedbackUnread, projectOf, standingOf } from '../catalog';
-import { defaultTab, useAssistant, useNewChain } from '../nav';
+import { defaultTab, useAssistant } from '../nav';
 import { areas, routes } from '../router';
-import { session } from '../session';
 import Ago from './Ago.vue';
 import ChainStandingBadge from './ChainStandingBadge.vue';
 import Icon, { type IconName } from './Icon.vue';
@@ -19,7 +18,6 @@ import { Button } from '@/components/ui/button';
 const props = defineProps<{ narrow: boolean; collapsed: boolean }>();
 const emit = defineEmits<{ close: []; toggle: []; find: [event: MouseEvent] }>();
 const route = useRoute();
-const { show: newWork } = useNewChain();
 const { open: assisting, toggle: toggleAssistant } = useAssistant();
 const area = computed(() => route.meta.area ?? 'work');
 const current = computed(() => route.meta.under ?? String(route.name));
@@ -122,7 +120,7 @@ function chainLink(id: string) {
         </Tip>
       </nav>
       <template v-else>
-        <nav v-if="!query" aria-label="Areas" class="grid gap-3">
+        <nav v-if="!query.trim()" aria-label="Areas" class="grid gap-3">
           <section v-for="entry in groups" :key="entry.id" :aria-labelledby="`sidebar-${entry.id}`" class="grid gap-0.5">
             <h2 :id="`sidebar-${entry.id}`" class="side-heading">{{ entry.label }}</h2>
             <RouterLink v-for="page in entry.pages" :key="page.name" :to="pageLink(page.name)" class="side-row"
@@ -136,12 +134,9 @@ function chainLink(id: string) {
             </RouterLink>
           </section>
         </nav>
-        <section v-if="area === 'work' || query" aria-labelledby="sidebar-chains" :class="{ 'mt-3': !query }">
-          <header class="flex items-center justify-between">
-            <h2 id="sidebar-chains" class="side-heading">{{ query ? 'Search results' : 'Chains' }}</h2>
-            <Button v-if="!query" variant="ghost" size="icon-sm" aria-label="New work" :disabled="!!session.blocked" @click="newWork()"><Icon name="plus" :size="15" /></Button>
-          </header>
-          <ul ref="workLinks" class="grid grid-cols-[minmax(0,1fr)] gap-0.5" aria-label="Chains">
+        <section v-if="query.trim()" aria-labelledby="sidebar-chains">
+          <h2 id="sidebar-chains" class="side-heading">Search results</h2>
+          <ul ref="workLinks" class="grid grid-cols-[minmax(0,1fr)] gap-0.5" aria-label="Matching chains">
             <li v-for="chain in work" :key="chain.id" class="min-w-0">
               <RouterLink class="work-link" :to="chainLink(chain.id)" :aria-current="route.params.id === chain.id && route.name === 'chain' ? 'page' : undefined">
                 <span class="flex min-w-0 items-center gap-2">
@@ -157,7 +152,7 @@ function chainLink(id: string) {
               </RouterLink>
             </li>
           </ul>
-          <p v-if="catalog.loaded && !work.length" class="px-2 py-3 text-xs text-mut">{{ query ? 'No work matches this search.' : 'No work in this workspace yet.' }}</p>
+          <p v-if="catalog.loaded && !work.length" class="px-2 py-3 text-xs text-mut">No work matches this search.</p>
           <Button v-if="moreWork.length" size="sm" variant="ghost" class="mt-2" @click="moreWork.forEach((column) => more(column.key))">Show more work</Button>
         </section>
       </template>
