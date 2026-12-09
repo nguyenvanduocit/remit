@@ -117,6 +117,7 @@ pub async fn run(
         &clock,
     )
     .merge(crate::otlp::router(Arc::clone(&o), telemetry, datadog))
+    .merge(crate::claude_import::router(Arc::clone(&o), Arc::clone(&owner)))
     .merge(crate::google_signin::router(Arc::clone(&owner), firebase_web)?);
     if let Some(firebase) = owner.firebase() {
         tracing::info!(project = firebase.project(), "the owner may also sign in with Google");

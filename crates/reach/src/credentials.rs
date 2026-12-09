@@ -1,5 +1,4 @@
-//! A source's credentials are typed by the owner into the write-only field of an inbox item: a value never passes through an
-//! agent's context. A secret is sealed into the store, and the only code that reads it back is the source store
+//! A source's credentials come from the owner: a value never passes through an agent's context. A secret is sealed into the store, and the only code that reads it back is the source store
 //! (source_store.rs), which hands it to the source that uses it: not a push to a channel, a decision, an event, a transcript
 //! or a log carries it. A plain variable (an address, a user) is stored as typed and shown on the Tools page.
 //!
@@ -12,9 +11,11 @@
 //! missing or another names the key it needs and where its backup is, and is kept until that key is back: nothing is ever
 //! cleared for a key.
 
+use std::collections::HashSet;
 use std::sync::LazyLock;
 use wire::app::{ConnectionView, SourceVarState, SourceVariable, ToolSource};
 
+use bundled::{CLAUDE_SUBSCRIPTION, CLAUDE_SUBSCRIPTION_TOKEN};
 use model::{Actor, Assistant, InboxItem, InboxKind, InboxOption, InboxStatus, SourceConnection, Time};
 use regex::Regex;
 use schemars::JsonSchema;
@@ -40,6 +41,13 @@ static CONNECTION_NAME: LazyLock<Regex> = LazyLock::new(|| {
 /// not open there.
 pub(crate) fn secret_aad(src: &str, connection: &str, variable: &str) -> String {
     format!("{src}/{connection}/{variable}")
+}
+
+fn seal_source_value(key: &[u8], source: &str, connection: &str, variable: &str, value: &str) -> Result<SourceValue> {
+    let aad = secret_aad(source, connection, variable);
+    secrets::seal(key, &aad, value.as_bytes())
+        .map(SourceValue::Secret)
+        .map_err(|e| Error::refused(format!("seal {aad}: {e}")))
 }
 
 /// The name a request gives a connection: empty and "default" are the connection the environment serves, any other is a
@@ -77,7 +85,125 @@ pub(crate) struct SourceCredentialsInput {
     pub variables: Vec<String>,
 }
 
+/// One named Claude subscription from an owner's import. The token is never formatted for diagnostics.
+pub struct ClaudeSubscription {
+    pub connection: String,
+    pub token: String,
+}
+
+impl ClaudeSubscription {
+    /// Whether a value fits the setup-token credential accepted by the importer.
+    pub fn valid_token(token: &str) -> bool {
+        let token = token.trim();
+        token.len() <= 4096
+            && token.strip_prefix("sk-ant-oat01-").is_some_and(|suffix| {
+                !suffix.is_empty()
+                    && suffix
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+            })
+    }
+}
+
 impl Reach {
+    /// Adds Claude setup tokens in one transaction. A retry leaves existing credentials intact.
+    pub async fn import_claude_subscriptions(&self, entries: Vec<ClaudeSubscription>, by: &Actor) -> Result<usize> {
+        for_owner(ACT_CREDENTIAL, by)?;
+        if entries.is_empty() {
+            return Ok(0);
+        }
+        let mut names = HashSet::with_capacity(entries.len());
+        for entry in &entries {
+            if entry.connection == DEFAULT_CONNECTION || !CONNECTION_NAME.is_match(&entry.connection) {
+                return Err(Error::refused("an import needs valid named Claude connections"));
+            }
+            if !names.insert(&entry.connection) {
+                return Err(Error::refused("a Claude connection appears twice in the import"));
+            }
+            if !ClaudeSubscription::valid_token(&entry.token) {
+                return Err(Error::refused("an import entry does not have a Claude setup token"));
+            }
+        }
+        if !self.sources.source_ids().iter().any(|id| id == CLAUDE_SUBSCRIPTION) {
+            return Err(Error::refused("the Claude subscription plugin is unavailable"));
+        }
+        let key = self.sealing_key().await?;
+        let mut sealed = Vec::with_capacity(entries.len());
+        for entry in entries {
+            let value = seal_source_value(
+                &key,
+                CLAUDE_SUBSCRIPTION,
+                &entry.connection,
+                CLAUDE_SUBSCRIPTION_TOKEN,
+                &entry.token,
+            )?;
+            sealed.push((entry.connection, value));
+        }
+        let service = self
+            .me()
+            .ok_or_else(|| Error::refused("the credential service is stopping"))?;
+        let by = by.clone();
+        // The store's transaction can survive a disconnected caller. Keep the account refresh with it.
+        tokio::spawn(async move { service.commit_claude_import(sealed, by).await })
+            .await
+            .map_err(|_| Error::refused("the Claude import was interrupted"))?
+    }
+
+    async fn commit_claude_import(&self, sealed: Vec<(String, SourceValue)>, by: Actor) -> Result<usize> {
+        let now = self.now();
+        let actor = by.clone();
+        let (count, names, closed) = self
+            .store
+            .update(move |tx| -> Result<_> {
+                let existing = tx.source_connections(CLAUDE_SUBSCRIPTION)?;
+                let mut added = HashSet::new();
+                let mut names = Vec::with_capacity(sealed.len());
+                for (connection, value) in sealed {
+                    match tx.source_value(CLAUDE_SUBSCRIPTION, &connection, CLAUDE_SUBSCRIPTION_TOKEN) {
+                        Ok(_) => {}
+                        Err(store::Error::NotFound) => {
+                            if !existing.iter().any(|c| c.name == connection) {
+                                tx.put_source_connection(&SourceConnection {
+                                    source: CLAUDE_SUBSCRIPTION.to_owned(),
+                                    name: connection.clone(),
+                                    description: "Imported Claude subscription".to_owned(),
+                                })?;
+                            }
+                            tx.put_source_value(CLAUDE_SUBSCRIPTION, &connection, CLAUDE_SUBSCRIPTION_TOKEN, &value)?;
+                            added.insert(connection.clone());
+                        }
+                        Err(err) => return Err(err.into()),
+                    }
+                    names.push(connection);
+                }
+                let closed = if added.is_empty() {
+                    Vec::new()
+                } else {
+                    tx.open_inbox()?
+                        .into_iter()
+                        .filter(|item| {
+                            item.kind == InboxKind::Credential
+                                && item.source == CLAUDE_SUBSCRIPTION
+                                && item.variable == CLAUDE_SUBSCRIPTION_TOKEN
+                                && added.contains(&item.connection)
+                        })
+                        .map(|item| tx.put_inbox(answered(item, actor.clone(), now, "")))
+                        .collect::<store::Result<Vec<_>>>()?
+                };
+                Ok((added.len(), names, closed))
+            })
+            .await?;
+        if let Some((last, first)) = names.split_last() {
+            for name in first {
+                self.sources.invalidate(CLAUDE_SUBSCRIPTION, name);
+            }
+            self.source_changed(CLAUDE_SUBSCRIPTION, last).await;
+        }
+        self.tell_inbox(&closed);
+        tracing::info!(%count, by = %by.kind, who = %by.who, via = %by.via, "Claude subscriptions imported");
+        Ok(count)
+    }
+
     /// Run at start: backs the key file up, and says in the log which stored sealed values the key file does not open,
     /// because it is missing or holds another key; each of those refuses when it is used, with what to do. A key file that
     /// is there and cannot be read, or backed up, stops the start: nothing would be sealed under it.
@@ -128,15 +254,12 @@ impl Reach {
             .read(move |r| r.inbox_item(&id))
             .await
             .map_err(|e| Error::refused(format!("item {item_id}: {e}")))?;
-        let aad = secret_aad(&item.source, &item.connection, &item.variable);
         let stored = if item.secret {
             let key = self
                 .sealing_key()
                 .await
                 .map_err(|e| Error::refused(format!("the credential cannot be sealed: {e}")))?;
-            let sealed =
-                secrets::seal(&key, &aad, value.as_bytes()).map_err(|e| Error::refused(format!("seal {aad}: {e}")))?;
-            SourceValue::Secret(sealed)
+            seal_source_value(&key, &item.source, &item.connection, &item.variable, value)?
         } else {
             SourceValue::Plain(value.to_owned())
         };

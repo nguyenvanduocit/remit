@@ -9,8 +9,11 @@ use std::collections::BTreeMap;
 use plugin_sdk::{Account, Call, Definition, Error, Var};
 use source::CAP_DATA;
 
+/// The bundled source whose named connections each run one Claude subscription.
+pub const CLAUDE_SUBSCRIPTION: &str = "claude";
+
 /// The variable the token is typed into, and the one Claude Code reads it from.
-const TOKEN: &str = "CLAUDE_CODE_OAUTH_TOKEN";
+pub const CLAUDE_SUBSCRIPTION_TOKEN: &str = "CLAUDE_CODE_OAUTH_TOKEN";
 
 /// The bundled plugin whose connections are Claude subscriptions.
 pub(crate) fn plugin() -> Definition {
@@ -19,7 +22,7 @@ pub(crate) fn plugin() -> Definition {
         // It has no tool, so the capability gives a chain nothing; the catalog asks for one.
         capability: CAP_DATA.into(),
         vars: vec![Var {
-            name: TOKEN.into(),
+            name: CLAUDE_SUBSCRIPTION_TOKEN.into(),
             what: "the OAuth token `claude setup-token` prints after you sign in to the Claude account (sk-ant-oat01-…, good for a year)".into(),
             secret: true,
             ..Default::default()
@@ -31,13 +34,17 @@ pub(crate) fn plugin() -> Definition {
 
 /// The environment of a session on the connection's account: its token, trimmed of what a paste brings along.
 async fn account(call: Call) -> Result<BTreeMap<String, String>, Error> {
-    let token = call.var(TOKEN).trim();
+    let token = call.var(CLAUDE_SUBSCRIPTION_TOKEN).trim();
     if token.is_empty() {
-        return Err(
-            format!("the connection has no {TOKEN}: type the token of `claude setup-token` into its item").into(),
-        );
+        return Err(format!(
+            "the connection has no {CLAUDE_SUBSCRIPTION_TOKEN}: type the token of `claude setup-token` into its item"
+        )
+        .into());
     }
-    Ok(BTreeMap::from([(TOKEN.to_owned(), token.to_owned())]))
+    Ok(BTreeMap::from([(
+        CLAUDE_SUBSCRIPTION_TOKEN.to_owned(),
+        token.to_owned(),
+    )]))
 }
 
 #[cfg(test)]
@@ -50,8 +57,11 @@ mod tests {
     /// reads, and nothing else rides along.
     #[tokio::test]
     async fn a_session_runs_with_the_token_the_owner_typed() {
-        let vars = BTreeMap::from([(TOKEN.to_owned(), "  sk-ant-oat01-x \n".to_owned())]);
+        let vars = BTreeMap::from([(CLAUDE_SUBSCRIPTION_TOKEN.to_owned(), "  sk-ant-oat01-x \n".to_owned())]);
         let env = plugin().account(vars).await.unwrap();
-        assert_eq!(env, BTreeMap::from([(TOKEN.to_owned(), "sk-ant-oat01-x".to_owned())]));
+        assert_eq!(
+            env,
+            BTreeMap::from([(CLAUDE_SUBSCRIPTION_TOKEN.to_owned(), "sk-ant-oat01-x".to_owned())])
+        );
     }
 }

@@ -6,6 +6,7 @@
 mod agent_home;
 mod agentmcp;
 mod channels;
+mod claude_import;
 mod clock;
 mod config;
 mod dash_flags;

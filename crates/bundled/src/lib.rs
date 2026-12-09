@@ -18,6 +18,7 @@ mod googleanalytics;
 mod intercom;
 mod script;
 
+pub use claude::{CLAUDE_SUBSCRIPTION, CLAUDE_SUBSCRIPTION_TOKEN};
 pub use forge::{FORGE_PLUGIN, LANDING_KIND, LandingSettings, LandingWatch};
 
 /// The bundled plugins by id, each on the clock and the HTTP client of `shared`.
@@ -25,7 +26,7 @@ pub use forge::{FORGE_PLUGIN, LANDING_KIND, LandingSettings, LandingWatch};
 pub fn plugins(shared: &Shared) -> BTreeMap<&'static str, Definition> {
     BTreeMap::from([
         ("amplitude", amplitude::plugin(shared.clone())),
-        ("claude", claude::plugin()),
+        (CLAUDE_SUBSCRIPTION, claude::plugin()),
         (FORGE_PLUGIN, forge::plugin()),
         ("github", github::plugin(shared.clone())),
         ("gitlab", gitlab::plugin()),

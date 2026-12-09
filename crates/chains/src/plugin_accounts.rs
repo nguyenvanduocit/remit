@@ -78,11 +78,22 @@ impl Core {
             .account_list()
             .into_iter()
             .partition(|a| a.kind() == AccountKind::Plugin);
+        let listed = |of: &[Account], id: &str| of.iter().any(|a| a.id == id);
+        let added: Vec<_> = next.iter().filter(|a| !listed(&had, &a.id)).collect();
+        let unchecked = wire::runtime::Failure {
+            category: wire::runtime::FailureCategory::Access,
+            title: "not checked yet".to_owned(),
+            resets_at: None,
+        };
+        let now = self.now();
+        // A scheduler reading the account list treats an account with no recorded outage as available.
+        for account in &added {
+            self.outages.fail(&account.id, &unchecked, now);
+        }
         accounts.extend(next.iter().cloned());
         order_accounts(&mut accounts);
         self.set_accounts(accounts);
-        let listed = |of: &[Account], id: &str| of.iter().any(|a| a.id == id);
-        let mut changed = false;
+        let mut changed = !added.is_empty();
         for a in had.iter().filter(|a| !listed(&next, &a.id)) {
             changed = true;
             self.outages.forget(&a.id);
@@ -90,19 +101,12 @@ impl Core {
                 self.discard(dirs.as_ref(), &a.id).await;
             }
         }
-        for a in next.iter().filter(|a| !listed(&had, &a.id)) {
-            changed = true;
+        for a in added {
             if let Some(dirs) = &self.cfg.accounts
                 && let Err(e) = dirs.prepare(&a.id).await
             {
                 tracing::error!(account = a.id, err = %e, "prepare the config dir of a plugin's account");
             }
-            let unchecked = wire::runtime::Failure {
-                category: wire::runtime::FailureCategory::Access,
-                title: "not checked yet".to_owned(),
-                resets_at: None,
-            };
-            self.outages.fail(&a.id, &unchecked, self.now());
             let (o, id) = (Arc::clone(self), a.id.clone());
             self.background(move |ends| async move { o.probe_account(&ends, &id).await });
         }

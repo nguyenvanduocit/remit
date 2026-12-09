@@ -6195,6 +6195,7 @@ dependencies = [
  "procgroup",
  "provider",
  "rcgen",
+ "reach",
  "remit-client",
  "reqwest",
  "ring",

@@ -21,6 +21,96 @@ struct SourceRig {
     _dir: tempfile::TempDir,
 }
 
+/// Holds config-dir preparation so the scheduler's view can be read before either account is probed.
+struct PreparingAccounts {
+    started: tokio::sync::Notify,
+    resume: tokio::sync::Semaphore,
+}
+
+#[async_trait::async_trait]
+impl orch::AccountDirs for PreparingAccounts {
+    async fn prepare(&self, _id: &str) -> Result<(), agent::Error> {
+        self.started.notify_one();
+        let permit = self
+            .resume
+            .acquire()
+            .await
+            .map_err(|_| agent::Error::Prepare("test preparation ended".to_owned()))?;
+        permit.forget();
+        Ok(())
+    }
+
+    async fn sign_in(&self, _id: &str) -> Result<Arc<dyn orch::Login>, agent::Error> {
+        Err(agent::Error::NotSignedIn)
+    }
+
+    async fn email(&self, _id: &str) -> Result<String, agent::Error> {
+        Err(agent::Error::NotSignedIn)
+    }
+
+    async fn discard(&self, _id: &str) -> Result<(), agent::Error> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn imported_plugin_accounts_are_unavailable_while_their_config_dirs_are_prepared() {
+    use bundled::{CLAUDE_SUBSCRIPTION, CLAUDE_SUBSCRIPTION_TOKEN};
+    use reach::credentials::ClaudeSubscription;
+
+    let dirs = Arc::new(PreparingAccounts {
+        started: tokio::sync::Notify::new(),
+        resume: tokio::sync::Semaphore::new(0),
+    });
+    let rig = source_rig_with(Arc::new(Recording::default()), Some(dirs.clone())).await;
+    let reach = Arc::clone(&rig.o.reach);
+    let importing = tokio::spawn(async move {
+        let entries = ["first", "second"]
+            .into_iter()
+            .map(|connection| ClaudeSubscription {
+                connection: connection.to_owned(),
+                token: "sk-ant-oat01-synthetic".to_owned(),
+            })
+            .collect();
+        reach
+            .import_claude_subscriptions(entries, &model::by_owner("test", "import"))
+            .await
+    });
+    tokio::time::timeout(std::time::Duration::from_secs(5), dirs.started.notified())
+        .await
+        .unwrap();
+
+    for connection in ["first", "second"] {
+        let id = model::plugin_account(CLAUDE_SUBSCRIPTION, connection).id;
+        assert!(rig.o.core.account_list().iter().any(|a| a.id == id));
+        assert!(!rig.o.core.outages.usable(&id), "{connection} has not been probed");
+    }
+    dirs.resume.add_permits(2);
+    assert_eq!(importing.await.unwrap().unwrap(), 2);
+    let stored = || async {
+        rig.o
+            .store
+            .read(|tx| tx.source_value(CLAUDE_SUBSCRIPTION, "first", CLAUDE_SUBSCRIPTION_TOKEN))
+            .await
+            .unwrap()
+    };
+    let first = stored().await;
+    assert!(matches!(first, SourceValue::Secret(_)));
+    let replay = vec![ClaudeSubscription {
+        connection: "first".to_owned(),
+        token: "sk-ant-oat01-different-synthetic".to_owned(),
+    }];
+    assert_eq!(
+        rig.o
+            .reach
+            .import_claude_subscriptions(replay, &model::by_owner("test", "import"))
+            .await
+            .unwrap(),
+        0,
+    );
+    assert_eq!(stored().await, first);
+}
+
 /// A Grafana that answers every request with an empty list.
 async fn grafana() -> String {
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -42,7 +132,7 @@ async fn grafana() -> String {
 }
 
 async fn source_rig() -> SourceRig {
-    source_rig_with(Arc::new(Recording::default())).await
+    source_rig_with(Arc::new(Recording::default()), None).await
 }
 
 /// Keeps the jobs it is given and answers each with a harmless output: what reaches the runner.
@@ -64,7 +154,7 @@ impl source::Runner for Recording {
     }
 }
 
-async fn source_rig_with(runner: Arc<dyn source::Runner>) -> SourceRig {
+async fn source_rig_with(runner: Arc<dyn source::Runner>, accounts: Option<Arc<dyn orch::AccountDirs>>) -> SourceRig {
     let dir = tempfile::tempdir().unwrap();
     let store = Arc::new(store::storetest::open(&dir.path().join("remit.db")).unwrap());
     let ports = OrchPorts::new();
@@ -91,6 +181,7 @@ async fn source_rig_with(runner: Arc<dyn source::Runner>) -> SourceRig {
             key_backup_dir: dir.path().join("keys"),
             ext_dir: dir.path().join("ext"),
             claude_config_dir: dir.path().join("claude"),
+            accounts,
             ..orch::chains::Config::default()
         },
         ..Config::default()
