@@ -102,13 +102,21 @@ impl Core {
             }
         }
         for a in added {
-            if let Some(dirs) = &self.cfg.accounts
-                && let Err(e) = dirs.prepare(&a.id).await
-            {
-                tracing::error!(account = a.id, err = %e, "prepare the config dir of a plugin's account");
-            }
             let (o, id) = (Arc::clone(self), a.id.clone());
-            self.background(move |ends| async move { o.probe_account(&ends, &id).await });
+            // In the background: the dir is made by the AI runtime, which the server starts after it first reads the
+            // accounts, so waiting for it here would hold the start forever.
+            self.background(move |ends| async move {
+                if let Some(dirs) = &o.cfg.accounts {
+                    let prepared = tokio::select! {
+                        () = ends.cancelled() => return,
+                        r = dirs.prepare(&id) => r,
+                    };
+                    if let Err(e) = prepared {
+                        tracing::error!(account = id, err = %e, "prepare the config dir of a plugin's account");
+                    }
+                }
+                o.probe_account(&ends, &id).await;
+            });
         }
         if changed {
             self.notify.health_updated(&self.health());
