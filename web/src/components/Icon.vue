@@ -27,6 +27,7 @@ export const ICONS = {
   clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 1 0 0-16M12 8v4.5l3 2',
   copy: 'M9 9h10v10H9zM5 15V5h10',
   pencil: 'M5 19l1-4.2L15.6 5.2a2 2 0 0 1 2.8 2.8L8.8 17.6zM13.8 7l3.2 3.2',
+  sidebar: 'M4 5.5h16v13H4zM9 5.5v13',
   list: 'M9 7h10M9 12h10M9 17h10M5 7h.1M5 12h.1M5 17h.1',
   filter: 'M4 5.5h16l-6.2 7.6v5.4l-3.6 1.5v-6.9z',
   search: 'M10.5 5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 1 0 0-11M14.5 14.5L19 19',

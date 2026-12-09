@@ -23,7 +23,6 @@ import CommandPalette from './CommandPalette.vue';
 import KeysHelp from './KeysHelp.vue';
 import TopBar from './TopBar.vue';
 import WorkspaceNavigation from './WorkspaceNavigation.vue';
-import WorkspaceRail from './WorkspaceRail.vue';
 import HealthBar from './HealthBar.vue';
 import ConnectionBanner from './ConnectionBanner.vue';
 import NewChain from './NewChain.vue';
@@ -79,28 +78,31 @@ const { compact: compactViewport, open: contextShown, toggle: toggleContext } = 
 const showsAssistant = computed(() => assisting.value && !!assistant.view && (compactViewport.value || workspaceWidth.value > DETAILS_MIN_WIDTH + workspaceContext.minSize));
 const assistantOnly = computed(() => compactViewport.value && showsAssistant.value);
 const navigatorOnly = computed(() => single.value && (route.query.nav === '1' || (route.name === 'chain' && route.query.list === '1')));
-const navigatorVisible = computed(() => single.value ? navigatorOnly.value : !compactViewport.value || route.query.nav !== '0');
-const desktopNavigator = computed(() => navigatorVisible.value && !compactViewport.value);
+const navigatorVisible = computed(() => !single.value || navigatorOnly.value);
+const navigatorCollapsed = computed(() => !single.value && route.query.nav === '0');
+const desktopNavigator = computed(() => !single.value && !navigatorCollapsed.value);
 const desktopAssistant = computed(() => showsAssistant.value && !assistantOnly.value);
 const navigator = useWorkspaceWidth('navw', workspaceNavigator, navigatorRoom);
 const assistantPane = useWorkspaceWidth('contextw', workspaceContext, workspaceWidth);
 const { width: navigatorWidth, max: navigatorMax } = navigator;
 const { width: assistantWidth, max: assistantMax } = assistantPane;
-const workspaceColumns = computed(() => {
-  if (desktopNavigator.value) return `${navigatorWidth.value}px 1px minmax(0, 1fr)`;
-  if (navigatorVisible.value && !navigatorOnly.value) return '264px minmax(0, 1fr)';
-  return 'minmax(0, 1fr)';
-});
+const workspaceColumns = computed(() => desktopNavigator.value
+  ? `${navigatorWidth.value}px 1px minmax(0, 1fr)`
+  : navigatorCollapsed.value ? '48px minmax(0, 1fr)' : 'minmax(0, 1fr)');
 const viewColumns = computed(() => desktopAssistant.value ? `minmax(0, 1fr) 1px ${assistantWidth.value}px` : 'minmax(0, 1fr)');
-const navigationLabel = computed(() => single.value ? 'Open workspace navigation' : compactViewport.value ? `${navigatorVisible.value ? 'Hide' : 'Show'} workspace navigation` : undefined);
+const navigationLabel = computed(() => single.value ? 'Open workspace navigation' : undefined);
+let navigationTrigger: HTMLElement | undefined;
 const activePane = computed(() => navigatorOnly.value ? 'navigator' : assistantOnly.value ? 'assistant' : 'view');
-watch(activePane, (pane) => {
+watch([activePane, () => route.path], ([pane, path], [previousPane, previousPath]) => {
+  if (pane === previousPane) return;
   requestAnimationFrame(() => {
     if (activePane.value !== pane) return;
     const focused = document.activeElement;
     if (focused && focused !== document.body && focused.getClientRects().length) return;
-    const target = pane === 'navigator' ? '#workspace-navigation [data-pane-focus]' : 'h1[data-pane-focus]';
-    frame.value?.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
+    const target = pane === 'navigator' ? '#workspace-navigation [data-pane-focus]'
+      : previousPane === 'navigator' && path === previousPath ? '[data-navigation-toggle]' : 'h1[data-pane-focus]';
+    const trigger = previousPane === 'navigator' && path === previousPath && navigationTrigger?.getClientRects().length ? navigationTrigger : undefined;
+    (trigger ?? frame.value?.querySelector<HTMLElement>(target))?.focus({ preventScroll: true });
   });
 }, { flush: 'post' });
 provide(singlePane, computed(() => single.value
@@ -122,9 +124,12 @@ const reload = () => location.reload();
 // the owner is in (j, k, Esc: listKeys.ts). And a browser notification
 // for what newly needs him, once he has turned them on (notify.ts).
 const router = useRouter();
-const showNavigator = () => void router.push({ query: { ...route.query, nav: '1' } });
+const showNavigator = (event?: MouseEvent) => {
+  navigationTrigger = event?.currentTarget instanceof HTMLElement ? event.currentTarget : undefined;
+  void router.push({ query: { ...route.query, nav: '1' } });
+};
 const closeNavigator = () => void router.replace({ query: { ...route.query, nav: undefined, list: route.name === 'chain' ? undefined : route.query.list } });
-const toggleNavigator = () => single.value ? showNavigator() : void router.replace({ query: { ...route.query, nav: navigatorVisible.value ? '0' : undefined } });
+const toggleNavigator = (event?: MouseEvent) => single.value ? showNavigator(event) : void router.replace({ query: { ...route.query, nav: navigatorCollapsed.value ? undefined : '0' } });
 const onChain = computed(() => route.name === 'chain');
 async function showAgent() {
   if (assisting.value) await router.replace({ query: { ...route.query, assistant: undefined, assistantCard: undefined, assistantPanel: undefined } });
@@ -132,6 +137,17 @@ async function showAgent() {
 }
 const openWait = useOpenWait();
 const finding = ref(false);
+let findTrigger: HTMLElement | undefined;
+function openFind(event?: MouseEvent) {
+  const trigger = event?.currentTarget ?? document.activeElement;
+  findTrigger = trigger instanceof HTMLElement ? trigger : undefined;
+  finding.value = true;
+}
+function restoreFindFocus(event: Event) {
+  if (!findTrigger?.getClientRects().length) return;
+  event.preventDefault();
+  findTrigger.focus({ preventScroll: true });
+}
 const listingKeys = ref(false);
 let afterG = false;
 let chord: ReturnType<typeof setTimeout> | undefined;
@@ -152,7 +168,10 @@ useEventListener(window, 'keydown', (e: KeyboardEvent) => {
   if ((act === 'down' || act === 'up') && !walkRows(act === 'down' ? 1 : -1, document.activeElement)) return;
   e.preventDefault();
   if (act === 'down' || act === 'up') return;
-  if (act === 'palette') finding.value = !finding.value;
+  if (act === 'palette') {
+    if (finding.value) finding.value = false;
+    else openFind();
+  }
   else if (act === 'keys') listingKeys.value = true;
   else if (act === 'board') void router.push({ name: 'board' });
   else if (act === 'assistant') showAssistant();
@@ -171,19 +190,18 @@ useWaitNotifications();
       <Button v-if="session.banner?.action === 'reload'" size="sm" data-reload @click="reload"><Icon name="repeat" :size="12" /> Reload</Button>
       <Button v-else-if="session.banner?.action === 'tryNow'" size="sm" variant="outline" data-try-now @click="ask({ ask: 'connect' })"><Icon name="repeat" :size="12" /> Try now</Button>
     </div>
-    <div v-else ref="frame" class="workspace-grid h-full">
+    <div v-else ref="frame" class="grid h-full grid-rows-[minmax(0,1fr)]">
       <!-- Out of sight until the keyboard reaches it; its target takes the focus without joining the tab order. -->
       <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:border focus:border-line focus:bg-panel focus:px-3 focus:py-1.5 focus:text-text" @click.prevent="navigatorOnly ? frame?.querySelector<HTMLElement>('[data-pane-focus]')?.focus() : assistantOnly ? assistantContent?.focus() : main?.focus()">Skip to content</a>
-      <WorkspaceRail v-if="!single" />
-      <div ref="layout" class="workspace-main grid min-h-0 min-w-0" :style="{ gridTemplateColumns: workspaceColumns }">
+      <div ref="layout" class="grid min-h-0 min-w-0" :style="{ gridTemplateColumns: workspaceColumns }">
         <div v-show="navigatorVisible" id="workspace-list" class="flex min-h-0 min-w-0">
-          <WorkspaceNavigation :narrow="single" @close="closeNavigator" />
+          <WorkspaceNavigation :narrow="single" :collapsed="navigatorCollapsed" @close="closeNavigator" @toggle="toggleNavigator" @find="openFind" />
         </div>
         <WorkspaceResize v-if="desktopNavigator" label="Resize workspace navigation" controls="workspace-list" side="left"
           :width="navigatorWidth" :min="workspaceNavigator.minSize" :max="navigatorMax" :initial="workspaceNavigator.defaultSize"
           @resize="navigator.resize" @preview="navigator.preview" />
         <div v-show="!navigatorOnly" id="workspace-view" class="flex min-h-0 min-w-0 flex-col">
-          <TopBar :title="assistantOnly ? 'Assistant' : page ?? 'Remit'" :breadcrumb="breadcrumb" :navigation-label="navigationLabel" :assistant-in-pane-nav="single && onChain" @find="finding = true" @navigation="toggleNavigator">
+          <TopBar :title="assistantOnly ? 'Assistant' : page ?? 'Remit'" :breadcrumb="breadcrumb" :navigation-label="navigationLabel" :assistant-in-pane-nav="single && onChain" @find="openFind" @navigation="toggleNavigator">
             <Button v-if="onChain && !single" variant="outline" size="sm" data-context-toggle :aria-pressed="contextShown" @click="toggleContext">Context</Button>
           </TopBar>
           <ConnectionBanner />
@@ -212,22 +230,8 @@ useWaitNotifications();
     </div>
     <div role="status" class="sr-only">{{ waits }}</div>
     <NewChain v-if="creating && !offline && catalog.loaded" @close="closeNew()" />
-    <CommandPalette v-if="!blank" v-model:open="finding" />
+    <CommandPalette v-if="!blank" v-model:open="finding" @close-auto-focus="restoreFindFocus" />
     <KeysHelp v-if="!blank" v-model:open="listingKeys" />
     <Toaster :duration="2800" position="bottom-center" />
   </TooltipProvider>
 </template>
-
-<style scoped>
-.workspace-grid {
-  display: grid;
-  grid-template: "rail main" minmax(0, 1fr) / 56px minmax(0, 1fr);
-}
-.workspace-main { grid-area: main; }
-@media (900px <= width < 1280px) {
-  .workspace-grid { grid-template-columns: 48px minmax(0, 1fr); }
-}
-@media (width < 900px) {
-  .workspace-grid { grid-template: "main" minmax(0, 1fr) / minmax(0, 1fr); }
-}
-</style>

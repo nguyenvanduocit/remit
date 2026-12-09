@@ -25,6 +25,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 // open, Escape closes it, and the focus goes back where it was. The box is a combobox over the list: ↑ ↓ move the row that
 // Enter opens (marked by its surface and the ↵ beside it), a click opens a row too.
 const open = defineModel<boolean>('open', { required: true });
+const emit = defineEmits<{ closeAutoFocus: [event: Event] }>();
 const router = useRouter();
 const { show: showAssistant } = useAssistant();
 const openWait = useOpenWait();
@@ -115,7 +116,7 @@ function onKey(e: KeyboardEvent) {
 
 <template>
   <Dialog v-model:open="open">
-    <DialogContent class="top-[12vh] flex max-h-[76vh] translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-[640px]" :show-close-button="false" data-palette>
+    <DialogContent class="top-[12vh] flex max-h-[76vh] translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-[640px]" :show-close-button="false" data-palette @close-auto-focus="emit('closeAutoFocus', $event)">
       <DialogTitle class="sr-only">Find</DialogTitle>
       <DialogDescription class="sr-only">Type to find what needs you, a chain or a page. Up and down move, Enter opens. The last row hands your words to the Assistant.</DialogDescription>
       <div class="flex items-center gap-2.5 border-b border-line px-3.5">

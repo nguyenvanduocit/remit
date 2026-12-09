@@ -28,11 +28,11 @@ const pick = (v: unknown) => (project.value = v === '*' ? '' : String(v));
 <template>
   <DropdownMenu v-if="workspace || catalog.projects.length || project">
     <DropdownMenuTrigger as-child>
-      <Button class="min-w-0" :class="workspace ? 'h-12 flex-1 justify-between px-2 text-left' : 'flex-none'" :variant="workspace ? 'ghost' : project ? 'secondary' : 'outline'" size="sm" :aria-label="[`Project: ${project ? name : 'all'}`, needsElsewhere ? `${needsElsewhere} need you outside it` : ''].filter(Boolean).join(', ')" data-project-filter>
-        <template v-if="workspace"><span class="grid min-w-0 gap-0.5"><strong>Remit</strong><span class="truncate text-xs font-normal text-mut">{{ project ? name : 'All projects' }}</span></span><Icon name="chevron-down" :size="12" /></template><template v-else><Icon name="project" :size="13" /><span v-if="project" class="max-w-32 truncate">{{ name }}</span></template><Badge v-if="needsElsewhere" size="count" variant="needs" data-needs-elsewhere>{{ needsElsewhere }}</Badge>
+      <Button class="min-w-0" :class="workspace ? 'h-9 flex-1 justify-start gap-2 px-2 text-left' : 'flex-none'" :variant="workspace ? 'ghost' : project ? 'secondary' : 'outline'" size="sm" :aria-label="[`Project: ${project ? name : 'all'}`, needsElsewhere ? `${needsElsewhere} need you outside it` : ''].filter(Boolean).join(', ')" data-project-filter>
+        <template v-if="workspace"><span class="grid size-5 shrink-0 place-items-center rounded-sm bg-blue-bg text-xs font-semibold text-blue-text" aria-hidden="true">R</span><span class="min-w-0 flex-1 truncate">{{ project ? name : 'All projects' }}</span><Icon name="chevron-down" :size="12" /></template><template v-else><Icon name="project" :size="13" /><span v-if="project" class="max-w-32 truncate">{{ name }}</span></template><Badge v-if="needsElsewhere" size="count" variant="needs" data-needs-elsewhere>{{ needsElsewhere }}</Badge>
       </Button>
     </DropdownMenuTrigger>
-    <DropdownMenuContent align="end" class="w-72">
+    <DropdownMenuContent :align="workspace ? 'start' : 'end'" class="w-72">
       <DropdownMenuLabel inset>Project</DropdownMenuLabel>
       <DropdownMenuRadioGroup :model-value="project || '*'" @update:model-value="pick">
         <DropdownMenuRadioItem value="*">All projects<Badge v-if="needing.length" size="count" variant="needs" class="ml-auto" :aria-label="`${needing.length} need you`">{{ needing.length }}</Badge></DropdownMenuRadioItem>
